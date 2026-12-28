@@ -81,6 +81,11 @@ prove playable in Warband.
 
 ## Existing evidence
 
+- The [headless MCP server](design/mcp-export.md) exposes six scene tools.
+  The [staged Native export](evidence/mcp-export.json) passed G1 at revision 1
+  after a prop move. The server reparsed the file and checked its structure
+  and hash against the committed scene. The AI mesh is stale. G2 through G5
+  remain unverified for this export.
 - The [headless C# map core](design/map-core.md) imports a scene, previews
   and commits prop moves, resumes saved edits, and persists LIFO undo.
   The [Native sample replay](evidence/map-core.json) restored the original
@@ -94,9 +99,9 @@ prove playable in Warband.
 - The local Native module contains twenty multiplayer scene files and the
   Warband executable and dedicated-server binaries. An isolated no-steam WSE2
   probe reached `Starting map multi_scene_1 in mode multiplayer_bt` and bound
-  UDP 7240 under wined3d software rendering; it is an environment probe, and
-  G1 through G5 remain NOT VERIFIED. Native, dedicated, and both-team spawn
-  evidence are still open.
+  UDP 7240 under wined3d software rendering. This probe used a stock map
+  and satisfies no acceptance gate. Native client, dedicated server, and
+  both-team spawn evidence are still open.
 - A pure C# `.sco` parser/serializer round-trips the golden Native scene and
   all twenty Native multiplayer scenes byte-identically at file level. Godot
   conversion and in-game load remain unverified.

@@ -56,6 +56,20 @@ Run `bash tests/MapCore/run.sh` with the cached .NET 8.0.428 SDK, Bubblewrap,
 and the Native sample. The test compares its output with the
 [recorded transaction evidence](docs/evidence/map-core.json).
 
+## Edit and export over MCP
+
+Run `bash tests/Mcp/run.sh --stdio` with the same prerequisites to open a
+disposable headless session. Follow the [JSON-RPC example](docs/design/mcp-export.md#start-a-session)
+to initialize the connection. Use `read` to get the session ID, revision, and
+object IDs. Preview a prop move, commit it, then export the committed revision.
+Pass the returned run ID to `validate` to recheck the files on disk.
+The disposable session discards its project and exports at EOF.
+
+Run `bash tests/Mcp/run.sh` for the end-to-end replay. The
+[Native export at revision 1](docs/evidence/mcp-export.json) passed G1.
+The server reparsed the staged SCO and checked its structure and hash.
+The edit marked the AI mesh stale. G2 through G5 remain unverified.
+
 ## Check Battle spawn reviews offline
 
 Run the synthetic replay suite with Python 3 and Pillow. It creates temporary

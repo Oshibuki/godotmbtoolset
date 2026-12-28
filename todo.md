@@ -153,4 +153,11 @@
 - [x] Persist stable scene object IDs, prop moves, savepoints, revisions, and LIFO undo.
 - [x] Replay interrupted and conflicting edits on a read-only Native scene.
 - [x] Verify exact byte restoration and block serialization of risky edits.
-- [ ] Expose the core through domain MCP tools and reparse an isolated staging export.
+- [x] Expose the core through domain MCP tools and reparse an isolated staging export.
+
+## Headless MCP and export
+
+- [x] Verify session ownership, stale revisions, interrupted publication, and LIFO undo over stdio.
+- [x] Reparse the revision 1 Native export and check its structure, content, and file hash for G1.
+- [x] Reject changed files, invalid manifests, and runs from another project or revision.
+- [ ] Load that export in Warband for G2 and verify both teams spawn in Battle for G3.
