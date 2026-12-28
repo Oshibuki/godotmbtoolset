@@ -9,6 +9,7 @@ case "$profile" in
 esac
 shift || true
 actions=
+scene_revision=
 timeout_s=120
 shot_interval=15
 control=0
@@ -17,6 +18,7 @@ software=0
 debug_log=0
 while [ "$#" -gt 0 ]; do
     case "$1" in
+        --scene-revision) scene_revision=${2:?missing revision}; shift 2 ;;
         --actions) actions=${2:?missing actions path}; shift 2 ;;
         --timeout) timeout_s=${2:?missing timeout}; shift 2 ;;
         --shot-interval) shot_interval=${2:?missing interval}; shift 2 ;;
@@ -60,6 +62,9 @@ while IFS= read -r -d '' ref; do
 done < <(find "$run/rt" -name '.ref' -type f -print0)
 cp -a "$compatdata" "$run/compatdata-48700"
 driver_args=(--capture "$profile" --timeout "$timeout_s" --shot-interval "$shot_interval")
+if [ -n "$scene_revision" ]; then
+    driver_args+=(--scene-revision "$scene_revision")
+fi
 if [ "$control" = 1 ]; then
     driver_args+=(--control)
 fi
