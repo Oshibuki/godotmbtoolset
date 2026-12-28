@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "record": "wine-profiles-preparation",
+  "date": "2026-12-29",
+  "issue": 3,
+  "runner": "tools/compatibility/wine_acceptance.sh",
+  "profiles": [
+    "native",
+    "wse2",
+    "dedicated",
+    "dedicated_x64"
+  ],
+  "real_run": false,
+  "isolation_conditions": {
+    "network": "loopback-only",
+    "interfaces": ["lo"],
+    "game_dir": "read-only-bind",
+    "logs": "private-bind",
+    "prefix": "fresh-wineboot, private win64 prefix, never pre-existing",
+    "generated_configs": "exclusive-create in /work; stale files abort the capture",
+    "xvfb": "1024x768x24 -nolisten tcp",
+    "libgl_always_software": "1"
+  },
+  "wine_source": {
+    "tree": "deepin-wine11-stable system package under /opt",
+    "identity_recorded_as": "wine --version output plus wine loader SHA-256 in each manifest",
+    "real_version_measured": false
+  },
+  "generated_config_hashes": {
+    "server.ini": "1e08f266e0d81671ba9be612b54e1b12e64d7ecf39505d7cd32ac501da9a2497",
+    "Native.txt": "3a0e9f873d366748b2eca9fb87473cc0e1936f126d698cda7fd27bf1a08c19cc",
+    "note": "Native.txt is byte-identical to tools/compatibility/warband_battle.txt; server.ini forces loopback isolation (bLoopbackServer=true, sServerAddress=127.0.0.1, iServerPort=7240)"
+  },
+  "tool_versions": {
+    "wine_acceptance.py_sha256": "842f6cbaecc7d2d53b798521e4259826a86fccd60b173a91c9a3c486a6855b5b",
+    "wine_acceptance.sh_sha256": "c86e1617334a09643798d27fdd3c9de5b58c5b35ea0f2a86668467830aef294c",
+    "test_wine_profiles.py_sha256": "d0e9d63ae36288e764563ebb410809cbda1afe46dca3bba8e5b06330ca004270"
+  },
+  "steam_dll_policy": {
+    "modification": "none; the driver hashes existing files only",
+    "identification": "steam_api(64).dll and .bak/.backup/.orig/.original/.old/.steam siblings in the game root are hashed per run; no_steam is possible when a backup differs from the live DLL, else unknown"
+  },
+  "no_steam_source": {
+    "status": "not re-tested",
+    "reference": "docs/evidence/wine-no-steam-probe.json records the verified WSE2 client environment probe; this preparation reuses that conclusion and adds no new no-steam claim"
+  },
+  "synthetic_validation": {
+    "command": "python3 -B -m unittest discover -s tools/compatibility -p test_wine_profiles.py",
+    "environment": "bwrap --unshare-all, read-only /usr and repo tools, temporary HOME and /tmp",
+    "result": "4 tests OK covering all four profiles: argv, cwd, generated configs and hashes, process retention, manifest, and replay",
+    "regression": "test_wine_no_steam.py: 39 tests OK, unchanged"
+  },
+  "manifest_contract": "See docs/design/wine-profiles.md for the exact manifest keys and the validation boundaries enforced by verify",
+  "gates": {
+    "G1_reparse_exported_files": "NOT VERIFIED",
+    "G2_warband_map_load": "NOT VERIFIED",
+    "G3_battle_and_both_teams": "NOT VERIFIED",
+    "G4_dedicated_server": "NOT VERIFIED",
+    "G5_native_or_wse2_battle": "NOT VERIFIED"
+  },
+  "boundary": "Offline preparation only. No real Wine capture ran in this session; every gate stays NOT VERIFIED until a real run under the accepted environment. W04 owns strict replay and the tamper matrix."
+}
