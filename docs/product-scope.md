@@ -167,6 +167,9 @@ markers in a release or connect to production servers.
 Technical errors block release. Report balance metrics until thresholds are
 calibrated. Preserve project and scene versions, resource fingerprints,
 exports, hashes, validation, views, logs, routes and results per immutable run.
+Human G4 and G5 checks use the
+[human acceptance checklist](design/human-acceptance-checklist.md) and are
+recorded separately from automated probe evidence.
 See [ADR 0003](adr/0003-wine-acceptance-environment.md) for the Wine acceptance
 environment. Environment probes do not satisfy a gate. See the
 [Linux fixture results](design/community-godot-mcp-adapter.md#linux-compatibility-run-on-2026-12-28)
