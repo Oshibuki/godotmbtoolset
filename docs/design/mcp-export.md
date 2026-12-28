@@ -1,0 +1,129 @@
+# Headless MCP and staging export
+
+Issue #12 exposes six tools over one JSON-RPC 2.0 stdio connection.
+[MapProject](map-core.md) owns the scene, journal, validation, and SCO bytes.
+This host runs in explicit headless mode. It has no Godot connection or
+community tools.
+
+## Start a session
+
+Run a disposable server with the pinned .NET SDK 8.0.428, Bubblewrap, and the
+Native sample. Set `GMBT_CACHE` to a cache containing `sdk` and `GMBT_SCENE`
+to the golden SCO to override the [runner's defaults](../../tests/Mcp/run.sh).
+
+```bash
+bash tests/Mcp/run.sh --stdio
+```
+
+The runner mounts the source and SDK read-only and disables networking.
+The project and exports live in a private temporary filesystem until EOF.
+Send one UTF-8 JSON object per line on stdin. Only responses go to stdout.
+
+```jsonl
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"local-client","version":"1"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"tools/list"}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"read","arguments":{}}}
+{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"validate","arguments":{"expected_revision":0}}}
+```
+
+The server advertises protocol version `2025-06-18`. A client that supports
+this version sends the initialized notification before any tools request.
+Notifications receive no response and cannot invoke tools.
+
+For a persistent project, the trusted host supplies the built
+[Mcp.dll](../../src/Mcp/Mcp.csproj) and a private local project directory.
+Use the import form only for a new directory. Use the second form to reopen it.
+
+```bash
+dotnet "$MCP_DLL" --headless "$PROJECT_DIR" --import "$GMBT_SCENE"
+dotnet "$MCP_DLL" --headless "$PROJECT_DIR"
+```
+
+## Tool contract
+
+Send `params.name` and `params.arguments` to `tools/call`. Tool results contain
+the same JSON in `structuredContent` and in the text content. Check `isError`
+before reading the payload. Input schemas reject unknown fields, duplicate
+fields, and paths. Tool arguments never choose the project, source, or destination.
+
+| Tool | Required arguments | Result |
+| --- | --- | --- |
+| `read` | None | Session ID, revision, content hash, SCO version, terrain, AI mesh, validation, and objects with stable IDs, kinds, and native positions. |
+| `preview` | `session_id`, `expected_revision`, `object_id`, `position` | A new `preview_id`, base revision, candidate content hash, prop position, and validation. A successful preview replaces the previous preview. |
+| `commit` | `session_id`, `expected_revision`, `preview_id` | The new committed revision, content hash, and validation. |
+| `undo` | `session_id`, `expected_revision` | The previous content and hash at a new revision. Undo consumes the latest remaining commit and expires any preview. |
+| `validate` | `expected_revision` | Current content hash and validation. An optional `run_id` requests a fresh disk check of that run against the current revision. |
+| `export` | `session_id`, `expected_revision` | A new run ID and verified report for committed content. Pending edits stay private. |
+
+Copy `session_id` and `revision` from `read`. Choose the `id` of an object with
+`kind` equal to `Prop`. Set `position` to an absolute object with numeric
+`x`, `y`, and `z` in native coordinates. Each value must fit a finite SCO
+float32. MapCore retains doubles until serialization. Commit the returned
+`preview_id` with the same `expected_revision`. A new read after a successful
+commit or undo returns the advanced revision.
+
+The process holds an exclusive handle on `.mcp-owner` for its lifetime.
+A second server for the same directory fails at startup. A restart creates a
+new session ID. The session checks ownership for each write, including
+preview and commit. On Linux it uses `/proc/self/fd` to detect a displaced
+lock even if another process has replaced the file at the same path.
+MapCore rechecks the durable revision and base hash
+when it publishes the transaction. Reads and previews leave the journal
+untouched. Unsaved previews expire on exit. After interruption, reopen the
+project and read the committed revision before retrying.
+
+Invalid requests receive JSON-RPC errors. Domain failures return
+`isError: true` and a machine-readable `code`. Examples include `not_owner`,
+`unknown_preview`, `stale_preview`, `stale_revision`, `invalid_position`, `export_blocked`,
+`staged_parse_failed`, `invalid_data`, and `io_error`. A stale revision includes
+the requested and actual revisions. Failures carry no gate result.
+
+## Publication and evidence
+
+The [exporter](../../src/Export/StagingExporter.cs) reopens the project,
+validates the requested revision, and uses MapCore's guarded serializer.
+`unknown_bytes_at_risk` blocks export. `ai_mesh_stale` warns that a move
+may affect navigation.
+
+Each attempt uses a new private `.pending-<run_id>` directory under the
+project. The exporter creates the SCO exclusively, flushes it, closes it,
+and reads it back from disk. It reparses the structure and compares the
+version, object identities in source order, float32 positions, terrain,
+and mesh counts with the intended scene. It checks all bytes against the
+serializer's SHA-256 and requires a byte-identical parse and write.
+
+The exporter records the project metadata hash, source hash, revision,
+content hash, staged file hash, validation, and gates in `validation.json`.
+It rechecks the project, manifest, and staged file hash before publishing the directory as
+`staging-<run_id>` by a same-directory rename. Existing runs stay intact.
+An interrupted process can leave a hidden pending directory. Only published
+runs can be verified by ID. The host requires a private local filesystem
+with file locking and atomic directory rename.
+
+Use `validate` with the returned `run_id` and `expected_revision` to reparse
+the file again. The server reconstructs the report and compares it with the
+saved manifest. Changed bytes, links, extra files, a different project, or
+a different revision fail verification. The revision check applies even when
+undo restores an identical hash.
+
+Only a checked export of the [pinned Native source](../evidence/sco-golden-sample.json)
+can receive G1 PASS. Its artifact is `scn_multi_scene_1.sco`. Other sources
+produce `scene.sco` and leave all gates NOT VERIFIED. G2 through G5 remain
+NOT VERIFIED for every run. This test does not launch Warband or assess playability.
+
+## Replay the Native checks
+
+```bash
+bash tests/Mcp/run.sh
+bash tests/Mcp/run.sh --evidence
+```
+
+The first command compares measured results with
+[mcp-export.json](../evidence/mcp-export.json). The second prints the sanitized
+measurements. Both use the same isolated build and Python stdio client.
+The replay forces a partial journal write with a Linux file size limit,
+reopens the project, commits twice, and undoes both edits. It checks the
+edited bytes independently and tests damaged files, manifest changes,
+cross-project replay, and unknown AI mesh data. The checked-in summary
+omits random IDs, project-specific fingerprints, local paths, and scene records.

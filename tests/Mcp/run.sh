@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo=$(cd "$(dirname "$0")/../.." && pwd)
+work=${GMBT_CACHE:-"$HOME/.cache/godotmbtoolset/spike-451"}
+scene=${GMBT_SCENE:-"$HOME/.steam/steam/steamapps/common/MountBlade Warband/Modules/Native/SceneObj/scn_multi_scene_1.sco"}
+if (( $# > 1 )) || [[ ${1:-} != "" && $1 != "--evidence" && $1 != "--stdio" ]]; then
+  echo "Usage: bash tests/Mcp/run.sh [--evidence|--stdio]" >&2
+  exit 2
+fi
+if [[ ! -x "$work/sdk/dotnet" || ! -f "$scene" ]]; then
+  echo "MCP tests require the cached SDK and the golden Native scene." >&2
+  exit 2
+fi
+
+sandbox() {
+  bwrap --unshare-all --new-session --die-with-parent --clearenv \
+    --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+    --ro-bind /etc/alternatives /etc/alternatives --ro-bind /etc/hosts /etc/hosts \
+    --ro-bind /etc/ld.so.cache /etc/ld.so.cache --ro-bind-data 3 /etc/passwd \
+    --ro-bind /sys/devices/system/cpu /sys/devices/system/cpu --dev /dev --proc /proc \
+    --perms 1777 --tmpfs /tmp --dir /tmp/home --dir /input \
+    --ro-bind "$work/sdk" /deps/sdk --ro-bind "$scene" /input/scene.sco \
+    --ro-bind "$repo/src/MapCore" /repo/src/MapCore \
+    --ro-bind "$repo/src/Export" /repo/src/Export --ro-bind "$repo/src/Mcp" /repo/src/Mcp \
+    --ro-bind "$repo/tools/sco/sco_format.cs" /repo/tools/sco/sco_format.cs \
+    --ro-bind "$repo/tests/Mcp" /repo/tests/Mcp \
+    --setenv PATH /deps/sdk:/usr/bin --setenv HOME /tmp/home --setenv LANG C.UTF-8 \
+    --setenv DOTNET_ROOT /deps/sdk --setenv DOTNET_NOLOGO 1 --setenv DOTNET_CLI_TELEMETRY_OPTOUT 1 \
+    --setenv NUGET_PACKAGES /tmp/nuget --chdir /tmp \
+    /bin/bash -euc '
+      echo "{\"sdk\":{\"version\":\"8.0.428\",\"rollForward\":\"disable\"}}" > global.json
+      [[ $(dotnet --version) == 8.0.428 ]]
+      dotnet build /repo/src/Mcp/Mcp.csproj -c Release --nologo \
+        --artifacts-path /tmp/artifacts -p:NuGetAudit=false -p:UseSharedCompilation=false \
+        -p:RestoreSources=/tmp/nuget >build.log 2>&1 || {
+          grep -E "error [A-Z]+[0-9]+:" build.log >&2 || echo "MCP build failed." >&2
+          exit 1
+        }
+      dll=/tmp/artifacts/bin/Mcp/release/Mcp.dll
+      if [[ "$1" == "--stdio" ]]; then
+        exec dotnet "$dll" --headless project --import /input/scene.sco
+      fi
+      exec python3 -B /repo/tests/Mcp/replay.py "$dll" /input/scene.sco
+    ' run "$1" 3<<<"test:x:$(id -u):$(id -g)::/tmp/home:/bin/bash"
+}
+
+if [[ ${1:-} == "--stdio" ]]; then
+  sandbox --stdio
+  exit
+fi
+evidence=$(sandbox test)
+if [[ ${1:-} == "--evidence" ]]; then
+  printf '%s\n' "$evidence"
+elif [[ "$evidence" != "$(cat "$repo/docs/evidence/mcp-export.json")" ]]; then
+  echo "MCP evidence mismatch. Inspect with --evidence." >&2
+  exit 1
+else
+  echo "MCP PASS: stdio, write ownership, recovery, undo, export guard and Native G1 disk replay. G2-G5 NOT VERIFIED."
+fi
