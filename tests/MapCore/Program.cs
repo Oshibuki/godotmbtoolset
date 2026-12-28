@@ -1,0 +1,286 @@
+using System.Diagnostics;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using GodotMBToolset.MapCore;
+
+if (args is ["--interrupt"])
+{
+    var editing = MapProject.Open("primary");
+    var prop = editing.Read().Objects.First(o => o.Kind == ObjectKind.Prop);
+    using var interrupted = editing.Begin(0);
+    interrupted.PreviewMove(prop.Id, Shift(prop, 0.125));
+    var checkpoint = interrupted.Savepoint();
+    interrupted.PreviewMove(prop.Id, Shift(prop, 1));
+    Console.WriteLine(checkpoint);
+    Console.Out.Flush();
+    Environment.Exit(73); // No Dispose or rollback.
+}
+
+var input = args.Single();
+var source = File.ReadAllBytes(input);
+var sourceSha256 = Digest(source);
+Check(sourceSha256 == "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f");
+var project = MapProject.Import("primary", input);
+var original = project.Read();
+var props = original.Objects.Where(o => o.Kind == ObjectKind.Prop).ToArray();
+var first = props.First();
+var second = props[1];
+var ids = original.Objects.Select(o => o.Id).ToArray();
+Check(original.Revision == 0 && original.Objects.Length == 624 && props.Length == 212);
+Check(original.Objects.Count(o => o.Kind == ObjectKind.Entry) == 89);
+Check(original.Terrain == new TerrainSummary(101, 101, 13));
+Check(original.AiMesh == new AiMeshSummary(1110, 2126, 987));
+Check(!ids.Contains(Guid.Empty) && ids.Distinct().Count() == ids.Length);
+Check(props.Select(o => o.NativeId).Distinct().Count() < props.Length);
+Check(project.ReadJournal().IsEmpty && project.Serialize(0).SequenceEqual(source));
+Check(File.GetAttributes("primary/source.sco").HasFlag(FileAttributes.ReadOnly));
+Throws<IOException>(() => MapProject.Import("primary", input));
+var returned = project.Serialize(0);
+returned[0] ^= 1;
+Check(project.Serialize(0).SequenceEqual(source));
+var journal = File.ReadAllBytes("primary/journal.json");
+Throws<StaleRevisionException>(() => project.Begin(1));
+Throws<InvalidOperationException>(() => project.Undo(0));
+using (var tx = project.Begin(0))
+{
+    Throws<KeyNotFoundException>(() => tx.PreviewMove(Guid.NewGuid(), first.Position));
+    Throws<InvalidOperationException>(() => tx.PreviewMove(
+        original.Objects.First(o => o.Kind == ObjectKind.Entry).Id, first.Position));
+    foreach (var invalid in new[] { double.NaN, double.PositiveInfinity, double.MaxValue })
+        Throws<ArgumentOutOfRangeException>(() => tx.PreviewMove(first.Id, new(invalid, 1, 2)));
+    tx.PreviewMove(first.Id, first.Position);
+    Throws<InvalidOperationException>(() => tx.Commit());
+    var preview = tx.PreviewMove(first.Id, Shift(first, 0.125));
+    Check(preview.Revision == 0 && preview.ContentHash != original.ContentHash);
+    Check(project.Read().ContentHash == original.ContentHash && project.ReadJournal().IsEmpty);
+    Check(File.ReadAllBytes("primary/journal.json").SequenceEqual(journal));
+    var a = tx.Savepoint();
+    tx.PreviewMove(second.Id, Shift(second, 1));
+    var b = tx.Savepoint();
+    tx.PreviewMove(first.Id, Shift(first, 2));
+    using var other = project.Begin(0);
+    Throws<InvalidOperationException>(() => other.RollbackTo(a));
+    Check(tx.RollbackTo(a).ContentHash == preview.ContentHash);
+    Throws<KeyNotFoundException>(() => tx.RollbackTo(b));
+    tx.Rollback();
+    Throws<ObjectDisposedException>(() => tx.Commit());
+    Throws<KeyNotFoundException>(() => project.Resume(a, 0));
+}
+Check(File.ReadAllBytes("primary/journal.json").SequenceEqual(journal));
+
+var child = new ProcessStartInfo(Environment.ProcessPath!)
+{
+    ArgumentList = { Assembly.GetExecutingAssembly().Location, "--interrupt" },
+    UseShellExecute = false,
+    RedirectStandardOutput = true
+};
+using var process = Process.Start(child)!;
+Check(process.WaitForExit(30000) && process.ExitCode == 73);
+var saved = Guid.Parse(process.StandardOutput.ReadToEnd());
+var reopened = MapProject.Open("primary");
+Check(reopened.Read().ContentHash == original.ContentHash && reopened.ReadJournal().IsEmpty);
+Check(reopened.Read().Objects.Select(o => o.Id).SequenceEqual(ids));
+using var resumed = reopened.Resume(saved, 0);
+Check(resumed.Candidate.Objects.Single(o => o.Id == first.Id).Position == Shift(first, 0.125));
+using var loser = project.Begin(0);
+loser.PreviewMove(second.Id, Shift(second, 2));
+var beforeFailure = File.ReadAllBytes("primary/journal.json");
+Directory.CreateDirectory("primary/journal.next");
+Throws<UnauthorizedAccessException>(() => resumed.Commit());
+Check(beforeFailure.SequenceEqual(File.ReadAllBytes("primary/journal.json")));
+Check(MapProject.Open("primary").Read().ContentHash == original.ContentHash);
+Directory.Delete("primary/journal.next");
+File.WriteAllText("primary/journal.next", "interrupted write");
+Check(MapProject.Open("primary").Read().Revision == 0);
+var one = resumed.Commit();
+Throws<ObjectDisposedException>(() => resumed.Commit());
+Throws<StaleRevisionException>(() => loser.Commit());
+Throws<StaleRevisionException>(() => loser.PreviewMove(first.Id, first.Position));
+Throws<StaleRevisionException>(() => project.Undo(0));
+Throws<StaleRevisionException>(() => project.Serialize(0));
+Throws<KeyNotFoundException>(() => project.Resume(saved, 1));
+Check(one.Revision == 1 && one.ContentHash == resumed.Candidate.ContentHash);
+Check(project.Read().ContentHash == one.ContentHash && project.ReadJournal().Length == 1);
+Check(project.Validate(1) == new SceneValidation(true, false));
+var moved = project.Serialize(1);
+var decoded = ScoFormat.Parse(moved);
+var slot = Array.IndexOf(ids, first.Id);
+Check(decoded.MissionObjects[slot].Position[0] == (float)Shift(first, 0.125).X);
+decoded.MissionObjects[slot].Position[0] = (float)first.Position.X;
+Check(ScoFormat.Serialize(decoded).SequenceEqual(source));
+
+using var batch = MapProject.Open("primary").Begin(1);
+batch.PreviewMove(first.Id, Shift(first, 1));
+batch.PreviewMove(first.Id, Shift(first, 0.1));
+batch.PreviewMove(second.Id, Shift(second, 1));
+var two = batch.Commit();
+Check(two.Revision == 2 && two.ContentHash != one.ContentHash);
+Check(project.Read().Objects.Single(o => o.Id == first.Id).Position == Shift(first, 0.1));
+Check(one.Objects.Single(o => o.Id == first.Id).Position == Shift(first, 0.125));
+Check(original.Objects.Single(o => o.Id == first.Id).Position == first.Position);
+var three = MapProject.Open("primary").Undo(2);
+Check(three.Revision == 3 && three.ContentHash == one.ContentHash);
+Check(project.Serialize(3).SequenceEqual(moved));
+var four = MapProject.Open("primary").Undo(3);
+Check(four.Revision == 4 && four.ContentHash == original.ContentHash);
+Throws<InvalidOperationException>(() => project.Undo(4));
+Throws<StaleRevisionException>(() => project.Begin(0));
+var final = MapProject.Open("primary");
+Check(final.Serialize(4).SequenceEqual(source) && final.Validate(4) == new SceneValidation(false, false));
+Check(final.Read().Objects.Select(o => o.Id).SequenceEqual(ids));
+Check(final.ReadJournal().Select(e => e.UndoOf).SequenceEqual(new long?[] { null, null, 2, 1 }));
+Check(File.ReadAllBytes(input).SequenceEqual(source) && File.ReadAllBytes("primary/source.sco").SequenceEqual(source));
+
+var unusual = ScoFormat.Parse(source);
+unusual.AiMesh!.Edges[0].Fields[3] = 42;
+var variant = ScoFormat.Serialize(unusual);
+File.WriteAllBytes("variant.sco", variant);
+var guarded = MapProject.Import("guarded", "variant.sco");
+File.Delete("variant.sco");
+Check(guarded.Serialize(0).SequenceEqual(variant));
+var variantProp = guarded.Read().Objects.First(o => o.Kind == ObjectKind.Prop);
+using var risky = guarded.Begin(0);
+Check(!risky.PreviewMove(variantProp.Id, Shift(variantProp, 1)).Validation.CanExport);
+risky.Commit();
+Check(guarded.Validate(1).UnknownBytesAtRisk);
+Throws<ExportBlockedException>(() => MapProject.Open("guarded").Serialize(1));
+guarded.Undo(1);
+Check(guarded.Serialize(2).SequenceEqual(variant));
+
+CheckWriterRace(input, original.ContentHash);
+CheckIntegrity();
+CheckDuplicateProps();
+
+Console.WriteLine(JsonSerializer.Serialize(new
+{
+    schemaVersion = 1,
+    issue = 11,
+    command = "bash tests/MapCore/run.sh",
+    sdk = "8.0.428",
+    input = "Native/scn_multi_scene_1.sco",
+    sourceSha256,
+    objects = ids.Length,
+    uniqueStableIds = ids.Distinct().Count(),
+    movedSha256 = Digest(moved),
+    restoredSha256 = Digest(final.Serialize(4)),
+    journal = final.ReadJournal().Select(e => new
+    {
+        revision = e.Revision, undoOf = e.UndoOf, moves = e.Moves.Length,
+        beforeHash = e.BeforeHash, afterHash = e.AfterHash
+    }),
+    verified = new[]
+    {
+        "read-only preview", "invalid moves", "savepoint rollback", "full rollback",
+        "process exit and resume", "failed publication", "stale writes", "persistent IDs",
+        "repeated and grouped moves", "LIFO undo", "unknown-byte guard",
+        "concurrent writers", "savepoint ownership", "corrupt project rejection", "duplicate props",
+        "same-revision content conflict"
+    },
+    acceptanceGates = "G1-G5 NOT VERIFIED"
+}, new JsonSerializerOptions { WriteIndented = true }));
+
+static void CheckWriterRace(string input, string expectedHash)
+{
+    var a = MapProject.Import("race", input);
+    var b = MapProject.Open("race");
+    var prop = a.Read().Objects.First(o => o.Kind == ObjectKind.Prop);
+    using var left = a.Begin(0);
+    using var abandoned = b.Begin(0);
+    left.PreviewMove(prop.Id, Shift(prop, 1));
+    abandoned.PreviewMove(prop.Id, Shift(prop, 2));
+    var leftPoint = left.Savepoint();
+    var rightPoint = abandoned.Savepoint();
+    using var right = b.Resume(rightPoint, 0);
+    Throws<InvalidOperationException>(() => abandoned.Commit());
+    abandoned.Rollback();
+    left.RollbackTo(leftPoint);
+    using var ready = new Barrier(2);
+    Task<bool> Race(SceneTransaction tx) => Task.Run(() =>
+    {
+        Check(ready.SignalAndWait(TimeSpan.FromSeconds(10)));
+        try { tx.Commit(); return true; }
+        catch (StaleRevisionException) { return false; }
+        catch (IOException) { return false; }
+    });
+    var winners = Task.WhenAll(Race(left), Race(right)).GetAwaiter().GetResult();
+    Check(winners[0] != winners[1]);
+    var winner = winners[0] ? left : right;
+    var loser = winners[0] ? right : left;
+    Check(a.ReadJournal().Length == 1 && b.Read().ContentHash == winner.Candidate.ContentHash);
+    Throws<StaleRevisionException>(() => loser.Commit());
+    Check(a.Undo(1).ContentHash == expectedHash);
+    Throws<StaleRevisionException>(() => loser.Commit());
+    using var next = b.Begin(2);
+    next.PreviewMove(prop.Id, Shift(prop, 3));
+    Check(next.Commit().Revision == 3 && a.Undo(3).ContentHash == expectedHash);
+    Throws<InvalidOperationException>(() => b.Undo(4));
+}
+
+static void CheckIntegrity()
+{
+    var ledger = JsonNode.Parse(File.ReadAllBytes("race/journal.json"))!;
+    ledger["Entries"]![0]!["AfterHash"] = "damaged";
+    File.WriteAllText("race/journal.json", ledger.ToJsonString());
+    Throws<InvalidDataException>(() => MapProject.Open("race"));
+    var metadata = JsonNode.Parse(File.ReadAllBytes("guarded/project.json"))!;
+    metadata["ObjectIds"]![0] = Guid.NewGuid();
+    File.WriteAllText("guarded/project.json", metadata.ToJsonString());
+    Throws<InvalidDataException>(() => MapProject.Open("guarded"));
+}
+
+static void CheckDuplicateProps()
+{
+    var file = new ScoFile
+    {
+        Version = 2,
+        MissionObjects =
+        [
+            new() { Id = 7, Garbage = 1234, NameBytes = [0xff] },
+            new() { Id = 7, Garbage = 1234, NameBytes = [0xff] }
+        ]
+    };
+    File.WriteAllBytes("pair.sco", ScoFormat.Serialize(file));
+    var project = MapProject.Import("pair", "pair.sco");
+    var atZero = File.ReadAllBytes("pair/journal.json");
+    var pair = project.Read().Objects;
+    Check(pair[0].Id != pair[1].Id);
+    using var tx = project.Begin(0);
+    tx.PreviewMove(pair[1].Id, new(1, 2, 3));
+    tx.Commit();
+    file.MissionObjects[1].Position = [1, 2, 3];
+    var reopened = MapProject.Open("pair");
+    Check(reopened.Serialize(1).SequenceEqual(ScoFormat.Serialize(file)));
+    var after = reopened.Read().Objects;
+    Check(after[0].Id == pair[0].Id && after[0].Position == pair[0].Position);
+    Check(after[1].Id == pair[1].Id && after[1].Position == new NativePosition(1, 2, 3));
+
+    // Simulate restoring a different branch of the same project while an edit is open.
+    using var stale = reopened.Begin(1);
+    stale.PreviewMove(pair[0].Id, new(4, 5, 6));
+    File.WriteAllBytes("pair/journal.json", atZero);
+    using var replacement = project.Begin(0);
+    replacement.PreviewMove(pair[1].Id, new(7, 8, 9));
+    var replaced = replacement.Commit();
+    Check(replaced.Revision == stale.Candidate.Revision);
+    Throws<InvalidOperationException>(() => stale.Commit());
+    Check(MapProject.Open("pair").Read().ContentHash == replaced.ContentHash);
+}
+
+static NativePosition Shift(SceneObject prop, double x) => prop.Position with { X = prop.Position.X + x };
+static string Digest(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+
+static void Check(bool condition, [CallerLineNumber] int line = 0)
+{
+    if (!condition)
+        throw new Exception($"MapCore assertion failed at line {line}.");
+}
+
+static void Throws<T>(Action action, [CallerLineNumber] int line = 0) where T : Exception
+{
+    try { action(); }
+    catch (T) { return; }
+    throw new Exception($"Expected {typeof(T).Name} at line {line}.");
+}

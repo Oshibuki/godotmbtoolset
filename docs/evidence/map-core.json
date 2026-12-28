@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "issue": 11,
+  "command": "bash tests/MapCore/run.sh",
+  "sdk": "8.0.428",
+  "input": "Native/scn_multi_scene_1.sco",
+  "sourceSha256": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f",
+  "objects": 624,
+  "uniqueStableIds": 624,
+  "movedSha256": "9c7ace09a82a8dc5d3ee5d31424d40ccba84d614701288dd7586b3bd647e31d7",
+  "restoredSha256": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f",
+  "journal": [
+    {
+      "revision": 1,
+      "undoOf": null,
+      "moves": 1,
+      "beforeHash": "218ff0e2b227c96fc8e7a718978d37be4a0e66f19af14fdec127e6118a87fe32",
+      "afterHash": "6853b50633bc2e16bbb3dafa38acc60326ff2c6dd1b7b249ae4e9b502578d807"
+    },
+    {
+      "revision": 2,
+      "undoOf": null,
+      "moves": 3,
+      "beforeHash": "6853b50633bc2e16bbb3dafa38acc60326ff2c6dd1b7b249ae4e9b502578d807",
+      "afterHash": "a74a50ff40866fb4aefa2edbdec14136c729ce1fc4655a652d5daef97bda6c8a"
+    },
+    {
+      "revision": 3,
+      "undoOf": 2,
+      "moves": 0,
+      "beforeHash": "a74a50ff40866fb4aefa2edbdec14136c729ce1fc4655a652d5daef97bda6c8a",
+      "afterHash": "6853b50633bc2e16bbb3dafa38acc60326ff2c6dd1b7b249ae4e9b502578d807"
+    },
+    {
+      "revision": 4,
+      "undoOf": 1,
+      "moves": 0,
+      "beforeHash": "6853b50633bc2e16bbb3dafa38acc60326ff2c6dd1b7b249ae4e9b502578d807",
+      "afterHash": "218ff0e2b227c96fc8e7a718978d37be4a0e66f19af14fdec127e6118a87fe32"
+    }
+  ],
+  "verified": [
+    "read-only preview",
+    "invalid moves",
+    "savepoint rollback",
+    "full rollback",
+    "process exit and resume",
+    "failed publication",
+    "stale writes",
+    "persistent IDs",
+    "repeated and grouped moves",
+    "LIFO undo",
+    "unknown-byte guard",
+    "concurrent writers",
+    "savepoint ownership",
+    "corrupt project rejection",
+    "duplicate props",
+    "same-revision content conflict"
+  ],
+  "acceptanceGates": "G1-G5 NOT VERIFIED"
+}
