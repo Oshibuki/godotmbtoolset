@@ -114,3 +114,12 @@
 ### Phase D and E
 - [ ] Update the design, README, evidence record, and handoff with measured Wine results.
 - [ ] Verify G1 to G5 against the real Warband artifact and report each gate as VERIFIED, NOT VERIFIED, or INCONCLUSIVE.
+
+## SCO golden-sample byte layout
+
+- [x] Record the Native `scn_multi_scene_1.sco` size and SHA-256 without committing game bytes.
+- [x] Document the observed header, mission objects, entry points, AI mesh, and terrain/RLE byte layout.
+- [x] Implement a pure C# parser/serializer that preserves unknown fields and RLE splits.
+- [x] Prove an unedited parse-and-write is byte-identical in an isolated pinned-SDK run.
+- [x] Replay the evidence summary, check hashes, and reject a tampered output byte.
+- [x] Record coordinate/rotation observations, open verification items, and reproducible commands.
