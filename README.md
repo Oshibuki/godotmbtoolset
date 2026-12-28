@@ -20,11 +20,14 @@ The grouped visual evidence fixture captures an overview, a team view, and a
 route view with revision metadata, stable object IDs, camera bounds, sampled
 pixels, and center-ray occlusion witnesses. Its replay checker rejects stale
 frames, missing IDs, inconsistent occlusion, and corrupted PNGs.
-The Wine acceptance probe launches the installed Steam Warband builds in an
-isolated Wine prefix and records environment observations. Its current runs do
-not satisfy G1 to G5. IvanMurzak/Godot-MCP is the selected primary community
-dependency per ADR 0004. The Warband core and standalone editor are still in
-design.
+The Wine acceptance probe launches the installed Warband builds in an
+isolated prefix and records environment observations. An isolated no-steam
+WSE2 run reached `Starting map multi_scene_1 in mode multiplayer_bt` and bound
+UDP 7240 under wined3d software rendering; see
+[the no-steam probe record](docs/design/wine-no-steam-probe.md). Its current
+runs do not satisfy G1 to G5. IvanMurzak/Godot-MCP is the selected primary
+community dependency per ADR 0004. The Warband core and standalone editor are
+still in design.
 
 The SCO golden-sample probe parses and serializes the Native
 `scn_multi_scene_1.sco` file with pure C# and verifies a byte-identical

@@ -105,7 +105,7 @@
 
 ### Phase C
 - [ ] Verify Wine can start the native executable in a private prefix and capture a real process window.
-- [ ] Verify the WSE2 launcher or WSE2 executable in a private prefix and record the selected path.
+- [x] Verify the WSE2 launcher or WSE2 executable in a private prefix and record the selected path.
 - [ ] Start an isolated Native dedicated server and record its bind, module, and log state.
 - [ ] Start an isolated WSE2 dedicated server and record its bind, module, and log state.
 - [ ] Drive a Battle client through module selection, scene load, and both-team spawn evidence.
@@ -114,6 +114,15 @@
 ### Phase D and E
 - [ ] Update the design, README, evidence record, and handoff with measured Wine results.
 - [ ] Verify G1 to G5 against the real Warband artifact and report each gate as VERIFIED, NOT VERIFIED, or INCONCLUSIVE.
+
+## Isolated no-steam WSE2 probe
+
+- [x] Run the no-steam WSE2 client in an isolated bwrap/Xvfb/Proton 8.0 environment with a private prefix.
+- [x] Record executable, scene, wrapper, Proton, runtime, and config hashes in the run manifest.
+- [x] Reach `Starting map multi_scene_1 in mode multiplayer_bt` and observe UDP 7240 binding under wined3d software rendering.
+- [x] Replay the manifest from the host and keep all G1-G5 gates NOT VERIFIED.
+- [x] Update the design record, README, and evidence summary with the probe boundary.
+- [ ] Verify the native client, dedicated profiles, both-team spawn, and tamper-negative replay cases.
 
 ## SCO golden-sample byte layout
 
