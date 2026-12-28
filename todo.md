@@ -124,6 +124,13 @@
 - [x] Update the design record, README, and evidence summary with the probe boundary.
 - [ ] Verify the native client, dedicated profiles, both-team spawn, and tamper-negative replay cases.
 
+## Battle spawn reviews
+
+- [x] Require a matching game process and reject recorded launch errors in strict replay.
+- [x] Check planned actions, Battle start, screenshot times, and duplicate observations.
+- [x] Verify both replay modes with synthetic evidence and require empty output on rejection.
+- [ ] Collect in-world observations of both teams on one captured scene revision.
+
 ## SCO golden-sample byte layout
 
 - [x] Record the Native `scn_multi_scene_1.sco` size and SHA-256 without committing game bytes.
