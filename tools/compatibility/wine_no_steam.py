@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 import os
 import re
 import shutil
@@ -505,6 +506,72 @@ def capture(
     (out / "manifest.json").write_text(json.dumps(run, indent=2) + "\n")
 
 
+def verified_spawn_shots(out, run, referenced):
+    files = run["files"]
+    if "actions.json" not in files:
+        raise ValueError("missing hashed action plan")
+    captured = json.loads((out / "actions.json").read_text())
+    actions = run.get("actions")
+    events = run.get("executed_actions")
+    if not all(isinstance(items, list) for items in (captured, actions, events)):
+        raise ValueError("invalid action plan or execution record")
+
+    maps = run["probe"]["map_lines"]
+    battle = maps[0].rsplit(" - ", 1)[-1] if len(maps) == 1 else ""
+    if not re.fullmatch(r"Starting map multi_scene_1 in mode multiplayer_(bt|battle)", battle):
+        raise ValueError("expected one Native Battle map")
+    start_elapsed = None
+    prefix_matches = True
+    candidates = set()
+    excluded = set()
+    for index, event in enumerate(events):
+        if not isinstance(event, dict) or not isinstance(event.get("step"), dict):
+            raise ValueError("invalid action plan execution record")
+        step = event["step"]
+        # JSON comparison distinguishes true from 1, including inside nested steps.
+        prefix_matches = (
+            prefix_matches
+            and index < len(captured)
+            and index < len(actions)
+            and json.dumps(captured[index], sort_keys=True)
+            == json.dumps(actions[index], sort_keys=True)
+            == json.dumps(step, sort_keys=True)
+        )
+        elapsed = event.get("elapsed")
+        if type(elapsed) not in (int, float) or not 0 <= elapsed < math.inf:
+            raise ValueError("invalid action elapsed time")
+        if step.get("wait_log") == battle:
+            if start_elapsed is not None or event.get("result") != "log-observed":
+                raise ValueError("expected one successful Battle start observation")
+            start_elapsed = elapsed
+        if "shot" not in step:
+            continue
+        label = re.sub(r"[^A-Za-z0-9_.-]", "_", str(step["shot"]))
+        name = f"shot_{label}.png"
+        if name in referenced and not prefix_matches:
+            raise ValueError("referenced shot does not match the action plan")
+        if event.get("result") != name or name not in files:
+            raise ValueError("missing or mismatched shot result")
+        after_start = start_elapsed is not None and elapsed > start_elapsed
+        if name in referenced and not after_start:
+            raise ValueError("expected shot after Battle start")
+        if prefix_matches and after_start and step.get("spawn_candidate") is True:
+            candidates.add(name)
+        else:
+            excluded.add(name)
+    if start_elapsed is None:
+        raise ValueError("missing Battle start observation")
+
+    # A reused filename can cover an earlier menu. Periodic shots have no step.
+    candidates -= excluded
+    excluded_hashes = {
+        sha
+        for name, sha in files.items()
+        if name.startswith("shot_") and name.endswith(".png") and name not in candidates
+    }
+    return {name for name in candidates if files[name] not in excluded_hashes}
+
+
 def verify_spawn_review(out, run, revision, review_path):
     """Check a separate observer's screenshot references against this capture."""
     if not review_path or not review_path.is_file():
@@ -520,42 +587,16 @@ def verify_spawn_review(out, run, revision, review_path):
         or review.get("manifest_sha256") != digest(out / "manifest.json")
     ):
         raise ValueError("stale spawn review or scene revision")
-    maps = run["probe"]["map_lines"]
-    if len(maps) != 1 or not re.search(
-        r"\bStarting map multi_scene_1 in mode multiplayer_(bt|battle)$", maps[0]
-    ):
-        raise ValueError("expected one Native Battle map")
-    steps = run["executed_actions"]
-    start = next(
-        (
-            i
-            for i, event in enumerate(steps)
-            if event["result"] == "log-observed"
-            and event["step"].get("wait_log") == maps[0].split(" - ")[-1]
-        ),
-        None,
-    )
-    if start is None:
-        raise ValueError("missing Battle start observation")
-    shots = set()
-    menus = set()
-    for event in steps[start + 1 :]:
-        step = event["step"]
-        if "shot" not in step or event["result"] != f"shot_{step['shot']}.png":
-            continue
-        name = event["result"]
-        if step.get("spawn_candidate") is True:
-            shots.add(name)
-        else:
-            menus.add(run["files"].get(name))
     teams = review.get("teams", {})
     if not isinstance(teams, dict) or set(teams) != {"1", "2"}:
         raise ValueError("expected spawn observations for both teams")
-    if teams["1"] == teams["2"]:
+    if not all(isinstance(item, dict) for item in teams.values()):
+        raise TypeError("invalid spawn observation")
+    fields = ("actor", "observation", "shot", "sha256")
+    if all(teams["1"].get(key) == teams["2"].get(key) for key in fields):
         raise ValueError("duplicate spawn observation")
+    shots = verified_spawn_shots(out, run, [item.get("shot") for item in teams.values()])
     for team, observation in teams.items():
-        if not isinstance(observation, dict):
-            raise TypeError(f"invalid spawn observation for team {team}")
         name = observation.get("shot")
         detail = observation.get("observation")
         if (
@@ -564,8 +605,6 @@ def verify_spawn_review(out, run, revision, review_path):
             or not detail.strip()
             or not isinstance(name, str)
             or name not in shots
-            or name not in run["files"]
-            or run["files"][name] in menus
             or not re.fullmatch(r"shot_[A-Za-z0-9_.-]+\.png", name)
             or observation.get("sha256") != run["files"][name]
         ):

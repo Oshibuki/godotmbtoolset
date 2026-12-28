@@ -185,28 +185,67 @@ class SpawnReviewTest(unittest.TestCase):
             self.replay()
         self.assertNotIn("reviewed_spawns", verify(self.directory, "wse2")["probe"])
 
-    def test_cli_rejects_failed_run(self):
-        self.manifest["launch_error"] = "xdotool failed"
-        self.save()
-        result = subprocess.run(
+    def cli(self, *args):
+        return subprocess.run(
             [
                 sys.executable,
                 "-B",
                 str(Path(__file__).with_name("wine_no_steam.py")),
                 str(self.directory),
                 "wse2",
-                "--require-spawns",
-                "7",
-                "--spawn-review",
-                str(self.path),
+                *args,
             ],
             check=False,
             capture_output=True,
             text=True,
         )
+
+    def replay_cli(self):
+        self.save()
+        ordinary = self.cli()
+        self.assertEqual(ordinary.returncode, 0, ordinary.stderr)
+        report = json.loads(ordinary.stdout)
+        self.assertNotIn("reviewed_spawns", report["probe"])
+        self.assertEqual(report["gates"], unverified_gates())
+        return self.cli("--require-spawns", "7", "--spawn-review", str(self.path))
+
+    def test_cli_reviews_both_teams(self):
+        result = self.replay_cli()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["probe"]["reviewed_spawns"], self.teams)
+        self.assertEqual(report["gates"], unverified_gates())
+
+    def rejected_cli(self):
+        result = self.replay_cli()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("launch_error", result.stderr)
         self.assertEqual(result.stdout, "")
+        return result
+
+    def test_cli_rejects_failed_run(self):
+        self.manifest["launch_error"] = "xdotool failed"
+        result = self.rejected_cli()
+        self.assertIn("launch_error", result.stderr)
+
+    def test_cli_rejects_empty_processes(self):
+        self.manifest["processes"] = []
+        result = self.rejected_cli()
+        self.assertIn("process", result.stderr)
+
+    def test_cli_rejects_missing_plan(self):
+        self.plan = None
+        result = self.rejected_cli()
+        self.assertIn("action plan", result.stderr)
+
+    def test_cli_rejects_duplicate_with_note(self):
+        self.teams["2"] = {**self.teams["1"], "note": "extra"}
+        result = self.rejected_cli()
+        self.assertIn("duplicate", result.stderr)
+
+    def test_cli_rejects_shot_at_start(self):
+        self.events[4]["elapsed"] = self.events[1]["elapsed"]
+        result = self.rejected_cli()
+        self.assertIn("after Battle start", result.stderr)
 
     def test_missing_plan(self):
         self.plan = None
@@ -232,6 +271,15 @@ class SpawnReviewTest(unittest.TestCase):
 
     def test_unrecorded_control_shot(self):
         del self.plan[5:]
+        with self.assertRaisesRegex(ValueError, "action plan"):
+            self.replay()
+
+    def test_control_after_last_reference_cannot_overwrite_it(self):
+        step = self.plan.pop()
+        self.events.append({"step": step, "result": "key-sent", "elapsed": 6})
+        self.assertEqual(self.replay()["probe"]["reviewed_spawns"], self.teams)
+        self.manifest["actions"].append(self.plan[4])
+        self.events.append({**self.events[4], "elapsed": 7})
         with self.assertRaisesRegex(ValueError, "action plan"):
             self.replay()
 
@@ -272,8 +320,23 @@ class SpawnReviewTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Battle map"):
             self.replay()
 
+    def test_repeated_start_observation(self):
+        for plan in (self.plan, self.manifest["actions"]):
+            plan.insert(2, {"wait_log": BATTLE})
+        self.events.insert(2, {**self.events[1], "elapsed": 2})
+        with self.assertRaisesRegex(ValueError, "Battle start"):
+            self.replay()
+
     def test_wrong_map(self):
         self.write_engine(BATTLE.replace("scene_1", "scene_2"))
+        with self.assertRaisesRegex(ValueError, "Battle map"):
+            self.replay()
+
+    def test_battle_start_must_match_the_whole_message(self):
+        message = "Not " + BATTLE
+        self.write_engine(message)
+        for step in (self.plan[1], self.manifest["actions"][1], self.events[1]["step"]):
+            step["wait_log"] = message
         with self.assertRaisesRegex(ValueError, "Battle map"):
             self.replay()
 
@@ -342,6 +405,15 @@ class SpawnReviewTest(unittest.TestCase):
         shutil.copyfile(self.out / "shot_1.png", self.out / "shot_roster.png")
         with self.assertRaisesRegex(ValueError, "team 1"):
             self.replay()
+
+    def test_copy_of_periodic_shot(self):
+        shutil.copyfile(self.out / "shot_1.png", self.out / "shot_periodic_00_0s.png")
+        with self.assertRaisesRegex(ValueError, "team 1"):
+            self.replay()
+
+    def test_independent_observations_in_one_frame(self):
+        self.teams["2"].update(shot="shot_1.png", sha256=self.teams["1"]["sha256"])
+        self.assertEqual(self.replay()["probe"]["reviewed_spawns"], self.teams)
 
     def test_duplicate_observation(self):
         for metadata in ({}, {"note": "extra"}):
