@@ -13,8 +13,9 @@ collision object, or another game-recognized scene entity.
 ## SceneObj / SCO
 
 Warband's binary scene-object file format. A `.sco` file contains the placed
-scene objects and related scene data. The exact byte-level contract still needs
-to be verified for the Godot exporter.
+scene objects and related scene data. The observed golden-sample byte layout
+is recorded in `docs/design/sco-byte-layout.md`; in-game export remains to be
+verified.
 
 ## Module
 

@@ -26,6 +26,13 @@ not satisfy G1 to G5. IvanMurzak/Godot-MCP is the selected primary community
 dependency per ADR 0004. The Warband core and standalone editor are still in
 design.
 
+The SCO golden-sample probe parses and serializes the Native
+`scn_multi_scene_1.sco` file with pure C# and verifies a byte-identical
+unedited round trip. The observed byte layout, coordinate/rotation notes, and
+unknown-byte preservation policy are in
+[the SCO byte-layout record](docs/design/sco-byte-layout.md); the committed
+summary is [docs/evidence/sco-golden-sample.json](docs/evidence/sco-golden-sample.json).
+
 Read the [product scope](docs/product-scope.md),
 [glossary](GLOSSARY.md), and [ADR 0001](docs/adr/0001-ai-first-warband-scene-editor.md)
 before making implementation decisions.
