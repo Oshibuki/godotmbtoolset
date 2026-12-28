@@ -161,11 +161,13 @@ markers in a release or connect to production servers.
 | G1 | Reparse the exported files. |
 | G2 | Load the map in Warband. |
 | G3 | Start Battle and verify both teams spawn. |
-| G4, first milestone | Run a local dedicated server on isolated 64-bit Windows. At least one human checks both spawns, infantry and cavalry routes, terrain and collision. Fill slots with bots where supported. |
-| G5, release | Pass Native and WSE2. At least one human completes a Battle and evaluates balance. |
+| G4, first milestone | Run a local dedicated server in an isolated Wine prefix on loopback. At least one human checks both spawns, infantry and cavalry routes, terrain and collision. Fill slots with bots where supported. |
+| G5, release | Pass Native and WSE2 under isolated Wine. At least one human completes a Battle and evaluates balance. |
 
 Technical errors block release. Report balance metrics until thresholds are
 calibrated. Preserve project and scene versions, resource fingerprints,
 exports, hashes, validation, views, logs, routes and results per immutable run.
-See the [Linux fixture results](design/community-godot-mcp-adapter.md#linux-compatibility-run-on-2026-12-28)
+See [ADR 0003](adr/0003-wine-acceptance-environment.md) for the Wine acceptance
+environment. Environment probes do not satisfy a gate. See the
+[Linux fixture results](design/community-godot-mcp-adapter.md#linux-compatibility-run-on-2026-12-28)
 for the limits of the current evidence.

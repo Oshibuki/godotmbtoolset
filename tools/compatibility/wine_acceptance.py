@@ -114,7 +114,20 @@ def read_window_state():
     }
 
 
-def summarize_gates(profile, run, engine, windows):
+GATES = (
+    "G1_reparse_exported_files",
+    "G2_warband_map_load",
+    "G3_battle_and_both_teams",
+    "G4_dedicated_server",
+    "G5_native_or_wse2_battle",
+)
+
+
+def unverified_gates():
+    return {gate: "NOT VERIFIED" for gate in GATES}
+
+
+def summarize_probe(profile, run, engine, windows):
     map_lines = [line for line in engine.splitlines() if "Starting map " in line]
     mode_lines = [line for line in map_lines if "multiplayer_battle" in line.lower()]
     spawn_lines = [
@@ -127,28 +140,16 @@ def summarize_gates(profile, run, engine, windows):
         for line in engine.splitlines()
         if re.search(r"server (port|name|started|listening)|current map|current module", line, re.IGNORECASE)
     ]
-    process_ok = bool(run["processes"])
-    window_ok = any("mount&blade warband" in title.lower() for title in windows["titles"])
-    map_ok = bool(map_lines)
-    battle_ok = bool(mode_lines)
-    spawn_ok = len(spawn_lines) >= 2
-    server_ok = profile == "dedicated" and (
-        bool(run["udp_7240"]) or any("server port" in line.lower() for line in server_lines)
-    )
     return {
-        "G1_scene_snapshot": "VERIFIED" if run["scene_sha256"] else "NOT VERIFIED",
-        "G2_warband_map_load": "VERIFIED" if map_ok else "NOT VERIFIED",
-        "G3_battle_and_both_teams": "VERIFIED" if battle_ok and spawn_ok else "NOT VERIFIED",
-        "G4_dedicated_server": "VERIFIED" if server_ok else "NOT VERIFIED",
-        "G5_native_or_wse2_battle": "VERIFIED" if process_ok and window_ok and battle_ok and spawn_ok else "NOT VERIFIED",
-        "observations": {
-            "process": process_ok,
-            "window": window_ok,
-            "map_lines": map_lines,
-            "battle_lines": mode_lines,
-            "spawn_lines": spawn_lines,
-            "server_lines": server_lines,
-        },
+        "process": bool(run["processes"]),
+        "window": any("mount&blade warband" in title.lower() for title in windows["titles"]),
+        "map_lines": map_lines,
+        "battle_lines": mode_lines,
+        "spawn_lines": spawn_lines,
+        "server_lines": server_lines,
+        "udp_7240_bound": bool(run["udp_7240"]),
+        "server_bind_observed": bool(run["udp_7240"])
+        or any("server port" in line.lower() for line in server_lines),
     }
 
 
@@ -231,7 +232,8 @@ def capture(profile):
     engine = (out / "engine.txt").read_text(errors="replace")
     run["windows"] = window_state
     run["files"] = {file.name: digest(file) for file in out.iterdir() if file.name != "manifest.json"}
-    run["gates"] = summarize_gates(profile, run, engine, window_state)
+    run["probe"] = summarize_probe(profile, run, engine, window_state)
+    run["gates"] = unverified_gates()
     (out / "manifest.json").write_text(json.dumps(run, indent=2) + "\n")
 
 
@@ -294,7 +296,10 @@ def verify(directory, profile):
         "map_messages": [
             line for line in engine.splitlines() if "Starting map " in line
         ],
-        "gates": run.get("gates", {}),
+        "gates": unverified_gates(),
+        "probe": summarize_probe(
+            profile, {**run, "udp_7240": bindings}, engine, run.get("windows", {"titles": []})
+        ),
     }
 
 

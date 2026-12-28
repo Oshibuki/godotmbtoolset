@@ -10,7 +10,7 @@ case ${1:-} in
     wse2) exe=mb_warband_wse2.exe ;;
     dedicated) exe=mb_warband_wse2_dedicated.exe ;;
     dedicated_x64) exe=mb_warband_wse2_dedicated_x64.exe ;;
-    *) echo 'Expected native, wse2 or dedicated' >&2; exit 2 ;;
+    *) echo 'Expected native, wse2, dedicated or dedicated_x64' >&2; exit 2 ;;
 esac
 umask 077
 mkdir -p "$cache"

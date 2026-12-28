@@ -20,7 +20,11 @@ The grouped visual evidence fixture captures an overview, a team view, and a
 route view with revision metadata, stable object IDs, camera bounds, sampled
 pixels, and center-ray occlusion witnesses. Its replay checker rejects stale
 frames, missing IDs, inconsistent occlusion, and corrupted PNGs.
-The Warband core and standalone editor are still in design.
+The Wine acceptance probe launches the installed Steam Warband builds in an
+isolated Wine prefix and records environment observations. Its current runs do
+not satisfy G1 to G5. IvanMurzak/Godot-MCP is the selected primary community
+dependency per ADR 0004. The Warband core and standalone editor are still in
+design.
 
 Read the [product scope](docs/product-scope.md),
 [glossary](GLOSSARY.md), and [ADR 0001](docs/adr/0001-ai-first-warband-scene-editor.md)

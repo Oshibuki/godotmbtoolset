@@ -214,8 +214,10 @@ The graphics driver warned about V-Sync. IvanMurzak also warned about
 `DisconnectImmediate` on disposal. One export reported `_EDITOR_GET` after
 plugin unload. The checker rejects export errors even if a binary runs.
 The passing releases recorded the camera, world bounds and one mesh. They
-cannot establish occlusion or visible IDs for a Battle scene. The choice of
-primary dependency remains open.
+cannot establish occlusion or visible IDs for a Battle scene. IvanMurzak is
+selected as the primary replaceable dependency in
+[ADR 0004](../adr/0004-primary-community-godot-mcp-dependency.md); interactive
+input and MCP writes remain verification items.
 
 ## Reproduce the Linux run
 
