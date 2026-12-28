@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "fixture": "grouped-visual-evidence",
+  "groupId": "battle-layout-v1",
+  "sceneRevision": 7,
+  "capturedOn": "2026-12-28",
+  "runtime": "Godot 4.5.1 .NET, Linux x86_64, Xvfb, llvmpipe, isolated loopback namespace",
+  "frames": [
+    {
+      "name": "overview",
+      "visibleObjectIds": ["spawn-a", "spawn-b", "wall-17"],
+      "occlusionWitnesses": [
+        ["route-03", "wall-17"],
+        ["cover-22", "wall-17"]
+      ],
+      "pngSha256": "9cb991c90ba88468598553581a4feaffb8c32f63581432f64f48f44fe39be304"
+    },
+    {
+      "name": "team-a",
+      "visibleObjectIds": ["spawn-a", "wall-17", "route-03", "cover-22"],
+      "occlusionWitnesses": [["spawn-b", "wall-17"]],
+      "pngSha256": "964a3387df1963178c5662ab73dcb9404f6f53256ceeaf0b9191e4a48b486cd0"
+    },
+    {
+      "name": "route",
+      "visibleObjectIds": ["spawn-b", "wall-17", "cover-22"],
+      "occlusionWitnesses": [
+        ["spawn-a", "wall-17"],
+        ["route-03", "cover-22"]
+      ],
+      "pngSha256": "476d2c47beb3a3524ae3ec0fb6012198ffba18d671af2dc8a6a38166b497a91a"
+    }
+  ],
+  "checks": {
+    "groupRevisionMatchesFrames": true,
+    "visibleIdsMatchCameraRayAndPixels": true,
+    "occludedPixelsMatchBlockingObject": true,
+    "pairedVisibility": "cover-22 is occluded in overview and visible from team-a",
+    "negativeCasesRejected": [
+      "stale-revision",
+      "missing-id",
+      "occlusion",
+      "bad-png"
+    ]
+  },
+  "limitations": [
+    "The scene is a disposable Godot fixture, not a Warband scene or formal map core.",
+    "Occlusion uses a center ray and a sampled rendered pixel for each fixture object.",
+    "The PNG files remain in the private compatibility cache and are not release evidence.",
+    "This does not establish Native, WSE2, Windows, or human Battle acceptance."
+  ],
+  "acceptance": "not-tested"
+}

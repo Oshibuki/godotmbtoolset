@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "@npgamedev/godot-mcp-server": "1.1.2",
+    "@satelliteoflove/godot-mcp": "4.4.0"
+  }
+}

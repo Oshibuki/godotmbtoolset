@@ -1,0 +1,20 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://Main.cs" id="1_script"]
+
+[sub_resource type="BoxMesh" id="Box"]
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_script")
+metadata/scene_revision = 7
+
+[node name="Wall" type="MeshInstance3D" parent="."]
+mesh = SubResource("Box")
+metadata/object_id = "wall-17"
+
+[node name="Camera" type="Camera3D" parent="."]
+position = Vector3(0, 0, 4)
+current = true
+
+[node name="Light" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.5, -0.5, 0)

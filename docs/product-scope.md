@@ -1,0 +1,171 @@
+# Product scope
+
+## Goal
+
+GodotMBToolset will provide an MCP toolset that lets an AI agent inspect,
+design, edit, validate, and export Mount & Blade: Warband scene maps. The first
+maps target multiplayer Battle. The project will also provide a Godot visual
+editor and a headless workflow that share the same map model and editing
+operations.
+
+## Confirmed product decisions
+
+### Runtime modes
+
+- Headless mode is required for agent-driven automation and CI-style checks.
+- Godot editor mode is required for visual inspection and human takeover.
+- Both modes share the map model, validation rules, transaction journal, and
+  export pipeline.
+
+### Agent workflow
+
+- An agent may generate a complete playable map from a design brief.
+- An agent may also make narrow edits such as moving a wall, changing terrain,
+  or adjusting spawn points.
+- The agent workflow includes spatial inspection, validation, undo, and
+  iterative correction.
+
+### Multiplayer priority
+
+1. Battle
+2. Team Deathmatch
+3. Siege
+
+The first multiplayer workflow must account for team spawn areas, routes to
+the fight, cover, mounted movement, and infantry movement.
+
+### Input modules
+
+The importer must support a compiled module without Module System Python
+sources. Native is the initial reference module. A custom module is selected
+by its local directory and supplies the available scenes, resources, and
+objects.
+
+### UnityMBToolset relationship
+
+The Godot implementation will reuse the proven MCP vocabulary, transaction
+semantics, tests, and map workflow from the local Warband MCP agent kit where
+those contracts are engine-independent. It will not require Unity at runtime.
+
+Unity-specific coordinate and export assumptions remain provisional until the
+Godot implementation and a target Warband build verify them.
+
+### Community Godot MCP integration
+
+The project may reuse a community Godot MCP project through a replaceable
+adapter. The community project can provide Godot editor connection, projection
+updates, screenshots, camera control, runtime input, runtime state, and logs.
+
+The engine-independent map core remains the owner of the canonical map project,
+Warband .sco data, scene revisions, transactions, validation, export, and
+acceptance evidence. The default MCP configuration exposes only GodotMBToolset
+domain tools. Direct community tools are available only in a debugging profile.
+
+Community results enter the canonical map only through a validated domain
+transaction. The adapter negotiates capabilities and returns explicit
+unsupported results for missing features. The project selects a primary
+community dependency after the compatibility spike described in
+[the community Godot MCP adapter design](design/community-godot-mcp-adapter.md).
+
+### Capability priority
+
+| Priority | Capability |
+| --- | --- |
+| P0 | Module discovery, resource loading, SCO read and write, terrain, scene objects, entry points, and in-game validation hooks. |
+| P1 | Agent spatial inspection, screenshots or equivalent visual evidence, batch editing, collision checks, undo, and map quality checks. |
+| P2 | Deterministic map generation, AI mesh editing, procedural flora, terrain erosion, and automatic decoration. |
+| P3 | Particle effects, shader parity, lighting bake, and broader module editing. |
+
+The first milestone is one multiplayer map that an agent can edit, export, and
+prove playable in Warband.
+
+## Existing evidence
+
+- The repository started as a scaffold with only a README and an icon. It has
+  a disposable Godot test fixture. Product implementation is pending.
+- A local UnityMBToolset reference documents module import, BRF synchronization,
+  scene editing, terrain tools, AI mesh export, and Warband export.
+- A local Warband MCP agent kit defines scene summary, entity queries, terrain
+  edits, prop edits, entry points, map generation, validation, export, and undo
+  tool shapes.
+- The local Native module contains twenty multiplayer scene files and the
+  Warband executable and dedicated-server binaries. No real game session has
+  been launched by this project yet.
+- The Linux compatibility fixture uses a pinned Godot .NET build outside the system PATH.
+
+## Provisional contracts to preserve
+
+The existing agent kit provides useful candidate contracts, but they are not
+accepted as Godot engine facts until verified.
+
+- MCP transport uses stdio and JSON-RPC 2.0 for the agent-facing server.
+- Reads have no scene side effects.
+- Mutations use transactions, expected scene revisions, savepoints, durable
+  journals, and LIFO undo.
+- Layout plans are deterministic JSON artifacts. Export is a separate step.
+- The Warband scene coordinate system, unit scale, rotation conversion, and
+  `.sco` byte layout require Godot-side and target-build verification.
+- Screenshot and camera sensing use an evidence contract with a scene revision,
+  camera data, world bounds, and object IDs. The selected community adapter must
+  provide the required data before the evidence can satisfy an acceptance gate.
+
+## Acceptance boundary
+
+The first acceptance path must prove all of the following on a real Native
+multiplayer scene or an equivalent test module:
+
+1. A module can be discovered and loaded without Module System sources.
+2. An agent can inspect the scene and make a bounded edit.
+3. The edit can be undone and the scene state returns to its prior hash.
+4. Export writes a Warband-consumable scene artifact with validation output.
+5. The target Warband build can load the exported scene and start the intended
+   multiplayer mode.
+
+File-level round trips and mock bridge tests do not replace the final in-game
+acceptance.
+
+## Empirical verification items
+
+The design choices are accepted. These items require tests against real tools
+and target game files.
+
+- Which Godot major and minor version will be pinned?
+- Which community Godot MCP project and release will be the primary adapter?
+- Which adapter mechanism will pass the compatibility spike?
+- Which Warband build and WSE or dedicated-server path define acceptance?
+- What exact coordinate mapping and unit scale does the Godot scene use?
+- What multiplayer map metrics define acceptable balance for the first Battle
+  benchmark?
+
+## Project storage and acceptance contract
+
+Use a versioned directory per scene. Keep the read-only source snapshot,
+normalized JSON, checksummed terrain and navigation binaries, history and
+derived caches separate. Publish JSON schemas and reversible migrations.
+Store module IDs and fingerprints in the project. Keep machine paths local.
+
+The standalone Godot application and headless workflow share a pure C# core.
+Compute in double precision in native coordinates. Verify axis, unit,
+rotation and byte layout against golden samples. Require a byte-identical
+unedited round trip. Keep object IDs independent of native indices. Preserve
+unknown bytes in place and block export if an edit may invalidate them.
+Read BRF resources without writing them. Edit height and basic ground layers.
+Preserve and validate the AI mesh and mark it stale after significant edits.
+
+Use an existing Native Battle map with 32 slots, two fixed spawn areas and
+a fixed seed. Write only to isolated staging copies. Never include test
+markers in a release or connect to production servers.
+
+| Gate | Required evidence |
+| --- | --- |
+| G1 | Reparse the exported files. |
+| G2 | Load the map in Warband. |
+| G3 | Start Battle and verify both teams spawn. |
+| G4, first milestone | Run a local dedicated server on isolated 64-bit Windows. At least one human checks both spawns, infantry and cavalry routes, terrain and collision. Fill slots with bots where supported. |
+| G5, release | Pass Native and WSE2. At least one human completes a Battle and evaluates balance. |
+
+Technical errors block release. Report balance metrics until thresholds are
+calibrated. Preserve project and scene versions, resource fingerprints,
+exports, hashes, validation, views, logs, routes and results per immutable run.
+See the [Linux fixture results](design/community-godot-mcp-adapter.md#linux-compatibility-run-on-2026-12-28)
+for the limits of the current evidence.
