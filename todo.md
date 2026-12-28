@@ -94,6 +94,9 @@
 ## Native and WSE2 Wine acceptance
 
 ### Phase A and B
+- [x] Restore the missing handoff from the latest T3 checkpoint and record the Wine acceptance plan.
+- [x] Verify the local Wine runtime, read-only game assets, and existing runner boundary.
+- [ ] Define and implement a manifest that distinguishes process launch, map-load logs, server bind, and Battle spawn evidence.
 - [x] Read the handoff and confirm the local Steam, Wine, and isolation constraints.
 - [x] State the falsifiable G1 to G5 predicate and keep Windows guest paths out of the plan.
 - [x] Choose one rerunnable Wine runner with read-only game input and private per-run output.

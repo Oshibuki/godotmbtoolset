@@ -24,6 +24,15 @@ COMMANDS = {
         "--module",
         "Native",
     ],
+    "dedicated_x64": [
+        "mb_warband_wse2_dedicated_x64.exe",
+        "--config-path",
+        "server.ini",
+        "-r",
+        "Native.txt",
+        "--module",
+        "Native",
+    ],
 }
 SCENE = Path("Modules/Native/SceneObj/scn_multi_scene_1.sco")
 GAME_ROOT = Path("/game")
@@ -56,14 +65,101 @@ def digest(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
+def find_process(executable):
+    matches = []
+    for path in Path("/proc").glob("[0-9]*/cmdline"):
+        try:
+            parts = path.read_bytes().split(b"\0")
+            first = parts[0].decode(errors="replace")
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+        if re.split(r"[\\/]", first)[-1].lower() == executable.lower():
+            matches.append({"pid": int(path.parent.name), "image": first})
+    return matches
+
+
+def copy_runtime_logs(out):
+    sources = {}
+    for candidate in (Path("/game/rgl_log.txt"), Path("/work/rgl_log.txt")):
+        if candidate.is_file() and candidate.stat().st_size:
+            sources["engine.txt"] = candidate
+            break
+    for directory in (Path("/game/Logs"), Path("/work/Logs")):
+        log_files = sorted(directory.glob("rgl_log*.txt"))
+        if log_files:
+            sources["stored_engine.txt"] = log_files[-1]
+            break
+    if "engine.txt" not in sources:
+        sources["engine.txt"] = Path("/game/rgl_log.txt")
+    for target, source in sources.items():
+        dest = out / target
+        if source.is_file():
+            shutil.copyfile(source, dest)
+        else:
+            dest.touch()
+
+
+def read_window_state():
+    result = subprocess.run(
+        ["xwininfo", "-root", "-tree"], capture_output=True, text=True, timeout=4, check=True
+    )
+    lines = result.stdout.splitlines()
+    return {
+        "titles": [
+            line.strip()
+            for line in lines
+            if "mb_warband" in line.lower() or "mount&blade" in line.lower()
+        ],
+        "raw_sha256": sha256(result.stdout.encode()).hexdigest(),
+    }
+
+
+def summarize_gates(profile, run, engine, windows):
+    map_lines = [line for line in engine.splitlines() if "Starting map " in line]
+    mode_lines = [line for line in map_lines if "multiplayer_battle" in line.lower()]
+    spawn_lines = [
+        line
+        for line in engine.splitlines()
+        if re.search(r"spawn|team [12]|joined the game", line, re.IGNORECASE)
+    ]
+    server_lines = [
+        line
+        for line in engine.splitlines()
+        if re.search(r"server (port|name|started|listening)|current map|current module", line, re.IGNORECASE)
+    ]
+    process_ok = bool(run["processes"])
+    window_ok = any("mount&blade warband" in title.lower() for title in windows["titles"])
+    map_ok = bool(map_lines)
+    battle_ok = bool(mode_lines)
+    spawn_ok = len(spawn_lines) >= 2
+    server_ok = profile == "dedicated" and (
+        bool(run["udp_7240"]) or any("server port" in line.lower() for line in server_lines)
+    )
+    return {
+        "G1_scene_snapshot": "VERIFIED" if run["scene_sha256"] else "NOT VERIFIED",
+        "G2_warband_map_load": "VERIFIED" if map_ok else "NOT VERIFIED",
+        "G3_battle_and_both_teams": "VERIFIED" if battle_ok and spawn_ok else "NOT VERIFIED",
+        "G4_dedicated_server": "VERIFIED" if server_ok else "NOT VERIFIED",
+        "G5_native_or_wse2_battle": "VERIFIED" if process_ok and window_ok and battle_ok and spawn_ok else "NOT VERIFIED",
+        "observations": {
+            "process": process_ok,
+            "window": window_ok,
+            "map_lines": map_lines,
+            "battle_lines": mode_lines,
+            "spawn_lines": spawn_lines,
+            "server_lines": server_lines,
+        },
+    }
+
+
 def capture(profile):
     out = Path("/evidence")
     command = COMMANDS[profile]
+    window_state = {"titles": [], "raw_sha256": ""}
     interfaces = [name for _, name in socket.if_nameindex()]
     if interfaces != ["lo"]:
         raise RuntimeError("expected an isolated loopback namespace")
     if profile == "dedicated":
-        Path("server.ini").write_text(SERVER)
         Path("Native.txt").write_text(BATTLE)
     subprocess.run(["wine", "wineboot", "-i"], timeout=40, check=True)
     run = {
@@ -74,38 +170,32 @@ def capture(profile):
         "executable_sha256": digest(GAME_ROOT / command[0]),
         "scene": str(SCENE),
         "scene_sha256": digest(GAME_ROOT / SCENE),
-        "process": None,
+        "processes": [],
+        "udp_7240": [],
     }
     with Path("wine.log").open("w") as log:
         game = subprocess.Popen(
-            ["wine", "start", "/wait", "/unix", f"/game/{command[0]}", *command[1:]],
+            ["wine", f"/game/{command[0]}", *command[1:]],
             stdout=log,
             stderr=subprocess.STDOUT,
+            cwd="/work" if profile == "dedicated" else "/game",
         )
         try:
-            deadline = time.monotonic() + 55
+            deadline = time.monotonic() + (115 if profile.startswith("dedicated") else 55)
             while time.monotonic() < deadline:
-                for path in Path("/proc").glob("[0-9]*/cmdline"):
-                    try:
-                        first = (
-                            path.read_bytes().split(b"\0")[0].decode(errors="replace")
-                        )
-                    except (FileNotFoundError, ProcessLookupError):
-                        continue
-                    if re.split(r"[\\/]", first)[-1].lower() == command[0]:
-                        run["process"] = {"pid": int(path.parent.name), "image": first}
+                run["processes"] = find_process(command[0])
                 if game.poll() is not None:
                     break
-                if Path("rgl_log.txt").exists() and "Starting map " in Path(
-                    "rgl_log.txt"
+                if Path("/game/rgl_log.txt").exists() and "Starting map " in Path(
+                    "/game/rgl_log.txt"
                 ).read_text(errors="replace"):
                     time.sleep(3)
                     break
                 time.sleep(0.15)
             run["launcher_exit"] = game.poll()
+            run["processes"] = find_process(command[0]) or run["processes"]
             for source, target in [
                 ("/proc/net/udp", "udp.txt"),
-                ("rgl_log.txt", "engine.txt"),
                 ("wine.log", "wine.txt"),
             ]:
                 dest = out / target
@@ -113,20 +203,35 @@ def capture(profile):
                     shutil.copyfile(source, dest)
                 else:
                     dest.touch()
-            with (out / "windows.txt").open("w") as windows:
-                subprocess.run(
-                    ["xwininfo", "-root", "-tree"],
-                    stdout=windows,
-                    timeout=4,
-                    check=True,
-                )
+            window_state = read_window_state()
+            (out / "windows.txt").write_text("\n".join(window_state["titles"]) + "\n")
+            run["udp_7240"] = [
+                fields[1]
+                for line in (out / "udp.txt").read_text().splitlines()[1:]
+                if len(fields := line.split()) > 1 and fields[1].endswith(":1C48")
+            ]
             ImageGrab.grab(xdisplay=None).save(out / "screen.png")
+            if not profile.startswith("dedicated"):
+                subprocess.run(
+                    ["xdotool", "search", "--name", "Mount&Blade Warband", "windowactivate", "--sync"],
+                    timeout=4,
+                    check=False,
+                )
+                subprocess.run(["xdotool", "key", "alt+F4"], timeout=4, check=False)
+                try:
+                    game.wait(timeout=8)
+                except subprocess.TimeoutExpired:
+                    pass
         finally:
             subprocess.run(["wineserver", "-k"], timeout=5, check=False)
             if game.poll() is None:
                 game.kill()
             game.wait(timeout=5)
-    run["files"] = {file.name: digest(file) for file in out.iterdir()}
+    copy_runtime_logs(out)
+    engine = (out / "engine.txt").read_text(errors="replace")
+    run["windows"] = window_state
+    run["files"] = {file.name: digest(file) for file in out.iterdir() if file.name != "manifest.json"}
+    run["gates"] = summarize_gates(profile, run, engine, window_state)
     (out / "manifest.json").write_text(json.dumps(run, indent=2) + "\n")
 
 
@@ -145,7 +250,11 @@ def verify(directory, profile):
     for name in ("scene_sha256", "executable_sha256"):
         if not re.fullmatch("[0-9a-f]{64}", run[name]):
             raise ValueError(name)
-    for name in ("screen.png", "windows.txt", "udp.txt", "engine.txt", "wine.txt"):
+    for name in ("screen.png", "windows.txt", "udp.txt", "engine.txt", "stored_engine.txt", "wine.txt"):
+        if not (out / name).is_file():
+            if name == "stored_engine.txt":
+                continue
+            raise ValueError(f"missing evidence: {name}")
         if run["files"][name] != digest(out / name):
             raise ValueError(f"changed evidence: {name}")
     with Image.open(out / "screen.png", formats=["PNG"]) as screen:
@@ -153,25 +262,31 @@ def verify(directory, profile):
         if screen.size != (1024, 768):
             raise ValueError("unexpected Xvfb size")
         blank = screen.convert("RGB").getcolors(1) is not None
-    process = run["process"]
-    if process is not None and (
+    processes = run.get("processes", [])
+    if any(
         process["pid"] <= 1
         or re.split(r"[\\/]", process["image"])[-1].lower() != command[0]
+        for process in processes
     ):
         raise ValueError("wrong process")
-    if profile == "dedicated":
-        for name, expected in [("server.ini", SERVER), ("Native.txt", BATTLE)]:
-            if (directory / "game" / name).read_text() != expected:
-                raise ValueError(f"unexpected {name}")
+    if profile.startswith("dedicated"):
+        server = (directory / "work" / "server.ini").read_text()
+        if any(
+            required not in server
+            for required in ("bLoopbackServer=true", "sServerAddress=127.0.0.1", "iServerPort=7240")
+        ):
+            raise ValueError("unexpected server isolation config")
+        if (directory / "work" / "Native.txt").read_text() != BATTLE:
+            raise ValueError("unexpected Native.txt")
     engine = (out / "engine.txt").read_text(errors="replace")
-    bindings = [
-        line.split()[1]
-        for line in (out / "udp.txt").read_text().splitlines()[1:]
-        if line.split()[1].endswith(":1C48")
-    ]
+    bindings = []
+    for line in (out / "udp.txt").read_text().splitlines()[1:]:
+        fields = line.split()
+        if len(fields) > 1 and fields[1].endswith(":1C48"):
+            bindings.append(fields[1])
     return {
         "profile": profile,
-        "process_observed": process is not None,
+        "process_observed": bool(processes),
         "launcher_exit": run["launcher_exit"],
         "blank_screen": blank,
         "udp_7240": bindings,
@@ -179,6 +294,7 @@ def verify(directory, profile):
         "map_messages": [
             line for line in engine.splitlines() if "Starting map " in line
         ],
+        "gates": run.get("gates", {}),
     }
 
 
