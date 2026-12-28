@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "probe": "isolated-no-steam-wse2",
+  "date": "2026-12-28",
+  "issue": 3,
+  "runner": "tools/compatibility/wine_no_steam.sh",
+  "profile": "wse2",
+  "command": [
+    "warband-no-steam.sh",
+    "wse2",
+    "--module",
+    "Native",
+    "--no-intro"
+  ],
+  "environment": {
+    "wine": "wine-8.0",
+    "proton": "proton-8.0-5d",
+    "renderer": "wined3d",
+    "software_rendering": true,
+    "xvfb": "1024x768x24 -nolisten tcp"
+  },
+  "isolation": {
+    "network": "loopback-only",
+    "interfaces": [
+      "lo"
+    ],
+    "game_dir": "read-only-bind",
+    "steam_root": "read-only-bind",
+    "runtime_tree": "private-hardlink-copy",
+    "compatdata": "private-copy",
+    "game_dir_writable": false
+  },
+  "hashes": {
+    "wrapper_sha256": "19233227427828e8b3b56df3611ed537b3518a0b2efc9853d00ff62e435de076",
+    "executable_sha256": "dc9e4dd406714655dd2a82b7bf83196bd3d1c93b4036b4ef9945a481185d935c",
+    "scene_sha256": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f",
+    "proton_version_sha256": "bcdb5f5d7de094975a879a509c9f35921d20bc2351fb7ffa742dc67d84455dd3",
+    "runtime_versions_sha256": "4f24792cf0342f416a5d37087c2b448a41d25fb6412c02db5e109b2f0b9a3c1f"
+  },
+  "probe": {
+    "process": true,
+    "window": true,
+    "map_lines": [
+      "Starting map multi_scene_1 in mode multiplayer_bt"
+    ],
+    "native_battle_map_load_observed": true,
+    "udp_7240": [
+      "00000000:1C48"
+    ],
+    "udp_7240_bound": true,
+    "spawn_lines": [],
+    "final_processes": []
+  },
+  "gates": {
+    "G1_reparse_exported_files": "NOT VERIFIED",
+    "G2_warband_map_load": "NOT VERIFIED",
+    "G3_battle_and_both_teams": "NOT VERIFIED",
+    "G4_dedicated_server": "NOT VERIFIED",
+    "G5_native_or_wse2_battle": "NOT VERIFIED"
+  },
+  "diagnosis": {
+    "hardware_dxvk": "stalled at Initializing device because Xvfb lacks DRI3/Vulkan presentation",
+    "wined3d_software": "reached multiplayer Battle map load and UDP 7240 bind"
+  },
+  "boundary": "Environment probe only on the installed stock Native scene with no-steam DLLs. Not G1-G5 acceptance. Native profile, dedicated profiles, spawn evidence, and original Steam DLL release re-test remain open."
+}
