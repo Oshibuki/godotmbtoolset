@@ -1,0 +1,127 @@
+{
+  "commands": {
+    "dotnet": {
+      "available": false
+    },
+    "git": {
+      "available": true,
+      "exit_code": 0,
+      "version": "git version 2.51.0"
+    },
+    "godot": {
+      "available": false
+    },
+    "godot4": {
+      "available": false
+    },
+    "powershell": {
+      "available": false
+    },
+    "pwsh": {
+      "available": false
+    },
+    "python3": {
+      "available": true,
+      "exit_code": 0,
+      "version": "Python 3.12.13"
+    },
+    "wine": {
+      "available": false
+    },
+    "wsl": {
+      "available": false
+    }
+  },
+  "compatibility_policy": {
+    "metadata_only_result": "not-verified",
+    "missing_tool_result": "not-verified",
+    "successful_compatibility_requires": [
+      "pinned Godot .NET build",
+      "local bridge or editor run",
+      "projection and evidence checks",
+      "failure recovery check",
+      "Linux development and Windows acceptance evidence"
+    ]
+  },
+  "note": "Historical metadata snapshot. Command paths and the retired CLI observation were omitted. Branch tips and releases are independent observations.",
+  "observed_at_utc": "2026-12-28T09:07:35.296922+00:00",
+  "platform": {
+    "machine": "x86_64",
+    "python": "3.12.13",
+    "release": "6.18.63-amd64-desktop-rolling",
+    "system": "Linux"
+  },
+  "probe": "community-godot-mcp-compatibility",
+  "repositories": [
+    {
+      "archived": false,
+      "default_branch": "main",
+      "default_branch_commit": {
+        "sha": "fb1b1680b64a7e0cefaadcdc58a8b44abc2e0746",
+        "url": "https://github.com/IvanMurzak/Godot-MCP/commit/fb1b1680b64a7e0cefaadcdc58a8b44abc2e0746"
+      },
+      "default_branch_url": "https://github.com/IvanMurzak/Godot-MCP",
+      "fork": false,
+      "latest_release": {
+        "draft": false,
+        "prerelease": false,
+        "published_at": "2026-12-28T00:25:56Z",
+        "tag": "v0.49.0",
+        "url": "https://github.com/IvanMurzak/Godot-MCP/releases/tag/v0.49.0"
+      },
+      "license": "Apache-2.0",
+      "pushed_at": "2026-12-28T01:09:52Z",
+      "repository": "IvanMurzak/Godot-MCP",
+      "status": "metadata-loaded",
+      "updated_at": "2026-12-28T01:35:14Z",
+      "url": "https://github.com/IvanMurzak/Godot-MCP"
+    },
+    {
+      "archived": false,
+      "default_branch": "main",
+      "default_branch_commit": {
+        "sha": "3ae2d2d0c7ffca159bd1e67ffcb3e5d195018672",
+        "url": "https://github.com/NPGameDev/godot-mcp-toolkit/commit/3ae2d2d0c7ffca159bd1e67ffcb3e5d195018672"
+      },
+      "default_branch_url": "https://github.com/NPGameDev/godot-mcp-toolkit",
+      "fork": false,
+      "latest_release": {
+        "draft": false,
+        "prerelease": false,
+        "published_at": "2026-10-29T15:27:42Z",
+        "tag": "v1.1.2",
+        "url": "https://github.com/NPGameDev/godot-mcp-toolkit/releases/tag/v1.1.2"
+      },
+      "license": "NOASSERTION",
+      "pushed_at": "2026-11-22T20:14:25Z",
+      "repository": "NPGameDev/godot-mcp-toolkit",
+      "status": "metadata-loaded",
+      "updated_at": "2026-12-27T19:26:08Z",
+      "url": "https://github.com/NPGameDev/godot-mcp-toolkit"
+    },
+    {
+      "archived": false,
+      "default_branch": "main",
+      "default_branch_commit": {
+        "sha": "590017fb75e4bdc70e9508252bb90610c97ea9af",
+        "url": "https://github.com/satelliteoflove/godot-mcp/commit/590017fb75e4bdc70e9508252bb90610c97ea9af"
+      },
+      "default_branch_url": "https://github.com/satelliteoflove/godot-mcp",
+      "fork": false,
+      "latest_release": {
+        "draft": false,
+        "prerelease": false,
+        "published_at": "2026-12-27T01:42:41Z",
+        "tag": "godot-mcp-v4.4.0",
+        "url": "https://github.com/satelliteoflove/godot-mcp/releases/tag/godot-mcp-v4.4.0"
+      },
+      "license": "MIT",
+      "pushed_at": "2026-12-27T01:42:40Z",
+      "repository": "satelliteoflove/godot-mcp",
+      "status": "metadata-loaded",
+      "updated_at": "2026-12-24T04:29:56Z",
+      "url": "https://github.com/satelliteoflove/godot-mcp"
+    }
+  ],
+  "schema_version": 1
+}

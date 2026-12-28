@@ -1,0 +1,285 @@
+{
+  "schemaVersion": 1,
+  "fixture": "pure-csharp-transaction-boundary",
+  "engineIndependent": true,
+  "formalMapCore": false,
+  "initial": {
+    "objectId": "wall-17",
+    "position": [
+      1,
+      0,
+      0
+    ],
+    "revision": 7,
+    "contentHash": "54dd87ee2f46fea82ed04386181545548c16204d122bc397f38c0347b16329f4"
+  },
+  "final": {
+    "objectId": "wall-17",
+    "position": [
+      2,
+      0,
+      0
+    ],
+    "revision": 10,
+    "contentHash": "a2fb6a0cd7d6f1e2398a10b7d2f2d0f80da5eec5885a9095595f05f63dc8a4bb"
+  },
+  "events": [
+    {
+      "name": "baseline",
+      "canonical": {
+        "objectId": "wall-17",
+        "position": [
+          1,
+          0,
+          0
+        ],
+        "revision": 7,
+        "contentHash": "54dd87ee2f46fea82ed04386181545548c16204d122bc397f38c0347b16329f4"
+      },
+      "projection": {
+        "objectId": "wall-17",
+        "position": [
+          1,
+          0,
+          0
+        ],
+        "revision": 7,
+        "contentHash": "54dd87ee2f46fea82ed04386181545548c16204d122bc397f38c0347b16329f4"
+      },
+      "journalEntries": 0,
+      "restoredHash": null,
+      "hashBeforeUndo": null,
+      "revisionBeforeUndo": null
+    },
+    {
+      "name": "connected_projection_applied",
+      "canonical": {
+        "objectId": "wall-17",
+        "position": [
+          1,
+          0,
+          0
+        ],
+        "revision": 7,
+        "contentHash": "54dd87ee2f46fea82ed04386181545548c16204d122bc397f38c0347b16329f4"
+      },
+      "projection": {
+        "objectId": "wall-17",
+        "position": [
+          2,
+          0,
+          0
+        ],
+        "revision": 7,
+        "contentHash": "a2fb6a0cd7d6f1e2398a10b7d2f2d0f80da5eec5885a9095595f05f63dc8a4bb"
+      },
+      "journalEntries": 0,
+      "restoredHash": null,
+      "hashBeforeUndo": null,
+      "revisionBeforeUndo": null
+    },
+    {
+      "name": "connected_interrupted",
+      "canonical": {
+        "objectId": "wall-17",
+        "position": [
+          1,
+          0,
+          0
+        ],
+        "revision": 7,
+        "contentHash": "54dd87ee2f46fea82ed04386181545548c16204d122bc397f38c0347b16329f4"
+      },
+      "projection": {
+        "objectId": "wall-17",
+        "position": [
+          1,
+          0,
+          0
+        ],
+        "revision": 7,
+        "contentHash": "54dd87ee2f46fea82ed04386181545548c16204d122bc397f38c0347b16329f4"
+      },
+      "journalEntries": 0,
+      "restoredHash": null,
+      "hashBeforeUndo": null,
+      "revisionBeforeUndo": null
+    },
+    {
+      "name": "connected_projection_rebuilt",
+      "canonical": {
+        "objectId": "wall-17",
+        "position": [
+          1,
+          0,
+          0
+        ],
+        "revision": 7,
+        "contentHash": "54dd87ee2f46fea82ed04386181545548c16204d122bc397f38c0347b16329f4"
+      },
+      "projection": {
+        "objectId": "wall-17",
+        "position": [
+          1,
+          0,
+          0
+        ],
+        "revision": 7,
+        "contentHash": "54dd87ee2f46fea82ed04386181545548c16204d122bc397f38c0347b16329f4"
+      },
+      "journalEntries": 0,
+      "restoredHash": null,
+      "hashBeforeUndo": null,
+      "revisionBeforeUndo": null
+    },
+    {
+      "name": "headless_commit",
+      "canonical": {
+        "objectId": "wall-17",
+        "position": [
+          2,
+          0,
+          0
+        ],
+        "revision": 8,
+        "contentHash": "a2fb6a0cd7d6f1e2398a10b7d2f2d0f80da5eec5885a9095595f05f63dc8a4bb"
+      },
+      "projection": {
+        "objectId": "wall-17",
+        "position": [
+          1,
+          0,
+          0
+        ],
+        "revision": 7,
+        "contentHash": "54dd87ee2f46fea82ed04386181545548c16204d122bc397f38c0347b16329f4"
+      },
+      "journalEntries": 1,
+      "restoredHash": null,
+      "hashBeforeUndo": null,
+      "revisionBeforeUndo": null
+    },
+    {
+      "name": "headless_commit_for_undo",
+      "canonical": {
+        "objectId": "wall-17",
+        "position": [
+          3,
+          0,
+          0
+        ],
+        "revision": 9,
+        "contentHash": "7e4338a30e7b8822a4858735365bdbe3f11759e8ca0f71b7b0fa3a6934327bc8"
+      },
+      "projection": {
+        "objectId": "wall-17",
+        "position": [
+          1,
+          0,
+          0
+        ],
+        "revision": 7,
+        "contentHash": "54dd87ee2f46fea82ed04386181545548c16204d122bc397f38c0347b16329f4"
+      },
+      "journalEntries": 2,
+      "restoredHash": null,
+      "hashBeforeUndo": null,
+      "revisionBeforeUndo": null
+    },
+    {
+      "name": "undo",
+      "canonical": {
+        "objectId": "wall-17",
+        "position": [
+          2,
+          0,
+          0
+        ],
+        "revision": 10,
+        "contentHash": "a2fb6a0cd7d6f1e2398a10b7d2f2d0f80da5eec5885a9095595f05f63dc8a4bb"
+      },
+      "projection": {
+        "objectId": "wall-17",
+        "position": [
+          1,
+          0,
+          0
+        ],
+        "revision": 7,
+        "contentHash": "54dd87ee2f46fea82ed04386181545548c16204d122bc397f38c0347b16329f4"
+      },
+      "journalEntries": 3,
+      "restoredHash": true,
+      "hashBeforeUndo": "7e4338a30e7b8822a4858735365bdbe3f11759e8ca0f71b7b0fa3a6934327bc8",
+      "revisionBeforeUndo": 9
+    }
+  ],
+  "journal": [
+    {
+      "kind": "commit",
+      "fromRevision": 7,
+      "toRevision": 8,
+      "beforeHash": "54dd87ee2f46fea82ed04386181545548c16204d122bc397f38c0347b16329f4",
+      "afterHash": "a2fb6a0cd7d6f1e2398a10b7d2f2d0f80da5eec5885a9095595f05f63dc8a4bb",
+      "beforeObjectId": "wall-17",
+      "beforePosition": [
+        1,
+        0,
+        0
+      ],
+      "objectId": "wall-17",
+      "position": [
+        2,
+        0,
+        0
+      ]
+    },
+    {
+      "kind": "commit",
+      "fromRevision": 8,
+      "toRevision": 9,
+      "beforeHash": "a2fb6a0cd7d6f1e2398a10b7d2f2d0f80da5eec5885a9095595f05f63dc8a4bb",
+      "afterHash": "7e4338a30e7b8822a4858735365bdbe3f11759e8ca0f71b7b0fa3a6934327bc8",
+      "beforeObjectId": "wall-17",
+      "beforePosition": [
+        2,
+        0,
+        0
+      ],
+      "objectId": "wall-17",
+      "position": [
+        3,
+        0,
+        0
+      ]
+    },
+    {
+      "kind": "undo",
+      "fromRevision": 9,
+      "toRevision": 10,
+      "beforeHash": "7e4338a30e7b8822a4858735365bdbe3f11759e8ca0f71b7b0fa3a6934327bc8",
+      "afterHash": "a2fb6a0cd7d6f1e2398a10b7d2f2d0f80da5eec5885a9095595f05f63dc8a4bb",
+      "beforeObjectId": "wall-17",
+      "beforePosition": [
+        3,
+        0,
+        0
+      ],
+      "objectId": "wall-17",
+      "position": [
+        2,
+        0,
+        0
+      ]
+    }
+  ],
+  "contract": {
+    "interruptionCreatesCommit": false,
+    "interruptionKeepsRevision": true,
+    "interruptionKeepsHash": true,
+    "commitAdvancesRevisionBy": 1,
+    "undoAdvancesRevisionBy": 1,
+    "undoRestoresContentHash": true,
+    "headlessSkipsProjection": true
+  }
+}

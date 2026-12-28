@@ -2,4 +2,34 @@
 
 # GodotMBToolset
 
+An AI-agent MCP toolset for editing Mount & Blade: Warband scene maps in
+Godot. Multiplayer Battle is the first end-to-end target.
+
+## Project status
+
+The [Linux compatibility fixture](docs/design/community-godot-mcp-adapter.md#reproduce-the-linux-run)
+checks three community MCP bridges, including recovery after an unsaved
+move. It compares standalone exports and reads the IvanMurzak release over
+local MCP when the fixture explicitly enables its runtime. You can replay the
+saved responses offline.
+The fixture also includes a pure C# transaction-boundary probe. It checks that
+an interrupted connected projection leaves the canonical state unchanged and
+that Headless commits and LIFO undo follow the revision and content-hash
+contract.
+The grouped visual evidence fixture captures an overview, a team view, and a
+route view with revision metadata, stable object IDs, camera bounds, sampled
+pixels, and center-ray occlusion witnesses. Its replay checker rejects stale
+frames, missing IDs, inconsistent occlusion, and corrupted PNGs.
+The Warband core and standalone editor are still in design.
+
+Read the [product scope](docs/product-scope.md),
+[glossary](GLOSSARY.md), and [ADR 0001](docs/adr/0001-ai-first-warband-scene-editor.md)
+before making implementation decisions.
+
+## Engineering setup
+
+Matt Pocock's engineering skill conventions are configured in
+`docs/agents/`. GitHub Issues is the issue tracker, and the repository uses a
+single domain context.
+
 Created in [T3 Code](https://t3.codes).

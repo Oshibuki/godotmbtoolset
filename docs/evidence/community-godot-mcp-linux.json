@@ -1,0 +1,286 @@
+{
+  "date": "2026-12-28",
+  "system": "Linux x86_64, Xvfb, llvmpipe, loopback only",
+  "fixture": "Main.tscn, revision 7, wall-17",
+  "results": {
+    "ivan": {
+      "godot": true,
+      "headless_initial": true,
+      "tools_list": true,
+      "editor_move_readback": true,
+      "saved_id_and_revision": true,
+      "read_after_restart": true,
+      "disconnect": "timeout",
+      "saved_scene_runtime": true,
+      "png": {
+        "source": "editor",
+        "size": [
+          599,
+          730
+        ],
+        "sha256": "afbc3a3750d9fab59a14cc9f52ab0426ff9acde52246dcfc9fe4dd53ad55a439"
+      },
+      "input_effect": null,
+      "mcp_log_has_fixture_output": true,
+      "editor_exit_cleanly_observed": null,
+      "editor_diagnostics": [
+        "Unreferenced static string"
+      ]
+    },
+    "np": {
+      "godot": true,
+      "headless_initial": true,
+      "tools_list": true,
+      "editor_move_readback": true,
+      "saved_id_and_revision": true,
+      "read_after_restart": true,
+      "disconnect": "DISCONNECTED",
+      "saved_scene_runtime": true,
+      "png": {
+        "source": "playtest",
+        "size": [
+          640,
+          360
+        ],
+        "sha256": "4467e6c50d5e8873c7f1e640fdf1aa5d29815acb6e02143b442d6dbf423303b1"
+      },
+      "input_effect": true,
+      "mcp_log_has_fixture_output": true,
+      "editor_exit_cleanly_observed": null,
+      "id_readback": true,
+      "editor_diagnostics": [
+        "BadWindow",
+        "ERR_CANT_OPEN",
+        "Unreferenced static string",
+        "Do not use progress dialog"
+      ],
+      "extension": {
+        "state": {
+          "object_id": "wall-17",
+          "position": {
+            "x": 1,
+            "y": 0,
+            "z": 0
+          },
+          "scene_revision": 7,
+          "success": true
+        },
+        "stale": "STALE_REVISION",
+        "direct_matches_mcp": true
+      }
+    },
+    "sat": {
+      "godot": true,
+      "headless_initial": true,
+      "tools_list": true,
+      "editor_move_readback": true,
+      "saved_id_and_revision": true,
+      "read_after_restart": true,
+      "disconnect": "not connected",
+      "saved_scene_runtime": true,
+      "png": {
+        "source": "playtest",
+        "size": [
+          640,
+          360
+        ],
+        "sha256": "4467e6c50d5e8873c7f1e640fdf1aa5d29815acb6e02143b442d6dbf423303b1"
+      },
+      "input_effect": true,
+      "mcp_log_has_fixture_output": false,
+      "editor_exit_cleanly_observed": null,
+      "id_readback": true,
+      "two_frame_step": true,
+      "x11_bad_window": true,
+      "editor_diagnostics": [
+        "BadWindow",
+        "ERR_CANT_OPEN",
+        "Unreferenced static string"
+      ]
+    }
+  },
+  "windows": "not-tested",
+  "exported_desktop": {
+    "platform": "Linux x86_64",
+    "godot": "4.5.1.stable.mono",
+    "input": "xdotool Space under Xvfb",
+    "profiles": [
+      "plain",
+      "np",
+      "sat",
+      "ivan",
+      "ivan-runtime"
+    ],
+    "np_extension_in_release": false,
+    "np_runtime_node_in_release": false,
+    "position_before": [
+      0,
+      0,
+      0
+    ],
+    "position_after": [
+      0,
+      1,
+      0
+    ],
+    "warband_scene": false,
+    "frames_in_all_releases": {
+      "before": {
+        "sha256": "b73c6b98f67b431ff319e97ffc162a2e4c13ccc7c4dad5c034576ad5ee560053",
+        "pixel_bounds": [
+          286,
+          146,
+          354,
+          214
+        ]
+      },
+      "after": {
+        "sha256": "f87e09f1d0ab8368bac6d08ab51415688b549a343dbc3243e92790073aef9c6f",
+        "pixel_bounds": [
+          286,
+          79,
+          354,
+          154
+        ]
+      }
+    },
+    "sat": {
+      "sat_resource": true,
+      "sat_runtime_node": true,
+      "debugger_active": false,
+      "ivan_runtime": null
+    },
+    "ivan": {
+      "sat_resource": false,
+      "sat_runtime_node": false,
+      "debugger_active": false,
+      "ivan_runtime": {
+        "dispatcher_installed": false,
+        "initialize_available": true
+      }
+    },
+    "ivan-runtime": {
+      "sat_resource": false,
+      "sat_runtime_node": false,
+      "debugger_active": false,
+      "ivan_runtime": {
+        "dispatcher_installed": true,
+        "initialize_available": true
+      },
+      "mcp_read": {
+        "tool": "spike-fixture-state",
+        "before": {
+          "object_id": "wall-17",
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "scene_revision": 7
+        },
+        "after": {
+          "object_id": "wall-17",
+          "position": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "scene_revision": 7
+        }
+      }
+    },
+    "diagnostics": [
+      "V-Sync unavailable on llvmpipe",
+      "Ivan DisconnectImmediate called but already disposed, ignored.",
+      "Earlier Ivan export rejected for _EDITOR_GET"
+    ],
+    "plain": {
+      "sat_resource": false,
+      "sat_runtime_node": false,
+      "debugger_active": false,
+      "ivan_runtime": null
+    },
+    "np": {
+      "sat_resource": false,
+      "sat_runtime_node": false,
+      "debugger_active": false,
+      "ivan_runtime": null
+    }
+  },
+  "acceptance": "not-tested",
+  "unsaved_projection": {
+    "editor_states": [
+      {
+        "object_id": "wall-17",
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scene_revision": 7
+      },
+      {
+        "object_id": "wall-17",
+        "position": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "scene_revision": 7
+      },
+      {
+        "object_id": "wall-17",
+        "position": [
+          2.0,
+          0.0,
+          0.0
+        ],
+        "scene_revision": 8
+      },
+      {
+        "object_id": "wall-17",
+        "position": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "scene_revision": 7
+      }
+    ],
+    "pending_revision_source": "fixture editor plugin",
+    "saved_bytes_unchanged": true,
+    "headless_control": {
+      "engine": "Godot --headless",
+      "editor_plugins": false,
+      "autoloads": false,
+      "persisted": false,
+      "before": {
+        "object_id": "wall-17",
+        "position": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "scene_revision": 7
+      },
+      "after": {
+        "object_id": "wall-17",
+        "position": [
+          2.0,
+          0.0,
+          0.0
+        ],
+        "scene_revision": 8
+      }
+    },
+    "transaction_rollback": null,
+    "disconnect": {
+      "np": "DISCONNECTED",
+      "sat": "not connected",
+      "ivan": "timeout"
+    },
+    "editor_diagnostics": [
+      "Unreferenced static string"
+    ]
+  }
+}

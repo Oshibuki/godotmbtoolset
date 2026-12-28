@@ -1,0 +1,6 @@
+ts	phase	decision	why	evidence	result
+2026-12-28T10:57:08Z	start	picked up Wine acceptance after the handoff	the user changed the target from a Windows guest to the local Steam install under Wine	HANDOFF.md, todo.md	open
+2026-12-28T10:57:39Z	design	compared a shell runner with a Python state-machine runner	Shell should own prefix and process lifecycle while Python should parse and verify evidence; one JSON manifest should own the run state	.audit/wine-acceptance.tsv	chosen thin shell plus Python verifier
+2026-12-28T10:57:39Z	design	defined the run shape as manifest, process records, logs, screenshots, and checks	Boundary validation belongs at the runner edge and replay checks must read the actual files	tools/compatibility/wine_acceptance.sh, tools/compatibility/wine_acceptance.py	planned
+2026-12-28T10:57:46Z	audit	the two design rows used literal backslash-t separators	the log must stay parseable as TSV	.audit/wine-acceptance.tsv	corrected
+2026-12-28T11:43:25Z	baseline	Discarded the initial launches as acceptance evidence	The first runs lacked network isolation and the dedicated command lacked -r	HANDOFF.md	INCONCLUSIVE

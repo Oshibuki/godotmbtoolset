@@ -1,0 +1,112 @@
+# Figure-it-out checklist
+
+## Phase A: Frame
+- Ground first, then commit.
+- State the definition of done as a falsifiable predicate.
+- Quantify scope, blockers, and rigor.
+
+## Phase B: Design the workflow
+- Decompose into atomic, independently-landable units.
+- Sequence riskiest-unknown-first.
+- Build the verification harness before the work, with the baseline captured from the pre-change state.
+- Decide what fans out and give each worker its own worktree or branch.
+- Write the designed phase list down.
+
+## Phase C: Run the loop
+- State the hypothesis for each unit.
+- Make the smallest change.
+- Measure against the predicate on the real artifact.
+- Keep it if it advanced and revert it if it did not.
+- Verify each unit before starting the next.
+
+## Phase D: Keep the audit trail
+- Log the run via the show-me-your-work skill.
+- Keep the trail and diff readable for a reviewer.
+
+## Phase E: Verify and hand back
+- Check the whole against the Phase A predicate on the real product.
+- Encode recurring corrections as a gate, lint rule, check, or script.
+- Report what is verified and what remains open.
+
+## Concrete units for this repository
+1. Verify the public repository and main ruleset.
+2. Capture the local tool and platform baseline.
+3. Fetch candidate metadata and immutable refs.
+4. Build a rerunnable metadata and hash probe.
+5. Run local offline checks and record missing environments as NOT VERIFIED.
+6. Update the candidate evaluation matrix and follow-up ADR only when evidence supports a choice.
+7. Recheck the real files, GitHub state, and git diff.
+
+## Session pickup and compatibility run
+
+- [x] Read the handoff and project documents. Reuse the existing baseline and probe.
+- [x] Remove GitHub CLI dependencies from project rules and tooling.
+- [x] Verify pinned dependencies and runtime isolation.
+- [x] Run each available bridge with one fixture and capture observations.
+- [x] Record the matrix, remaining gates, and rerun instructions.
+
+## Linux fixture follow-up
+
+- [x] Locate the prior trail. Reconstruct operational state. Diff done vs pending.
+- [x] Route the remaining work to the matching playbook and pick the verdict.
+- [x] Trace the affected subsystem.
+- [x] Use architect for the shape. Keep numbered tool responses as the replay format.
+- [x] Blocking first steps. Locate the missing client and the three saved runs.
+- [x] Independent workstreams. Separate offline response checks from live transport and export.
+- [x] Shared mutable state. Each run owns a new directory and loopback namespace.
+- [x] Smallest safe decomposition. One checker owner. Keep runner and fixture changes together.
+- [x] Delegate code-writing for response checks. Replay and corrupt saved responses.
+- [x] Verify on the matching surface. Exercise readiness, extension and direct calls.
+- [x] Export the fixture and drive the desktop executable in isolation.
+- [x] Verify the inherited claims against the original goal on the real artifact.
+- [x] Update observations and handoff. Leave the existing branch and uncommitted work intact.
+
+## Unsaved projection and standalone release checks
+
+- [x] Locate the prior trail. Reconstruct operational state. Diff done vs pending.
+- [x] Route the remaining work to the matching playbook and pick the verdict.
+- [x] Trace the affected subsystem. Use architect for the shape.
+- [x] Blocking first steps. Read the saved runs and check the pinned cache.
+- [x] Independent workstreams. Keep editor recovery separate from desktop exports.
+- [x] Shared mutable state. Each process gets a private project and namespace.
+- [x] Smallest safe decomposition. One owner per runner and its replay checks.
+- [x] Delegate code-writing for the two desktop profiles and the Ivan runtime probe.
+- [x] Verify on the matching surface. Capture an unsaved move, a disconnect,
+      a headless control and the restarted editor for each bridge.
+- [x] Verify the inherited claims against the original goal on the real artifact.
+- [x] Replay positive and negative cases. Update the evidence and handoff.
+
+## Pure C# transaction boundary
+
+- [x] Model canonical content, revision, projection, journal, commit, interruption, and undo in an engine-independent fixture.
+- [x] Run the fixture in a separate Bubblewrap namespace with the pinned SDK.
+- [x] Replay the event sequence and reject a tampered content position.
+- [x] Record the result and its boundary with the formal map core in the design and evidence files.
+
+## Grouped visual evidence
+
+- [x] Define the evidence-group schema and the stale or occluded failure predicates.
+- [x] Capture an overview, team spawn, and route view from an isolated Godot scene.
+- [x] Prove target visibility and wall occlusion from both metadata and rendered pixels.
+- [x] Replay positive evidence and reject stale revision, missing IDs, and occlusion tampering.
+- [x] Update the design, README, evidence record, and handoff with the measured result.
+
+## Native and WSE2 Wine acceptance
+
+### Phase A and B
+- [x] Read the handoff and confirm the local Steam, Wine, and isolation constraints.
+- [x] State the falsifiable G1 to G5 predicate and keep Windows guest paths out of the plan.
+- [x] Choose one rerunnable Wine runner with read-only game input and private per-run output.
+- [ ] Define the run manifest and evidence schema before launching Warband.
+
+### Phase C
+- [ ] Verify Wine can start the native executable in a private prefix and capture a real process window.
+- [ ] Verify the WSE2 launcher or WSE2 executable in a private prefix and record the selected path.
+- [ ] Start an isolated Native dedicated server and record its bind, module, and log state.
+- [ ] Start an isolated WSE2 dedicated server and record its bind, module, and log state.
+- [ ] Drive a Battle client through module selection, scene load, and both-team spawn evidence.
+- [ ] Replay positive evidence and reject missing process, wrong module, wrong scene, and stale screenshot records.
+
+### Phase D and E
+- [ ] Update the design, README, evidence record, and handoff with measured Wine results.
+- [ ] Verify G1 to G5 against the real Warband artifact and report each gate as VERIFIED, NOT VERIFIED, or INCONCLUSIVE.
