@@ -132,3 +132,11 @@
 - [x] Prove an unedited parse-and-write is byte-identical in an isolated pinned-SDK run.
 - [x] Replay the evidence summary, check hashes, and reject a tampered output byte.
 - [x] Record coordinate/rotation observations, open verification items, and reproducible commands.
+
+## Native multiplayer SCO batch round trip
+
+- [x] Identify the 20 Native multiplayer scene files from the local module data and files.
+- [x] Run the isolated pure C# parse/serialize round trip across all 20 scenes and record hashes, sizes, versions, sections, and byte-identical results.
+- [x] Confirm the golden sample remains byte-identical and no parser/serializer changes were required.
+- [x] Add batch replay validation and reject tampered summary, hash, size, section, and roundtrip-byte cases.
+- [x] Commit the structure summary, reproducible commands, and update the design record, README, and todo.

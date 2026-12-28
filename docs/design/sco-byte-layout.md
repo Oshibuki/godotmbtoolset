@@ -1,9 +1,10 @@
 # Warband `.sco` byte layout and golden-sample round trip
 
 - Date: 2026-12-28
-- Issue: #5
-- Status: golden-sample file contract verified for parse/write; in-game export
-  and Godot coordinate conversion remain unverified.
+- Issues: #5, #10
+- Status: golden-sample and all 20 Native multiplayer scene files verified for
+  parse/write; in-game export and Godot coordinate conversion remain
+  unverified.
 
 ## Golden sample
 
@@ -191,15 +192,71 @@ An unedited parse-and-write is therefore byte-identical. Per the product
 scope, any future edit that could invalidate an unknown field must block
 export rather than silently rewriting it.
 
+## Native multiplayer batch validation
+
+The local Native module under `Modules/Native/SceneObj` contains 20 files,
+`scn_multi_scene_1.sco` through `scn_multi_scene_20.sco`. `scenes.txt` lists a
+21st `scn_multi_scene_21` row with no corresponding `.sco` file (its scene row
+repeats `scn_multi_scene_14`'s packed hash fields), and the
+`scn_random_multi_*` rows are generated random scenes; the actual Native
+multiplayer scene file set is therefore the 20 `scn_multi_scene_*.sco` files.
+
+Reproduce the isolated batch parse/serialize run and replay the committed
+summary:
+
+```bash
+bash tools/sco/sco_batch_roundtrip.sh \
+  "$HOME/.steam/steam/steamapps/common/MountBlade Warband/Modules/Native/SceneObj" \
+  docs/evidence/sco-native-multiplayer-batch.json
+
+python3 -B tools/sco/sco_batch_check.py <run-directory> \
+  docs/evidence/sco-native-multiplayer-batch.json
+```
+
+The batch probe builds once in the same Bubblewrap/pinned-SDK setup, scans
+`scn_multi_scene_*.sco` sorted by numeric suffix, writes per-scene round-trip
+copies to the run directory, and emits `batch-evidence.json`. Raw `.sco` bytes
+and run logs remain under `~/.cache/godotmbtoolset/spike-451/sco-batch.*`; only
+[`docs/evidence/sco-native-multiplayer-batch.json`](../evidence/sco-native-multiplayer-batch.json)
+is committed.
+
+Results:
+
+- 20/20 scenes passed with byte-identical parse/serialize output; no parser or
+  serializer changes were required, and the golden sample remains
+  byte-identical.
+- All 20 scenes are version 4 and contain all four sections: header, mission
+  objects, AI mesh, and terrain.
+- Every scene contains a 13-layer terrain section with the same layer
+  index/name set observed in the golden sample; enabled-layer subsets vary per
+  scene (6 to 13 enabled layers).
+- Mission object counts range `160..2535`, including `prop`, `entry`, `plant`,
+  and `item` objects; AI mesh counts range from `0/0/0` (empty AI mesh sections
+  in `scn_multi_scene_8`, `scn_multi_scene_9`, and `scn_multi_scene_15`) up to
+  4061 vertices / 8175 edges / 4090 faces.
+- Per-object `garbage` values vary across scenes (10 distinct values across the
+  batch) and are preserved per object; non-empty AI edge fields remain `-1` and
+  face `hasMore` remains `1` with `aiMeshId = 0`; empty AI meshes serialize the
+  zero-count layout unchanged.
+- Replay negative checks on copied run directories reject tampered
+  `byteIdentical`/`passed` totals, a flipped roundtrip byte, tampered SHA-256,
+  dropped scene entries, a tampered version, tampered section presence, and a
+  structure-summary edit compared against the committed expected summary.
+
 ## Validation results
 
 - Golden sample C# parse/serialize round trip: byte-identical, SHA-256 matches
   `75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f`.
-- Checker replay passes on the run directory.
+- All 20 Native multiplayer scenes C# parse/serialize round trips:
+  byte-identical, per-scene hashes and structure summaries in
+  [`docs/evidence/sco-native-multiplayer-batch.json`](../evidence/sco-native-multiplayer-batch.json).
+- Checker replay passes on the golden-sample run directory and on the batch
+  run directory (including comparison against the committed batch summary).
 - Compatibility spot checks with the same C# parser/serializer are
   byte-identical for a version 4 interior without terrain
   (`scn_castle_10_prison.sco`), a version 2 scene without an AI mesh section
   (`scn_salt_mine.sco`), and a version 3 scene with no AI mesh or terrain
   (`scn_zendar_merchant.sco`).
-- Negative check: flipping one byte in a copied `roundtrip.sco` makes
-  `sco_check.py` fail with `sco check failed: roundtrip.sco sha256`.
+- Negative checks: flipping one byte in a copied `roundtrip.sco` makes
+  `sco_check.py` fail with `sco check failed: roundtrip.sco sha256`; tampering a
+  batch summary or round-trip output is rejected by `sco_batch_check.py`.

@@ -1,0 +1,4754 @@
+{
+  "schemaVersion": 1,
+  "format": "warband-sco-batch",
+  "generator": "tools/sco/sco_batch_probe.cs",
+  "selection": {
+    "pattern": "scn_multi_scene_*.sco",
+    "sceneCount": 20
+  },
+  "summary": {
+    "total": 20,
+    "passed": 20,
+    "failed": 0,
+    "byteIdentical": 20
+  },
+  "scenes": [
+    {
+      "fileName": "scn_multi_scene_1.sco",
+      "sizeBytes": 182716,
+      "sha256": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f",
+      "version": 4,
+      "missionObjectCount": 624,
+      "sections": [
+        "header",
+        "missionObjects",
+        "aiMesh",
+        "terrain"
+      ],
+      "layout": {
+        "headerOffset": 0,
+        "headerSize": 12,
+        "missionObjectsOffset": 12,
+        "missionObjectsSize": 59047,
+        "aiMeshOffset": 59059,
+        "aiMeshSize": 97548,
+        "aiMeshDeclaredSize": 97544,
+        "terrainOffset": 156607,
+        "terrainSize": 26109,
+        "terrainDeclaredSize": 26101
+      },
+      "byteIdentical": true,
+      "outputSizeBytes": 182716,
+      "outputSha256": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f",
+      "passed": true,
+      "missionObjects": {
+        "total": 624,
+        "countsByType": {
+          "entry": 89,
+          "plant": 323,
+          "prop": 212
+        },
+        "uniqueNameCount": 72,
+        "emptyNameCount": 89,
+        "entryPointCount": 89,
+        "nonUnitScaleCount": 222,
+        "garbageValues": [
+          51639000
+        ]
+      },
+      "aiMesh": {
+        "declaredSectionSize": 97544,
+        "vertices": 1110,
+        "edges": 2126,
+        "faces": 987,
+        "faceVertexCounts": {
+          "3": 217,
+          "4": 770
+        },
+        "edgeField0Values": [
+          -1
+        ],
+        "edgeField3Values": [
+          -1
+        ],
+        "edgeField4Values": [
+          -1
+        ],
+        "faceHasMoreValues": [
+          1
+        ],
+        "faceAiMeshIdValues": [
+          0
+        ]
+      },
+      "terrain": {
+        "declaredSectionSize": 26101,
+        "declaredLayerCount": 13,
+        "layerCount": 13,
+        "width": 101,
+        "height": 101,
+        "layers": [
+          {
+            "index": 0,
+            "name": "gray_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 36,
+            "cellsCovered": 10201,
+            "zeroRunCells": 9954,
+            "elementCount": 247,
+            "valueMin": 16,
+            "valueMax": 255,
+            "distinctValueCount": 43
+          },
+          {
+            "index": 1,
+            "name": "brown_stone",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 2,
+            "name": "turf",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 166,
+            "cellsCovered": 10201,
+            "zeroRunCells": 9552,
+            "elementCount": 649,
+            "valueMin": 2,
+            "valueMax": 255,
+            "distinctValueCount": 197
+          },
+          {
+            "index": 3,
+            "name": "steppe",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 1,
+            "cellsCovered": 10201,
+            "zeroRunCells": 10201,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 4,
+            "name": "snow",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 5,
+            "name": "earth",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 6,
+            "name": "desert",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 7,
+            "name": "forest",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 73,
+            "cellsCovered": 10201,
+            "zeroRunCells": 10058,
+            "elementCount": 143,
+            "valueMin": 99,
+            "valueMax": 255,
+            "distinctValueCount": 4
+          },
+          {
+            "index": 8,
+            "name": "pebbles",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 9,
+            "name": "village",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 72,
+            "cellsCovered": 10201,
+            "zeroRunCells": 10056,
+            "elementCount": 145,
+            "valueMin": 36,
+            "valueMax": 255,
+            "distinctValueCount": 42
+          },
+          {
+            "index": 10,
+            "name": "path",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 8,
+            "cellsCovered": 10201,
+            "zeroRunCells": 10193,
+            "elementCount": 8,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": -7793,
+            "name": "ground_elevation",
+            "enabled": true,
+            "elementKind": "float32",
+            "blockCount": 170,
+            "cellsCovered": 10201,
+            "zeroRunCells": 5113,
+            "elementCount": 5088,
+            "valueMin": -1.0369327068328857,
+            "valueMax": 18.92206573486328,
+            "distinctValueCount": 5088
+          },
+          {
+            "index": -12565,
+            "name": "ground_leveling",
+            "enabled": true,
+            "elementKind": "uint32",
+            "blockCount": 8,
+            "cellsCovered": 10201,
+            "zeroRunCells": 10189,
+            "elementCount": 12,
+            "valueMin": 0,
+            "valueMax": 16711422,
+            "distinctValueCount": 9
+          }
+        ]
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_2.sco",
+      "sizeBytes": 365794,
+      "sha256": "1af458f0dcb66ce118946d93adfecc07a8235d4903a6b224ea43e3a99d88c4ef",
+      "version": 4,
+      "missionObjectCount": 1036,
+      "sections": [
+        "header",
+        "missionObjects",
+        "aiMesh",
+        "terrain"
+      ],
+      "layout": {
+        "headerOffset": 0,
+        "headerSize": 12,
+        "missionObjectsOffset": 12,
+        "missionObjectsSize": 99673,
+        "aiMeshOffset": 99685,
+        "aiMeshSize": 249040,
+        "aiMeshDeclaredSize": 249036,
+        "terrainOffset": 348725,
+        "terrainSize": 17069,
+        "terrainDeclaredSize": 17061
+      },
+      "byteIdentical": true,
+      "outputSizeBytes": 365794,
+      "outputSha256": "1af458f0dcb66ce118946d93adfecc07a8235d4903a6b224ea43e3a99d88c4ef",
+      "passed": true,
+      "missionObjects": {
+        "total": 1036,
+        "countsByType": {
+          "entry": 76,
+          "plant": 504,
+          "prop": 456
+        },
+        "uniqueNameCount": 175,
+        "emptyNameCount": 76,
+        "entryPointCount": 76,
+        "nonUnitScaleCount": 490,
+        "garbageValues": [
+          71431156
+        ]
+      },
+      "aiMesh": {
+        "declaredSectionSize": 249036,
+        "vertices": 2795,
+        "edges": 5376,
+        "faces": 2557,
+        "faceVertexCounts": {
+          "3": 568,
+          "4": 1989
+        },
+        "edgeField0Values": [
+          -1
+        ],
+        "edgeField3Values": [
+          -1
+        ],
+        "edgeField4Values": [
+          -1
+        ],
+        "faceHasMoreValues": [
+          1
+        ],
+        "faceAiMeshIdValues": [
+          0
+        ]
+      },
+      "terrain": {
+        "declaredSectionSize": 17061,
+        "declaredLayerCount": 13,
+        "layerCount": 13,
+        "width": 99,
+        "height": 99,
+        "layers": [
+          {
+            "index": 0,
+            "name": "gray_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 59,
+            "cellsCovered": 9801,
+            "zeroRunCells": 9638,
+            "elementCount": 163,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 1,
+            "name": "brown_stone",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 2,
+            "name": "turf",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 3,
+            "name": "steppe",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 80,
+            "cellsCovered": 9801,
+            "zeroRunCells": 9647,
+            "elementCount": 154,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 4,
+            "name": "snow",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 5,
+            "name": "earth",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 6,
+            "name": "desert",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 7,
+            "name": "forest",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 184,
+            "cellsCovered": 9801,
+            "zeroRunCells": 9278,
+            "elementCount": 523,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 8,
+            "name": "pebbles",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 9,
+            "name": "village",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 160,
+            "cellsCovered": 9801,
+            "zeroRunCells": 9344,
+            "elementCount": 457,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 10,
+            "name": "path",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 159,
+            "cellsCovered": 9801,
+            "zeroRunCells": 9510,
+            "elementCount": 291,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": -7793,
+            "name": "ground_elevation",
+            "enabled": true,
+            "elementKind": "float32",
+            "blockCount": 136,
+            "cellsCovered": 9801,
+            "zeroRunCells": 7673,
+            "elementCount": 2128,
+            "valueMin": -2.5713634490966797,
+            "valueMax": 5.982511520385742,
+            "distinctValueCount": 2127
+          },
+          {
+            "index": -12565,
+            "name": "ground_leveling",
+            "enabled": true,
+            "elementKind": "uint32",
+            "blockCount": 28,
+            "cellsCovered": 9801,
+            "zeroRunCells": 9733,
+            "elementCount": 68,
+            "valueMin": 33569023,
+            "valueMax": 4294901502,
+            "distinctValueCount": 56
+          }
+        ]
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_3.sco",
+      "sizeBytes": 279967,
+      "sha256": "5cdbfae4fe08e6a6faeba4050492b40f99627aa84be18529515790d40744108d",
+      "version": 4,
+      "missionObjectCount": 592,
+      "sections": [
+        "header",
+        "missionObjects",
+        "aiMesh",
+        "terrain"
+      ],
+      "layout": {
+        "headerOffset": 0,
+        "headerSize": 12,
+        "missionObjectsOffset": 12,
+        "missionObjectsSize": 56072,
+        "aiMeshOffset": 56084,
+        "aiMeshSize": 193260,
+        "aiMeshDeclaredSize": 193256,
+        "terrainOffset": 249344,
+        "terrainSize": 30623,
+        "terrainDeclaredSize": 30615
+      },
+      "byteIdentical": true,
+      "outputSizeBytes": 279967,
+      "outputSha256": "5cdbfae4fe08e6a6faeba4050492b40f99627aa84be18529515790d40744108d",
+      "passed": true,
+      "missionObjects": {
+        "total": 592,
+        "countsByType": {
+          "entry": 71,
+          "item": 13,
+          "plant": 294,
+          "prop": 214
+        },
+        "uniqueNameCount": 100,
+        "emptyNameCount": 71,
+        "entryPointCount": 71,
+        "nonUnitScaleCount": 286,
+        "garbageValues": [
+          1112584240
+        ]
+      },
+      "aiMesh": {
+        "declaredSectionSize": 193256,
+        "vertices": 2205,
+        "edges": 4172,
+        "faces": 1932,
+        "faceVertexCounts": {
+          "3": 208,
+          "4": 1724
+        },
+        "edgeField0Values": [
+          -1
+        ],
+        "edgeField3Values": [
+          -1
+        ],
+        "edgeField4Values": [
+          -1
+        ],
+        "faceHasMoreValues": [
+          1
+        ],
+        "faceAiMeshIdValues": [
+          0
+        ]
+      },
+      "terrain": {
+        "declaredSectionSize": 30615,
+        "declaredLayerCount": 13,
+        "layerCount": 13,
+        "width": 109,
+        "height": 109,
+        "layers": [
+          {
+            "index": 0,
+            "name": "gray_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 38,
+            "cellsCovered": 11881,
+            "zeroRunCells": 11805,
+            "elementCount": 76,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 1,
+            "name": "brown_stone",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 2,
+            "name": "turf",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 39,
+            "cellsCovered": 11881,
+            "zeroRunCells": 11753,
+            "elementCount": 128,
+            "valueMin": 6,
+            "valueMax": 255,
+            "distinctValueCount": 17
+          },
+          {
+            "index": 3,
+            "name": "steppe",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 4,
+            "name": "snow",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 5,
+            "name": "earth",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 35,
+            "cellsCovered": 11881,
+            "zeroRunCells": 11795,
+            "elementCount": 86,
+            "valueMin": 19,
+            "valueMax": 255,
+            "distinctValueCount": 5
+          },
+          {
+            "index": 6,
+            "name": "desert",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 7,
+            "name": "forest",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 194,
+            "cellsCovered": 11881,
+            "zeroRunCells": 11414,
+            "elementCount": 467,
+            "valueMin": 120,
+            "valueMax": 255,
+            "distinctValueCount": 16
+          },
+          {
+            "index": 8,
+            "name": "pebbles",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 9,
+            "name": "village",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 85,
+            "cellsCovered": 11881,
+            "zeroRunCells": 11733,
+            "elementCount": 148,
+            "valueMin": 38,
+            "valueMax": 255,
+            "distinctValueCount": 4
+          },
+          {
+            "index": 10,
+            "name": "path",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 191,
+            "cellsCovered": 11881,
+            "zeroRunCells": 11468,
+            "elementCount": 413,
+            "valueMin": 151,
+            "valueMax": 255,
+            "distinctValueCount": 21
+          },
+          {
+            "index": -7793,
+            "name": "ground_elevation",
+            "enabled": true,
+            "elementKind": "float32",
+            "blockCount": 152,
+            "cellsCovered": 11881,
+            "zeroRunCells": 6109,
+            "elementCount": 5772,
+            "valueMin": -23.284713745117188,
+            "valueMax": 21.489837646484375,
+            "distinctValueCount": 5772
+          },
+          {
+            "index": -12565,
+            "name": "ground_leveling",
+            "enabled": true,
+            "elementKind": "uint32",
+            "blockCount": 5,
+            "cellsCovered": 11881,
+            "zeroRunCells": 11866,
+            "elementCount": 15,
+            "valueMin": 3684408,
+            "valueMax": 16711422,
+            "distinctValueCount": 15
+          }
+        ]
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_4.sco",
+      "sizeBytes": 267866,
+      "sha256": "c232d6b0e152b0ba4c75364829e443dc63f19c3a4f3c7314dcfae168b2231864",
+      "version": 4,
+      "missionObjectCount": 621,
+      "sections": [
+        "header",
+        "missionObjects",
+        "aiMesh",
+        "terrain"
+      ],
+      "layout": {
+        "headerOffset": 0,
+        "headerSize": 12,
+        "missionObjectsOffset": 12,
+        "missionObjectsSize": 58181,
+        "aiMeshOffset": 58193,
+        "aiMeshSize": 181640,
+        "aiMeshDeclaredSize": 181636,
+        "terrainOffset": 239833,
+        "terrainSize": 28033,
+        "terrainDeclaredSize": 28025
+      },
+      "byteIdentical": true,
+      "outputSizeBytes": 267866,
+      "outputSha256": "c232d6b0e152b0ba4c75364829e443dc63f19c3a4f3c7314dcfae168b2231864",
+      "passed": true,
+      "missionObjects": {
+        "total": 621,
+        "countsByType": {
+          "entry": 88,
+          "plant": 395,
+          "prop": 138
+        },
+        "uniqueNameCount": 74,
+        "emptyNameCount": 88,
+        "entryPointCount": 88,
+        "nonUnitScaleCount": 392,
+        "garbageValues": [
+          51639000
+        ]
+      },
+      "aiMesh": {
+        "declaredSectionSize": 181636,
+        "vertices": 1680,
+        "edges": 3878,
+        "faces": 2186,
+        "faceVertexCounts": {
+          "3": 1535,
+          "4": 651
+        },
+        "edgeField0Values": [
+          -1
+        ],
+        "edgeField3Values": [
+          -1
+        ],
+        "edgeField4Values": [
+          -1
+        ],
+        "faceHasMoreValues": [
+          1
+        ],
+        "faceAiMeshIdValues": [
+          0
+        ]
+      },
+      "terrain": {
+        "declaredSectionSize": 28025,
+        "declaredLayerCount": 13,
+        "layerCount": 13,
+        "width": 82,
+        "height": 81,
+        "layers": [
+          {
+            "index": 0,
+            "name": "gray_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 308,
+            "cellsCovered": 6642,
+            "zeroRunCells": 5683,
+            "elementCount": 959,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 1,
+            "name": "brown_stone",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 2,
+            "name": "turf",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 135,
+            "cellsCovered": 6642,
+            "zeroRunCells": 6222,
+            "elementCount": 420,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 3,
+            "name": "steppe",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 62,
+            "cellsCovered": 6642,
+            "zeroRunCells": 6512,
+            "elementCount": 130,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 4,
+            "name": "snow",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 5,
+            "name": "earth",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 6,
+            "name": "desert",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 7,
+            "name": "forest",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 331,
+            "cellsCovered": 6642,
+            "zeroRunCells": 5469,
+            "elementCount": 1173,
+            "valueMin": 5,
+            "valueMax": 255,
+            "distinctValueCount": 12
+          },
+          {
+            "index": 8,
+            "name": "pebbles",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 39,
+            "cellsCovered": 6642,
+            "zeroRunCells": 6567,
+            "elementCount": 75,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 9,
+            "name": "village",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 191,
+            "cellsCovered": 6642,
+            "zeroRunCells": 6262,
+            "elementCount": 380,
+            "valueMin": 2,
+            "valueMax": 255,
+            "distinctValueCount": 46
+          },
+          {
+            "index": 10,
+            "name": "path",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 222,
+            "cellsCovered": 6642,
+            "zeroRunCells": 6195,
+            "elementCount": 447,
+            "valueMin": 1,
+            "valueMax": 255,
+            "distinctValueCount": 35
+          },
+          {
+            "index": -7793,
+            "name": "ground_elevation",
+            "enabled": true,
+            "elementKind": "float32",
+            "blockCount": 224,
+            "cellsCovered": 6642,
+            "zeroRunCells": 3707,
+            "elementCount": 2935,
+            "valueMin": -7.83149528503418,
+            "valueMax": 6.06438684463501,
+            "distinctValueCount": 2934
+          },
+          {
+            "index": -12565,
+            "name": "ground_leveling",
+            "enabled": true,
+            "elementKind": "uint32",
+            "blockCount": 26,
+            "cellsCovered": 6642,
+            "zeroRunCells": 6601,
+            "elementCount": 41,
+            "valueMin": 4286078016,
+            "valueMax": 4294901243,
+            "distinctValueCount": 40
+          }
+        ]
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_5.sco",
+      "sizeBytes": 283263,
+      "sha256": "648b98d5f9bf99258742838b3106fc102dafe7a9c391ca8d81dabfb5959adbc1",
+      "version": 4,
+      "missionObjectCount": 641,
+      "sections": [
+        "header",
+        "missionObjects",
+        "aiMesh",
+        "terrain"
+      ],
+      "layout": {
+        "headerOffset": 0,
+        "headerSize": 12,
+        "missionObjectsOffset": 12,
+        "missionObjectsSize": 61333,
+        "aiMeshOffset": 61345,
+        "aiMeshSize": 197764,
+        "aiMeshDeclaredSize": 197760,
+        "terrainOffset": 259109,
+        "terrainSize": 24154,
+        "terrainDeclaredSize": 24146
+      },
+      "byteIdentical": true,
+      "outputSizeBytes": 283263,
+      "outputSha256": "648b98d5f9bf99258742838b3106fc102dafe7a9c391ca8d81dabfb5959adbc1",
+      "passed": true,
+      "missionObjects": {
+        "total": 641,
+        "countsByType": {
+          "entry": 1,
+          "plant": 414,
+          "prop": 226
+        },
+        "uniqueNameCount": 108,
+        "emptyNameCount": 1,
+        "entryPointCount": 1,
+        "nonUnitScaleCount": 534,
+        "garbageValues": [
+          102561136
+        ]
+      },
+      "aiMesh": {
+        "declaredSectionSize": 197760,
+        "vertices": 2354,
+        "edges": 4399,
+        "faces": 2014,
+        "faceVertexCounts": {
+          "3": 887,
+          "4": 1127
+        },
+        "edgeField0Values": [
+          -1
+        ],
+        "edgeField3Values": [
+          -1
+        ],
+        "edgeField4Values": [
+          -1
+        ],
+        "faceHasMoreValues": [
+          1
+        ],
+        "faceAiMeshIdValues": [
+          0
+        ]
+      },
+      "terrain": {
+        "declaredSectionSize": 24146,
+        "declaredLayerCount": 13,
+        "layerCount": 13,
+        "width": 67,
+        "height": 67,
+        "layers": [
+          {
+            "index": 0,
+            "name": "gray_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 71,
+            "cellsCovered": 4489,
+            "zeroRunCells": 4058,
+            "elementCount": 431,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 1,
+            "name": "brown_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 132,
+            "cellsCovered": 4489,
+            "zeroRunCells": 3963,
+            "elementCount": 526,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 2,
+            "name": "turf",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 3,
+            "name": "steppe",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 4,
+            "name": "snow",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 5,
+            "name": "earth",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 96,
+            "cellsCovered": 4489,
+            "zeroRunCells": 4077,
+            "elementCount": 412,
+            "valueMin": 10,
+            "valueMax": 255,
+            "distinctValueCount": 8
+          },
+          {
+            "index": 6,
+            "name": "desert",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 7,
+            "name": "forest",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 147,
+            "cellsCovered": 4489,
+            "zeroRunCells": 3916,
+            "elementCount": 573,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 8,
+            "name": "pebbles",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 9,
+            "name": "village",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 126,
+            "cellsCovered": 4489,
+            "zeroRunCells": 4099,
+            "elementCount": 390,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 10,
+            "name": "path",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 113,
+            "cellsCovered": 4489,
+            "zeroRunCells": 4276,
+            "elementCount": 213,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": -7793,
+            "name": "ground_elevation",
+            "enabled": true,
+            "elementKind": "float32",
+            "blockCount": 117,
+            "cellsCovered": 4489,
+            "zeroRunCells": 916,
+            "elementCount": 3573,
+            "valueMin": -10.672813415527344,
+            "valueMax": 6.839620590209961,
+            "distinctValueCount": 3572
+          },
+          {
+            "index": -12565,
+            "name": "ground_leveling",
+            "enabled": true,
+            "elementKind": "uint32",
+            "blockCount": 47,
+            "cellsCovered": 4489,
+            "zeroRunCells": 4419,
+            "elementCount": 70,
+            "valueMin": 13155728,
+            "valueMax": 13155728,
+            "distinctValueCount": 1
+          }
+        ]
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_6.sco",
+      "sizeBytes": 281206,
+      "sha256": "8073fc868a560d1a792ff9bb96673885a4620ceb94f304fe8a89864101a2bc80",
+      "version": 4,
+      "missionObjectCount": 729,
+      "sections": [
+        "header",
+        "missionObjects",
+        "aiMesh",
+        "terrain"
+      ],
+      "layout": {
+        "headerOffset": 0,
+        "headerSize": 12,
+        "missionObjectsOffset": 12,
+        "missionObjectsSize": 68902,
+        "aiMeshOffset": 68914,
+        "aiMeshSize": 187740,
+        "aiMeshDeclaredSize": 187736,
+        "terrainOffset": 256654,
+        "terrainSize": 24552,
+        "terrainDeclaredSize": 24544
+      },
+      "byteIdentical": true,
+      "outputSizeBytes": 281206,
+      "outputSha256": "8073fc868a560d1a792ff9bb96673885a4620ceb94f304fe8a89864101a2bc80",
+      "passed": true,
+      "missionObjects": {
+        "total": 729,
+        "countsByType": {
+          "entry": 64,
+          "plant": 491,
+          "prop": 174
+        },
+        "uniqueNameCount": 64,
+        "emptyNameCount": 64,
+        "entryPointCount": 64,
+        "nonUnitScaleCount": 597,
+        "garbageValues": [
+          99874120
+        ]
+      },
+      "aiMesh": {
+        "declaredSectionSize": 187736,
+        "vertices": 1988,
+        "edges": 4090,
+        "faces": 2063,
+        "faceVertexCounts": {
+          "3": 1088,
+          "4": 975
+        },
+        "edgeField0Values": [
+          -1
+        ],
+        "edgeField3Values": [
+          -1
+        ],
+        "edgeField4Values": [
+          -1
+        ],
+        "faceHasMoreValues": [
+          1
+        ],
+        "faceAiMeshIdValues": [
+          0
+        ]
+      },
+      "terrain": {
+        "declaredSectionSize": 24544,
+        "declaredLayerCount": 13,
+        "layerCount": 13,
+        "width": 74,
+        "height": 73,
+        "layers": [
+          {
+            "index": 0,
+            "name": "gray_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 180,
+            "cellsCovered": 5402,
+            "zeroRunCells": 4913,
+            "elementCount": 489,
+            "valueMin": 12,
+            "valueMax": 255,
+            "distinctValueCount": 22
+          },
+          {
+            "index": 1,
+            "name": "brown_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 146,
+            "cellsCovered": 5402,
+            "zeroRunCells": 5049,
+            "elementCount": 353,
+            "valueMin": 41,
+            "valueMax": 255,
+            "distinctValueCount": 18
+          },
+          {
+            "index": 2,
+            "name": "turf",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 208,
+            "cellsCovered": 5402,
+            "zeroRunCells": 4920,
+            "elementCount": 482,
+            "valueMin": 10,
+            "valueMax": 255,
+            "distinctValueCount": 35
+          },
+          {
+            "index": 3,
+            "name": "steppe",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 4,
+            "cellsCovered": 5402,
+            "zeroRunCells": 5399,
+            "elementCount": 3,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 4,
+            "name": "snow",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 5,
+            "name": "earth",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 230,
+            "cellsCovered": 5402,
+            "zeroRunCells": 4843,
+            "elementCount": 559,
+            "valueMin": 1,
+            "valueMax": 255,
+            "distinctValueCount": 56
+          },
+          {
+            "index": 6,
+            "name": "desert",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 7,
+            "name": "forest",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 146,
+            "cellsCovered": 5402,
+            "zeroRunCells": 5096,
+            "elementCount": 306,
+            "valueMin": 1,
+            "valueMax": 255,
+            "distinctValueCount": 51
+          },
+          {
+            "index": 8,
+            "name": "pebbles",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 1,
+            "cellsCovered": 5402,
+            "zeroRunCells": 5402,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 9,
+            "name": "village",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 244,
+            "cellsCovered": 5402,
+            "zeroRunCells": 4940,
+            "elementCount": 462,
+            "valueMin": 1,
+            "valueMax": 255,
+            "distinctValueCount": 112
+          },
+          {
+            "index": 10,
+            "name": "path",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 147,
+            "cellsCovered": 5402,
+            "zeroRunCells": 5129,
+            "elementCount": 273,
+            "valueMin": 2,
+            "valueMax": 255,
+            "distinctValueCount": 50
+          },
+          {
+            "index": -7793,
+            "name": "ground_elevation",
+            "enabled": true,
+            "elementKind": "float32",
+            "blockCount": 156,
+            "cellsCovered": 5402,
+            "zeroRunCells": 3008,
+            "elementCount": 2394,
+            "valueMin": -4.345428943634033,
+            "valueMax": 9.397472381591797,
+            "distinctValueCount": 2383
+          },
+          {
+            "index": -12565,
+            "name": "ground_leveling",
+            "enabled": true,
+            "elementKind": "uint32",
+            "blockCount": 6,
+            "cellsCovered": 5402,
+            "zeroRunCells": 5384,
+            "elementCount": 18,
+            "valueMin": 10066329,
+            "valueMax": 10066329,
+            "distinctValueCount": 1
+          }
+        ]
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_7.sco",
+      "sizeBytes": 486534,
+      "sha256": "3417127471ae33b05f952dfc413bbe90a662bac27fdacdd04e8e001004b2823f",
+      "version": 4,
+      "missionObjectCount": 940,
+      "sections": [
+        "header",
+        "missionObjects",
+        "aiMesh",
+        "terrain"
+      ],
+      "layout": {
+        "headerOffset": 0,
+        "headerSize": 12,
+        "missionObjectsOffset": 12,
+        "missionObjectsSize": 86553,
+        "aiMeshOffset": 86565,
+        "aiMeshSize": 336236,
+        "aiMeshDeclaredSize": 336232,
+        "terrainOffset": 422801,
+        "terrainSize": 63733,
+        "terrainDeclaredSize": 63725
+      },
+      "byteIdentical": true,
+      "outputSizeBytes": 486534,
+      "outputSha256": "3417127471ae33b05f952dfc413bbe90a662bac27fdacdd04e8e001004b2823f",
+      "passed": true,
+      "missionObjects": {
+        "total": 940,
+        "countsByType": {
+          "entry": 89,
+          "plant": 652,
+          "prop": 199
+        },
+        "uniqueNameCount": 91,
+        "emptyNameCount": 89,
+        "entryPointCount": 89,
+        "nonUnitScaleCount": 144,
+        "garbageValues": [
+          51639000
+        ]
+      },
+      "aiMesh": {
+        "declaredSectionSize": 336232,
+        "vertices": 3430,
+        "edges": 7122,
+        "faces": 3663,
+        "faceVertexCounts": {
+          "3": 1069,
+          "4": 2594
+        },
+        "edgeField0Values": [
+          -1
+        ],
+        "edgeField3Values": [
+          -1
+        ],
+        "edgeField4Values": [
+          -1
+        ],
+        "faceHasMoreValues": [
+          1
+        ],
+        "faceAiMeshIdValues": [
+          0
+        ]
+      },
+      "terrain": {
+        "declaredSectionSize": 63725,
+        "declaredLayerCount": 13,
+        "layerCount": 13,
+        "width": 157,
+        "height": 157,
+        "layers": [
+          {
+            "index": 0,
+            "name": "gray_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 172,
+            "cellsCovered": 24649,
+            "zeroRunCells": 23685,
+            "elementCount": 964,
+            "valueMin": 64,
+            "valueMax": 255,
+            "distinctValueCount": 4
+          },
+          {
+            "index": 1,
+            "name": "brown_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 87,
+            "cellsCovered": 24649,
+            "zeroRunCells": 24354,
+            "elementCount": 295,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 2,
+            "name": "turf",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 323,
+            "cellsCovered": 24649,
+            "zeroRunCells": 23975,
+            "elementCount": 674,
+            "valueMin": 15,
+            "valueMax": 255,
+            "distinctValueCount": 8
+          },
+          {
+            "index": 3,
+            "name": "steppe",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 124,
+            "cellsCovered": 24649,
+            "zeroRunCells": 23831,
+            "elementCount": 818,
+            "valueMin": 57,
+            "valueMax": 255,
+            "distinctValueCount": 146
+          },
+          {
+            "index": 4,
+            "name": "snow",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 5,
+            "name": "earth",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 6,
+            "name": "desert",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 7,
+            "name": "forest",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 7,
+            "cellsCovered": 24649,
+            "zeroRunCells": 24638,
+            "elementCount": 11,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 8,
+            "name": "pebbles",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 147,
+            "cellsCovered": 24649,
+            "zeroRunCells": 24215,
+            "elementCount": 434,
+            "valueMin": 1,
+            "valueMax": 255,
+            "distinctValueCount": 28
+          },
+          {
+            "index": 9,
+            "name": "village",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 74,
+            "cellsCovered": 24649,
+            "zeroRunCells": 24487,
+            "elementCount": 162,
+            "valueMin": 45,
+            "valueMax": 255,
+            "distinctValueCount": 8
+          },
+          {
+            "index": 10,
+            "name": "path",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 136,
+            "cellsCovered": 24649,
+            "zeroRunCells": 24419,
+            "elementCount": 230,
+            "valueMin": 61,
+            "valueMax": 255,
+            "distinctValueCount": 13
+          },
+          {
+            "index": -7793,
+            "name": "ground_elevation",
+            "enabled": true,
+            "elementKind": "float32",
+            "blockCount": 245,
+            "cellsCovered": 24649,
+            "zeroRunCells": 12892,
+            "elementCount": 11757,
+            "valueMin": -21.683380126953125,
+            "valueMax": 24.674427032470703,
+            "distinctValueCount": 11755
+          },
+          {
+            "index": -12565,
+            "name": "ground_leveling",
+            "enabled": true,
+            "elementKind": "uint32",
+            "blockCount": 145,
+            "cellsCovered": 24649,
+            "zeroRunCells": 24349,
+            "elementCount": 300,
+            "valueMin": 4281413937,
+            "valueMax": 4294901502,
+            "distinctValueCount": 138
+          }
+        ]
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_8.sco",
+      "sizeBytes": 81867,
+      "sha256": "f365a7bea4e98179cac395811fa42315280797b9868707e52dd9f4a9941b6c71",
+      "version": 4,
+      "missionObjectCount": 620,
+      "sections": [
+        "header",
+        "missionObjects",
+        "aiMesh",
+        "terrain"
+      ],
+      "layout": {
+        "headerOffset": 0,
+        "headerSize": 12,
+        "missionObjectsOffset": 12,
+        "missionObjectsSize": 57785,
+        "aiMeshOffset": 57797,
+        "aiMeshSize": 16,
+        "aiMeshDeclaredSize": 12,
+        "terrainOffset": 57813,
+        "terrainSize": 24054,
+        "terrainDeclaredSize": 24046
+      },
+      "byteIdentical": true,
+      "outputSizeBytes": 81867,
+      "outputSha256": "f365a7bea4e98179cac395811fa42315280797b9868707e52dd9f4a9941b6c71",
+      "passed": true,
+      "missionObjects": {
+        "total": 620,
+        "countsByType": {
+          "entry": 86,
+          "plant": 407,
+          "prop": 127
+        },
+        "uniqueNameCount": 107,
+        "emptyNameCount": 86,
+        "entryPointCount": 86,
+        "nonUnitScaleCount": 17,
+        "garbageValues": [
+          950991808
+        ]
+      },
+      "aiMesh": {
+        "declaredSectionSize": 12,
+        "vertices": 0,
+        "edges": 0,
+        "faces": 0,
+        "faceVertexCounts": {},
+        "edgeField0Values": [],
+        "edgeField3Values": [],
+        "edgeField4Values": [],
+        "faceHasMoreValues": [],
+        "faceAiMeshIdValues": []
+      },
+      "terrain": {
+        "declaredSectionSize": 24046,
+        "declaredLayerCount": 13,
+        "layerCount": 13,
+        "width": 139,
+        "height": 141,
+        "layers": [
+          {
+            "index": 0,
+            "name": "gray_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 5,
+            "cellsCovered": 19599,
+            "zeroRunCells": 19580,
+            "elementCount": 19,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 1,
+            "name": "brown_stone",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 2,
+            "name": "turf",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 248,
+            "cellsCovered": 19599,
+            "zeroRunCells": 15972,
+            "elementCount": 3627,
+            "valueMin": 6,
+            "valueMax": 255,
+            "distinctValueCount": 249
+          },
+          {
+            "index": 3,
+            "name": "steppe",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 161,
+            "cellsCovered": 19599,
+            "zeroRunCells": 18194,
+            "elementCount": 1405,
+            "valueMin": 7,
+            "valueMax": 255,
+            "distinctValueCount": 191
+          },
+          {
+            "index": 4,
+            "name": "snow",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 5,
+            "name": "earth",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 339,
+            "cellsCovered": 19599,
+            "zeroRunCells": 17492,
+            "elementCount": 2107,
+            "valueMin": 2,
+            "valueMax": 255,
+            "distinctValueCount": 240
+          },
+          {
+            "index": 6,
+            "name": "desert",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 5,
+            "cellsCovered": 19599,
+            "zeroRunCells": 19591,
+            "elementCount": 8,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 7,
+            "name": "forest",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 8,
+            "name": "pebbles",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 11,
+            "cellsCovered": 19599,
+            "zeroRunCells": 19582,
+            "elementCount": 17,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 9,
+            "name": "village",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 73,
+            "cellsCovered": 19599,
+            "zeroRunCells": 19124,
+            "elementCount": 475,
+            "valueMin": 1,
+            "valueMax": 255,
+            "distinctValueCount": 176
+          },
+          {
+            "index": 10,
+            "name": "path",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 37,
+            "cellsCovered": 19599,
+            "zeroRunCells": 19500,
+            "elementCount": 99,
+            "valueMin": 1,
+            "valueMax": 255,
+            "distinctValueCount": 49
+          },
+          {
+            "index": -7793,
+            "name": "ground_elevation",
+            "enabled": true,
+            "elementKind": "float32",
+            "blockCount": 137,
+            "cellsCovered": 19599,
+            "zeroRunCells": 17617,
+            "elementCount": 1982,
+            "valueMin": -1.2869739532470703,
+            "valueMax": 2.0123987197875977,
+            "distinctValueCount": 1979
+          },
+          {
+            "index": -12565,
+            "name": "ground_leveling",
+            "enabled": false,
+            "elementKind": "uint32",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          }
+        ]
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_9.sco",
+      "sizeBytes": 79609,
+      "sha256": "b48460fe744495b5f813fa76a4161f8c0bcdee03484deedc0a69c1a8ea056342",
+      "version": 4,
+      "missionObjectCount": 160,
+      "sections": [
+        "header",
+        "missionObjects",
+        "aiMesh",
+        "terrain"
+      ],
+      "layout": {
+        "headerOffset": 0,
+        "headerSize": 12,
+        "missionObjectsOffset": 12,
+        "missionObjectsSize": 14518,
+        "aiMeshOffset": 14530,
+        "aiMeshSize": 16,
+        "aiMeshDeclaredSize": 12,
+        "terrainOffset": 14546,
+        "terrainSize": 65063,
+        "terrainDeclaredSize": 65055
+      },
+      "byteIdentical": true,
+      "outputSizeBytes": 79609,
+      "outputSha256": "b48460fe744495b5f813fa76a4161f8c0bcdee03484deedc0a69c1a8ea056342",
+      "passed": true,
+      "missionObjects": {
+        "total": 160,
+        "countsByType": {
+          "entry": 89,
+          "plant": 24,
+          "prop": 47
+        },
+        "uniqueNameCount": 29,
+        "emptyNameCount": 89,
+        "entryPointCount": 89,
+        "nonUnitScaleCount": 3,
+        "garbageValues": [
+          51639000
+        ]
+      },
+      "aiMesh": {
+        "declaredSectionSize": 12,
+        "vertices": 0,
+        "edges": 0,
+        "faces": 0,
+        "faceVertexCounts": {},
+        "edgeField0Values": [],
+        "edgeField3Values": [],
+        "edgeField4Values": [],
+        "faceHasMoreValues": [],
+        "faceAiMeshIdValues": []
+      },
+      "terrain": {
+        "declaredSectionSize": 65055,
+        "declaredLayerCount": 13,
+        "layerCount": 13,
+        "width": 122,
+        "height": 121,
+        "layers": [
+          {
+            "index": 0,
+            "name": "gray_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 178,
+            "cellsCovered": 14762,
+            "zeroRunCells": 8042,
+            "elementCount": 6720,
+            "valueMin": 3,
+            "valueMax": 255,
+            "distinctValueCount": 233
+          },
+          {
+            "index": 1,
+            "name": "brown_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 311,
+            "cellsCovered": 14762,
+            "zeroRunCells": 11812,
+            "elementCount": 2950,
+            "valueMin": 4,
+            "valueMax": 255,
+            "distinctValueCount": 211
+          },
+          {
+            "index": 2,
+            "name": "turf",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 3,
+            "name": "steppe",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 189,
+            "cellsCovered": 14762,
+            "zeroRunCells": 12683,
+            "elementCount": 2079,
+            "valueMin": 1,
+            "valueMax": 255,
+            "distinctValueCount": 245
+          },
+          {
+            "index": 4,
+            "name": "snow",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 423,
+            "cellsCovered": 14762,
+            "zeroRunCells": 6424,
+            "elementCount": 8338,
+            "valueMin": 1,
+            "valueMax": 255,
+            "distinctValueCount": 255
+          },
+          {
+            "index": 5,
+            "name": "earth",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 359,
+            "cellsCovered": 14762,
+            "zeroRunCells": 10097,
+            "elementCount": 4665,
+            "valueMin": 1,
+            "valueMax": 255,
+            "distinctValueCount": 255
+          },
+          {
+            "index": 6,
+            "name": "desert",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 7,
+            "name": "forest",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 8,
+            "name": "pebbles",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 9,
+            "name": "village",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 127,
+            "cellsCovered": 14762,
+            "zeroRunCells": 13953,
+            "elementCount": 809,
+            "valueMin": 1,
+            "valueMax": 255,
+            "distinctValueCount": 228
+          },
+          {
+            "index": 10,
+            "name": "path",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 133,
+            "cellsCovered": 14762,
+            "zeroRunCells": 13621,
+            "elementCount": 1141,
+            "valueMin": 1,
+            "valueMax": 255,
+            "distinctValueCount": 208
+          },
+          {
+            "index": -7793,
+            "name": "ground_elevation",
+            "enabled": true,
+            "elementKind": "float32",
+            "blockCount": 243,
+            "cellsCovered": 14762,
+            "zeroRunCells": 9159,
+            "elementCount": 5603,
+            "valueMin": -4.748688697814941,
+            "valueMax": 18.46215057373047,
+            "distinctValueCount": 5550
+          },
+          {
+            "index": -12565,
+            "name": "ground_leveling",
+            "enabled": false,
+            "elementKind": "uint32",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          }
+        ]
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_10.sco",
+      "sizeBytes": 466865,
+      "sha256": "edaf3ac59250290e89cdd228cae3b9d9c4acbb1047cf56745a7c0e2e7124fab1",
+      "version": 4,
+      "missionObjectCount": 570,
+      "sections": [
+        "header",
+        "missionObjects",
+        "aiMesh",
+        "terrain"
+      ],
+      "layout": {
+        "headerOffset": 0,
+        "headerSize": 12,
+        "missionObjectsOffset": 12,
+        "missionObjectsSize": 53763,
+        "aiMeshOffset": 53775,
+        "aiMeshSize": 384680,
+        "aiMeshDeclaredSize": 384676,
+        "terrainOffset": 438455,
+        "terrainSize": 28410,
+        "terrainDeclaredSize": 28402
+      },
+      "byteIdentical": true,
+      "outputSizeBytes": 466865,
+      "outputSha256": "edaf3ac59250290e89cdd228cae3b9d9c4acbb1047cf56745a7c0e2e7124fab1",
+      "passed": true,
+      "missionObjects": {
+        "total": 570,
+        "countsByType": {
+          "entry": 78,
+          "item": 21,
+          "plant": 242,
+          "prop": 229
+        },
+        "uniqueNameCount": 106,
+        "emptyNameCount": 78,
+        "entryPointCount": 78,
+        "nonUnitScaleCount": 331,
+        "garbageValues": [
+          413930296
+        ]
+      },
+      "aiMesh": {
+        "declaredSectionSize": 384676,
+        "vertices": 4061,
+        "edges": 8175,
+        "faces": 4090,
+        "faceVertexCounts": {
+          "3": 941,
+          "4": 3149
+        },
+        "edgeField0Values": [
+          -1
+        ],
+        "edgeField3Values": [
+          -1
+        ],
+        "edgeField4Values": [
+          -1
+        ],
+        "faceHasMoreValues": [
+          1
+        ],
+        "faceAiMeshIdValues": [
+          0
+        ]
+      },
+      "terrain": {
+        "declaredSectionSize": 28402,
+        "declaredLayerCount": 13,
+        "layerCount": 13,
+        "width": 178,
+        "height": 180,
+        "layers": [
+          {
+            "index": 0,
+            "name": "gray_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 186,
+            "cellsCovered": 32040,
+            "zeroRunCells": 31046,
+            "elementCount": 994,
+            "valueMin": 1,
+            "valueMax": 255,
+            "distinctValueCount": 153
+          },
+          {
+            "index": 1,
+            "name": "brown_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 2,
+            "cellsCovered": 32040,
+            "zeroRunCells": 32039,
+            "elementCount": 1,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 2,
+            "name": "turf",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 161,
+            "cellsCovered": 32040,
+            "zeroRunCells": 31693,
+            "elementCount": 347,
+            "valueMin": 2,
+            "valueMax": 255,
+            "distinctValueCount": 7
+          },
+          {
+            "index": 3,
+            "name": "steppe",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 22,
+            "cellsCovered": 32040,
+            "zeroRunCells": 31987,
+            "elementCount": 53,
+            "valueMin": 2,
+            "valueMax": 255,
+            "distinctValueCount": 10
+          },
+          {
+            "index": 4,
+            "name": "snow",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 5,
+            "name": "earth",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 226,
+            "cellsCovered": 32040,
+            "zeroRunCells": 31064,
+            "elementCount": 976,
+            "valueMin": 1,
+            "valueMax": 255,
+            "distinctValueCount": 218
+          },
+          {
+            "index": 6,
+            "name": "desert",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 7,
+            "name": "forest",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 144,
+            "cellsCovered": 32040,
+            "zeroRunCells": 31509,
+            "elementCount": 531,
+            "valueMin": 1,
+            "valueMax": 255,
+            "distinctValueCount": 154
+          },
+          {
+            "index": 8,
+            "name": "pebbles",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 9,
+            "name": "village",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 82,
+            "cellsCovered": 32040,
+            "zeroRunCells": 31797,
+            "elementCount": 243,
+            "valueMin": 133,
+            "valueMax": 255,
+            "distinctValueCount": 4
+          },
+          {
+            "index": 10,
+            "name": "path",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 220,
+            "cellsCovered": 32040,
+            "zeroRunCells": 31416,
+            "elementCount": 624,
+            "valueMin": 36,
+            "valueMax": 255,
+            "distinctValueCount": 45
+          },
+          {
+            "index": -7793,
+            "name": "ground_elevation",
+            "enabled": true,
+            "elementKind": "float32",
+            "blockCount": 155,
+            "cellsCovered": 32040,
+            "zeroRunCells": 28405,
+            "elementCount": 3635,
+            "valueMin": -0.5605392456054688,
+            "valueMax": 8.796075820922852,
+            "distinctValueCount": 3608
+          },
+          {
+            "index": -12565,
+            "name": "ground_leveling",
+            "enabled": true,
+            "elementKind": "uint32",
+            "blockCount": 16,
+            "cellsCovered": 32040,
+            "zeroRunCells": 32002,
+            "elementCount": 38,
+            "valueMin": 4278848010,
+            "valueMax": 4292664540,
+            "distinctValueCount": 15
+          }
+        ]
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_11.sco",
+      "sizeBytes": 143825,
+      "sha256": "6225f7f93cbf557b35456eb9c9b525c189d82d580289e56c2426d8343a81b0c0",
+      "version": 4,
+      "missionObjectCount": 520,
+      "sections": [
+        "header",
+        "missionObjects",
+        "aiMesh",
+        "terrain"
+      ],
+      "layout": {
+        "headerOffset": 0,
+        "headerSize": 12,
+        "missionObjectsOffset": 12,
+        "missionObjectsSize": 49217,
+        "aiMeshOffset": 49229,
+        "aiMeshSize": 59056,
+        "aiMeshDeclaredSize": 59052,
+        "terrainOffset": 108285,
+        "terrainSize": 35540,
+        "terrainDeclaredSize": 35532
+      },
+      "byteIdentical": true,
+      "outputSizeBytes": 143825,
+      "outputSha256": "6225f7f93cbf557b35456eb9c9b525c189d82d580289e56c2426d8343a81b0c0",
+      "passed": true,
+      "missionObjects": {
+        "total": 520,
+        "countsByType": {
+          "entry": 88,
+          "plant": 152,
+          "prop": 280
+        },
+        "uniqueNameCount": 60,
+        "emptyNameCount": 88,
+        "entryPointCount": 88,
+        "nonUnitScaleCount": 130,
+        "garbageValues": [
+          51639000
+        ]
+      },
+      "aiMesh": {
+        "declaredSectionSize": 59052,
+        "vertices": 796,
+        "edges": 1336,
+        "faces": 528,
+        "faceVertexCounts": {
+          "3": 58,
+          "4": 470
+        },
+        "edgeField0Values": [
+          -1
+        ],
+        "edgeField3Values": [
+          -1
+        ],
+        "edgeField4Values": [
+          -1
+        ],
+        "faceHasMoreValues": [
+          1
+        ],
+        "faceAiMeshIdValues": [
+          0
+        ]
+      },
+      "terrain": {
+        "declaredSectionSize": 35532,
+        "declaredLayerCount": 13,
+        "layerCount": 13,
+        "width": 107,
+        "height": 107,
+        "layers": [
+          {
+            "index": 0,
+            "name": "gray_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 38,
+            "cellsCovered": 11449,
+            "zeroRunCells": 11360,
+            "elementCount": 89,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 1,
+            "name": "brown_stone",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 2,
+            "name": "turf",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 3,
+            "name": "steppe",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 4,
+            "name": "snow",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 5,
+            "name": "earth",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 172,
+            "cellsCovered": 11449,
+            "zeroRunCells": 11007,
+            "elementCount": 442,
+            "valueMin": 13,
+            "valueMax": 255,
+            "distinctValueCount": 3
+          },
+          {
+            "index": 6,
+            "name": "desert",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 7,
+            "name": "forest",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 8,
+            "name": "pebbles",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 9,
+            "name": "village",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 12,
+            "cellsCovered": 11449,
+            "zeroRunCells": 11414,
+            "elementCount": 35,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 10,
+            "name": "path",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 202,
+            "cellsCovered": 11449,
+            "zeroRunCells": 11072,
+            "elementCount": 377,
+            "valueMin": 13,
+            "valueMax": 255,
+            "distinctValueCount": 20
+          },
+          {
+            "index": -7793,
+            "name": "ground_elevation",
+            "enabled": true,
+            "elementKind": "float32",
+            "blockCount": 111,
+            "cellsCovered": 11449,
+            "zeroRunCells": 6055,
+            "elementCount": 5394,
+            "valueMin": -18.29938316345215,
+            "valueMax": 6.319263935089111,
+            "distinctValueCount": 5393
+          },
+          {
+            "index": -12565,
+            "name": "ground_leveling",
+            "enabled": true,
+            "elementKind": "uint32",
+            "blockCount": 311,
+            "cellsCovered": 11449,
+            "zeroRunCells": 9949,
+            "elementCount": 1500,
+            "valueMin": 0,
+            "valueMax": 16711422,
+            "distinctValueCount": 248
+          }
+        ]
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_12.sco",
+      "sizeBytes": 263068,
+      "sha256": "7ce8801ab851d82aafbcd5ca1f688b691f6b70c8d9800ab18bbaf9956182bb29",
+      "version": 4,
+      "missionObjectCount": 912,
+      "sections": [
+        "header",
+        "missionObjects",
+        "aiMesh",
+        "terrain"
+      ],
+      "layout": {
+        "headerOffset": 0,
+        "headerSize": 12,
+        "missionObjectsOffset": 12,
+        "missionObjectsSize": 86118,
+        "aiMeshOffset": 86130,
+        "aiMeshSize": 121768,
+        "aiMeshDeclaredSize": 121764,
+        "terrainOffset": 207898,
+        "terrainSize": 55170,
+        "terrainDeclaredSize": 55162
+      },
+      "byteIdentical": true,
+      "outputSizeBytes": 263068,
+      "outputSha256": "7ce8801ab851d82aafbcd5ca1f688b691f6b70c8d9800ab18bbaf9956182bb29",
+      "passed": true,
+      "missionObjects": {
+        "total": 912,
+        "countsByType": {
+          "entry": 89,
+          "plant": 412,
+          "prop": 411
+        },
+        "uniqueNameCount": 98,
+        "emptyNameCount": 89,
+        "entryPointCount": 89,
+        "nonUnitScaleCount": 181,
+        "garbageValues": [
+          51639000
+        ]
+      },
+      "aiMesh": {
+        "declaredSectionSize": 121764,
+        "vertices": 1578,
+        "edges": 2730,
+        "faces": 1120,
+        "faceVertexCounts": {
+          "3": 133,
+          "4": 987
+        },
+        "edgeField0Values": [
+          -1
+        ],
+        "edgeField3Values": [
+          -1
+        ],
+        "edgeField4Values": [
+          -1
+        ],
+        "faceHasMoreValues": [
+          1
+        ],
+        "faceAiMeshIdValues": [
+          0
+        ]
+      },
+      "terrain": {
+        "declaredSectionSize": 55162,
+        "declaredLayerCount": 13,
+        "layerCount": 13,
+        "width": 107,
+        "height": 108,
+        "layers": [
+          {
+            "index": 0,
+            "name": "gray_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 178,
+            "cellsCovered": 11556,
+            "zeroRunCells": 10364,
+            "elementCount": 1192,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 1,
+            "name": "brown_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 199,
+            "cellsCovered": 11556,
+            "zeroRunCells": 10030,
+            "elementCount": 1526,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 2,
+            "name": "turf",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 371,
+            "cellsCovered": 11556,
+            "zeroRunCells": 10457,
+            "elementCount": 1099,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 3,
+            "name": "steppe",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 4,
+            "name": "snow",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 5,
+            "name": "earth",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 109,
+            "cellsCovered": 11556,
+            "zeroRunCells": 11144,
+            "elementCount": 412,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 6,
+            "name": "desert",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 159,
+            "cellsCovered": 11556,
+            "zeroRunCells": 10235,
+            "elementCount": 1321,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 7,
+            "name": "forest",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 64,
+            "cellsCovered": 11556,
+            "zeroRunCells": 11416,
+            "elementCount": 140,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 8,
+            "name": "pebbles",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 121,
+            "cellsCovered": 11556,
+            "zeroRunCells": 11100,
+            "elementCount": 456,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 9,
+            "name": "village",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 46,
+            "cellsCovered": 11556,
+            "zeroRunCells": 11467,
+            "elementCount": 89,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 10,
+            "name": "path",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 118,
+            "cellsCovered": 11556,
+            "zeroRunCells": 11290,
+            "elementCount": 266,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": -7793,
+            "name": "ground_elevation",
+            "enabled": true,
+            "elementKind": "float32",
+            "blockCount": 148,
+            "cellsCovered": 11556,
+            "zeroRunCells": 4408,
+            "elementCount": 7148,
+            "valueMin": -22.074146270751953,
+            "valueMax": 11.578189849853516,
+            "distinctValueCount": 7148
+          },
+          {
+            "index": -12565,
+            "name": "ground_leveling",
+            "enabled": true,
+            "elementKind": "uint32",
+            "blockCount": 276,
+            "cellsCovered": 11556,
+            "zeroRunCells": 10173,
+            "elementCount": 1383,
+            "valueMin": 0,
+            "valueMax": 4294901759,
+            "distinctValueCount": 664
+          }
+        ]
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_13.sco",
+      "sizeBytes": 185513,
+      "sha256": "72ae08f0401c0879520a2a11067982caacb09ea949d9886ab6ed55d3db9f4a4f",
+      "version": 4,
+      "missionObjectCount": 488,
+      "sections": [
+        "header",
+        "missionObjects",
+        "aiMesh",
+        "terrain"
+      ],
+      "layout": {
+        "headerOffset": 0,
+        "headerSize": 12,
+        "missionObjectsOffset": 12,
+        "missionObjectsSize": 46207,
+        "aiMeshOffset": 46219,
+        "aiMeshSize": 113872,
+        "aiMeshDeclaredSize": 113868,
+        "terrainOffset": 160091,
+        "terrainSize": 25422,
+        "terrainDeclaredSize": 25414
+      },
+      "byteIdentical": true,
+      "outputSizeBytes": 185513,
+      "outputSha256": "72ae08f0401c0879520a2a11067982caacb09ea949d9886ab6ed55d3db9f4a4f",
+      "passed": true,
+      "missionObjects": {
+        "total": 488,
+        "countsByType": {
+          "entry": 77,
+          "item": 13,
+          "plant": 171,
+          "prop": 227
+        },
+        "uniqueNameCount": 83,
+        "emptyNameCount": 77,
+        "entryPointCount": 77,
+        "nonUnitScaleCount": 169,
+        "garbageValues": [
+          973056864
+        ]
+      },
+      "aiMesh": {
+        "declaredSectionSize": 113868,
+        "vertices": 1452,
+        "edges": 2532,
+        "faces": 1058,
+        "faceVertexCounts": {
+          "3": 95,
+          "4": 963
+        },
+        "edgeField0Values": [
+          -1
+        ],
+        "edgeField3Values": [
+          -1
+        ],
+        "edgeField4Values": [
+          -1
+        ],
+        "faceHasMoreValues": [
+          1
+        ],
+        "faceAiMeshIdValues": [
+          0
+        ]
+      },
+      "terrain": {
+        "declaredSectionSize": 25414,
+        "declaredLayerCount": 13,
+        "layerCount": 13,
+        "width": 79,
+        "height": 78,
+        "layers": [
+          {
+            "index": 0,
+            "name": "gray_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 146,
+            "cellsCovered": 6162,
+            "zeroRunCells": 5661,
+            "elementCount": 501,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 1,
+            "name": "brown_stone",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 2,
+            "name": "turf",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 254,
+            "cellsCovered": 6162,
+            "zeroRunCells": 5526,
+            "elementCount": 636,
+            "valueMin": 2,
+            "valueMax": 255,
+            "distinctValueCount": 33
+          },
+          {
+            "index": 3,
+            "name": "steppe",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 4,
+            "name": "snow",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 5,
+            "name": "earth",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 6,
+            "name": "desert",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 7,
+            "name": "forest",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 8,
+            "name": "pebbles",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 9,
+            "name": "village",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 8,
+            "cellsCovered": 6162,
+            "zeroRunCells": 6135,
+            "elementCount": 27,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 10,
+            "name": "path",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 92,
+            "cellsCovered": 6162,
+            "zeroRunCells": 5989,
+            "elementCount": 173,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": -7793,
+            "name": "ground_elevation",
+            "enabled": true,
+            "elementKind": "float32",
+            "blockCount": 98,
+            "cellsCovered": 6162,
+            "zeroRunCells": 2041,
+            "elementCount": 4121,
+            "valueMin": -2.1763644218444824,
+            "valueMax": 10.63114070892334,
+            "distinctValueCount": 4121
+          },
+          {
+            "index": -12565,
+            "name": "ground_leveling",
+            "enabled": true,
+            "elementKind": "uint32",
+            "blockCount": 130,
+            "cellsCovered": 6162,
+            "zeroRunCells": 5781,
+            "elementCount": 381,
+            "valueMin": 986895,
+            "valueMax": 16711422,
+            "distinctValueCount": 182
+          }
+        ]
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_14.sco",
+      "sizeBytes": 319180,
+      "sha256": "014bd9ecd239c8913388297ed44e7eb7643c4e7b02a6e76ab495238d0af86f1d",
+      "version": 4,
+      "missionObjectCount": 660,
+      "sections": [
+        "header",
+        "missionObjects",
+        "aiMesh",
+        "terrain"
+      ],
+      "layout": {
+        "headerOffset": 0,
+        "headerSize": 12,
+        "missionObjectsOffset": 12,
+        "missionObjectsSize": 64297,
+        "aiMeshOffset": 64309,
+        "aiMeshSize": 162704,
+        "aiMeshDeclaredSize": 162700,
+        "terrainOffset": 227013,
+        "terrainSize": 92167,
+        "terrainDeclaredSize": 92159
+      },
+      "byteIdentical": true,
+      "outputSizeBytes": 319180,
+      "outputSha256": "014bd9ecd239c8913388297ed44e7eb7643c4e7b02a6e76ab495238d0af86f1d",
+      "passed": true,
+      "missionObjects": {
+        "total": 660,
+        "countsByType": {
+          "entry": 88,
+          "item": 24,
+          "plant": 233,
+          "prop": 315
+        },
+        "uniqueNameCount": 59,
+        "emptyNameCount": 88,
+        "entryPointCount": 88,
+        "nonUnitScaleCount": 478,
+        "garbageValues": [
+          51639000
+        ]
+      },
+      "aiMesh": {
+        "declaredSectionSize": 162700,
+        "vertices": 1700,
+        "edges": 3579,
+        "faces": 1817,
+        "faceVertexCounts": {
+          "3": 1155,
+          "4": 662
+        },
+        "edgeField0Values": [
+          -1
+        ],
+        "edgeField3Values": [
+          -1
+        ],
+        "edgeField4Values": [
+          -1
+        ],
+        "faceHasMoreValues": [
+          1
+        ],
+        "faceAiMeshIdValues": [
+          0
+        ]
+      },
+      "terrain": {
+        "declaredSectionSize": 92159,
+        "declaredLayerCount": 13,
+        "layerCount": 13,
+        "width": 126,
+        "height": 126,
+        "layers": [
+          {
+            "index": 0,
+            "name": "gray_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 20,
+            "cellsCovered": 15876,
+            "zeroRunCells": 15756,
+            "elementCount": 120,
+            "valueMin": 1,
+            "valueMax": 192,
+            "distinctValueCount": 87
+          },
+          {
+            "index": 1,
+            "name": "brown_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 370,
+            "cellsCovered": 15876,
+            "zeroRunCells": 11617,
+            "elementCount": 4259,
+            "valueMin": 2,
+            "valueMax": 255,
+            "distinctValueCount": 254
+          },
+          {
+            "index": 2,
+            "name": "turf",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 1,
+            "cellsCovered": 15876,
+            "zeroRunCells": 15876,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 3,
+            "name": "steppe",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 1,
+            "cellsCovered": 15876,
+            "zeroRunCells": 15876,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 4,
+            "name": "snow",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 602,
+            "cellsCovered": 15876,
+            "zeroRunCells": 13531,
+            "elementCount": 2345,
+            "valueMin": 3,
+            "valueMax": 255,
+            "distinctValueCount": 244
+          },
+          {
+            "index": 5,
+            "name": "earth",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 3,
+            "cellsCovered": 15876,
+            "zeroRunCells": 15874,
+            "elementCount": 2,
+            "valueMin": 73,
+            "valueMax": 255,
+            "distinctValueCount": 2
+          },
+          {
+            "index": 6,
+            "name": "desert",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 1,
+            "cellsCovered": 15876,
+            "zeroRunCells": 15876,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 7,
+            "name": "forest",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 8,
+            "name": "pebbles",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 1,
+            "cellsCovered": 15876,
+            "zeroRunCells": 15876,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 9,
+            "name": "village",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 1,
+            "cellsCovered": 15876,
+            "zeroRunCells": 15876,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 10,
+            "name": "path",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 1,
+            "cellsCovered": 15876,
+            "zeroRunCells": 15876,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": -7793,
+            "name": "ground_elevation",
+            "enabled": true,
+            "elementKind": "float32",
+            "blockCount": 18,
+            "cellsCovered": 15876,
+            "zeroRunCells": 26,
+            "elementCount": 15850,
+            "valueMin": -25.226070404052734,
+            "valueMax": 64.32809448242188,
+            "distinctValueCount": 13724
+          },
+          {
+            "index": -12565,
+            "name": "ground_leveling",
+            "enabled": true,
+            "elementKind": "uint32",
+            "blockCount": 138,
+            "cellsCovered": 15876,
+            "zeroRunCells": 12738,
+            "elementCount": 3138,
+            "valueMin": 0,
+            "valueMax": 16711679,
+            "distinctValueCount": 2516
+          }
+        ]
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_15.sco",
+      "sizeBytes": 154251,
+      "sha256": "85bbe01b3b659964bfa81a1e8e23bf20ff74d9c0e3746d91a74de5d19134db47",
+      "version": 4,
+      "missionObjectCount": 416,
+      "sections": [
+        "header",
+        "missionObjects",
+        "aiMesh",
+        "terrain"
+      ],
+      "layout": {
+        "headerOffset": 0,
+        "headerSize": 12,
+        "missionObjectsOffset": 12,
+        "missionObjectsSize": 40101,
+        "aiMeshOffset": 40113,
+        "aiMeshSize": 16,
+        "aiMeshDeclaredSize": 12,
+        "terrainOffset": 40129,
+        "terrainSize": 114122,
+        "terrainDeclaredSize": 114114
+      },
+      "byteIdentical": true,
+      "outputSizeBytes": 154251,
+      "outputSha256": "85bbe01b3b659964bfa81a1e8e23bf20ff74d9c0e3746d91a74de5d19134db47",
+      "passed": true,
+      "missionObjects": {
+        "total": 416,
+        "countsByType": {
+          "entry": 77,
+          "item": 1,
+          "plant": 157,
+          "prop": 181
+        },
+        "uniqueNameCount": 69,
+        "emptyNameCount": 77,
+        "entryPointCount": 77,
+        "nonUnitScaleCount": 158,
+        "garbageValues": [
+          71365612
+        ]
+      },
+      "aiMesh": {
+        "declaredSectionSize": 12,
+        "vertices": 0,
+        "edges": 0,
+        "faces": 0,
+        "faceVertexCounts": {},
+        "edgeField0Values": [],
+        "edgeField3Values": [],
+        "edgeField4Values": [],
+        "faceHasMoreValues": [],
+        "faceAiMeshIdValues": []
+      },
+      "terrain": {
+        "declaredSectionSize": 114114,
+        "declaredLayerCount": 13,
+        "layerCount": 13,
+        "width": 167,
+        "height": 168,
+        "layers": [
+          {
+            "index": 0,
+            "name": "gray_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 354,
+            "cellsCovered": 28056,
+            "zeroRunCells": 25124,
+            "elementCount": 2932,
+            "valueMin": 10,
+            "valueMax": 255,
+            "distinctValueCount": 97
+          },
+          {
+            "index": 1,
+            "name": "brown_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 366,
+            "cellsCovered": 28056,
+            "zeroRunCells": 24640,
+            "elementCount": 3416,
+            "valueMin": 3,
+            "valueMax": 255,
+            "distinctValueCount": 201
+          },
+          {
+            "index": 2,
+            "name": "turf",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 150,
+            "cellsCovered": 28056,
+            "zeroRunCells": 27561,
+            "elementCount": 495,
+            "valueMin": 8,
+            "valueMax": 255,
+            "distinctValueCount": 61
+          },
+          {
+            "index": 3,
+            "name": "steppe",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 22,
+            "cellsCovered": 28056,
+            "zeroRunCells": 27971,
+            "elementCount": 85,
+            "valueMin": 10,
+            "valueMax": 255,
+            "distinctValueCount": 3
+          },
+          {
+            "index": 4,
+            "name": "snow",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 21,
+            "cellsCovered": 28056,
+            "zeroRunCells": 27973,
+            "elementCount": 83,
+            "valueMin": 51,
+            "valueMax": 255,
+            "distinctValueCount": 2
+          },
+          {
+            "index": 5,
+            "name": "earth",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 849,
+            "cellsCovered": 28056,
+            "zeroRunCells": 21955,
+            "elementCount": 6101,
+            "valueMin": 1,
+            "valueMax": 255,
+            "distinctValueCount": 250
+          },
+          {
+            "index": 6,
+            "name": "desert",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 605,
+            "cellsCovered": 28056,
+            "zeroRunCells": 24950,
+            "elementCount": 3106,
+            "valueMin": 1,
+            "valueMax": 255,
+            "distinctValueCount": 252
+          },
+          {
+            "index": 7,
+            "name": "forest",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 13,
+            "cellsCovered": 28056,
+            "zeroRunCells": 28042,
+            "elementCount": 14,
+            "valueMin": 11,
+            "valueMax": 255,
+            "distinctValueCount": 6
+          },
+          {
+            "index": 8,
+            "name": "pebbles",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 4,
+            "cellsCovered": 28056,
+            "zeroRunCells": 28052,
+            "elementCount": 4,
+            "valueMin": 11,
+            "valueMax": 255,
+            "distinctValueCount": 2
+          },
+          {
+            "index": 9,
+            "name": "village",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 54,
+            "cellsCovered": 28056,
+            "zeroRunCells": 27870,
+            "elementCount": 186,
+            "valueMin": 2,
+            "valueMax": 255,
+            "distinctValueCount": 91
+          },
+          {
+            "index": 10,
+            "name": "path",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 59,
+            "cellsCovered": 28056,
+            "zeroRunCells": 27877,
+            "elementCount": 179,
+            "valueMin": 1,
+            "valueMax": 255,
+            "distinctValueCount": 114
+          },
+          {
+            "index": -7793,
+            "name": "ground_elevation",
+            "enabled": true,
+            "elementKind": "float32",
+            "blockCount": 351,
+            "cellsCovered": 28056,
+            "zeroRunCells": 11863,
+            "elementCount": 16193,
+            "valueMin": -53.81855773925781,
+            "valueMax": 28.569473266601562,
+            "distinctValueCount": 15843
+          },
+          {
+            "index": -12565,
+            "name": "ground_leveling",
+            "enabled": true,
+            "elementKind": "uint32",
+            "blockCount": 229,
+            "cellsCovered": 28056,
+            "zeroRunCells": 26079,
+            "elementCount": 1977,
+            "valueMin": 2563863,
+            "valueMax": 15920621,
+            "distinctValueCount": 188
+          }
+        ]
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_16.sco",
+      "sizeBytes": 150549,
+      "sha256": "cfae3f5ff34e3a670b00b4045aee20dfb1cbea373ddd933b62396c8c5db53265",
+      "version": 4,
+      "missionObjectCount": 623,
+      "sections": [
+        "header",
+        "missionObjects",
+        "aiMesh",
+        "terrain"
+      ],
+      "layout": {
+        "headerOffset": 0,
+        "headerSize": 12,
+        "missionObjectsOffset": 12,
+        "missionObjectsSize": 59513,
+        "aiMeshOffset": 59525,
+        "aiMeshSize": 69884,
+        "aiMeshDeclaredSize": 69880,
+        "terrainOffset": 129409,
+        "terrainSize": 21140,
+        "terrainDeclaredSize": 21132
+      },
+      "byteIdentical": true,
+      "outputSizeBytes": 150549,
+      "outputSha256": "cfae3f5ff34e3a670b00b4045aee20dfb1cbea373ddd933b62396c8c5db53265",
+      "passed": true,
+      "missionObjects": {
+        "total": 623,
+        "countsByType": {
+          "entry": 77,
+          "item": 12,
+          "plant": 375,
+          "prop": 159
+        },
+        "uniqueNameCount": 75,
+        "emptyNameCount": 77,
+        "entryPointCount": 77,
+        "nonUnitScaleCount": 168,
+        "garbageValues": [
+          71627756
+        ]
+      },
+      "aiMesh": {
+        "declaredSectionSize": 69880,
+        "vertices": 867,
+        "edges": 1561,
+        "faces": 679,
+        "faceVertexCounts": {
+          "3": 204,
+          "4": 475
+        },
+        "edgeField0Values": [
+          -1
+        ],
+        "edgeField3Values": [
+          -1
+        ],
+        "edgeField4Values": [
+          -1
+        ],
+        "faceHasMoreValues": [
+          1
+        ],
+        "faceAiMeshIdValues": [
+          0
+        ]
+      },
+      "terrain": {
+        "declaredSectionSize": 21132,
+        "declaredLayerCount": 13,
+        "layerCount": 13,
+        "width": 89,
+        "height": 90,
+        "layers": [
+          {
+            "index": 0,
+            "name": "gray_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 94,
+            "cellsCovered": 8010,
+            "zeroRunCells": 7437,
+            "elementCount": 573,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 1,
+            "name": "brown_stone",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 2,
+            "name": "turf",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 3,
+            "name": "steppe",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 192,
+            "cellsCovered": 8010,
+            "zeroRunCells": 7476,
+            "elementCount": 534,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 4,
+            "name": "snow",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 5,
+            "name": "earth",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 6,
+            "name": "desert",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 89,
+            "cellsCovered": 8010,
+            "zeroRunCells": 7814,
+            "elementCount": 196,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 7,
+            "name": "forest",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 8,
+            "name": "pebbles",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 9,
+            "name": "village",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 10,
+            "name": "path",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 55,
+            "cellsCovered": 8010,
+            "zeroRunCells": 7834,
+            "elementCount": 176,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": -7793,
+            "name": "ground_elevation",
+            "enabled": true,
+            "elementKind": "float32",
+            "blockCount": 176,
+            "cellsCovered": 8010,
+            "zeroRunCells": 4711,
+            "elementCount": 3299,
+            "valueMin": -9.763407707214355,
+            "valueMax": 14.703926086425781,
+            "distinctValueCount": 3299
+          },
+          {
+            "index": -12565,
+            "name": "ground_leveling",
+            "enabled": true,
+            "elementKind": "uint32",
+            "blockCount": 70,
+            "cellsCovered": 8010,
+            "zeroRunCells": 7809,
+            "elementCount": 201,
+            "valueMin": 3487029,
+            "valueMax": 16711422,
+            "distinctValueCount": 119
+          }
+        ]
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_17.sco",
+      "sizeBytes": 180803,
+      "sha256": "afd15e2519afa097d97c02a20be6034ae6a99cf23b9324fecd49d3cfd7e76e21",
+      "version": 4,
+      "missionObjectCount": 765,
+      "sections": [
+        "header",
+        "missionObjects",
+        "aiMesh",
+        "terrain"
+      ],
+      "layout": {
+        "headerOffset": 0,
+        "headerSize": 12,
+        "missionObjectsOffset": 12,
+        "missionObjectsSize": 74751,
+        "aiMeshOffset": 74763,
+        "aiMeshSize": 64424,
+        "aiMeshDeclaredSize": 64420,
+        "terrainOffset": 139187,
+        "terrainSize": 41616,
+        "terrainDeclaredSize": 41608
+      },
+      "byteIdentical": true,
+      "outputSizeBytes": 180803,
+      "outputSha256": "afd15e2519afa097d97c02a20be6034ae6a99cf23b9324fecd49d3cfd7e76e21",
+      "passed": true,
+      "missionObjects": {
+        "total": 765,
+        "countsByType": {
+          "entry": 87,
+          "plant": 241,
+          "prop": 437
+        },
+        "uniqueNameCount": 48,
+        "emptyNameCount": 87,
+        "entryPointCount": 87,
+        "nonUnitScaleCount": 225,
+        "garbageValues": [
+          51639000
+        ]
+      },
+      "aiMesh": {
+        "declaredSectionSize": 64420,
+        "vertices": 809,
+        "edges": 1437,
+        "faces": 620,
+        "faceVertexCounts": {
+          "3": 165,
+          "4": 455
+        },
+        "edgeField0Values": [
+          -1
+        ],
+        "edgeField3Values": [
+          -1
+        ],
+        "edgeField4Values": [
+          -1
+        ],
+        "faceHasMoreValues": [
+          1
+        ],
+        "faceAiMeshIdValues": [
+          0
+        ]
+      },
+      "terrain": {
+        "declaredSectionSize": 41608,
+        "declaredLayerCount": 13,
+        "layerCount": 13,
+        "width": 95,
+        "height": 96,
+        "layers": [
+          {
+            "index": 0,
+            "name": "gray_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 55,
+            "cellsCovered": 9120,
+            "zeroRunCells": 8841,
+            "elementCount": 279,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 1,
+            "name": "brown_stone",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 2,
+            "name": "turf",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 3,
+            "name": "steppe",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 63,
+            "cellsCovered": 9120,
+            "zeroRunCells": 8929,
+            "elementCount": 191,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 4,
+            "name": "snow",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 5,
+            "name": "earth",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 58,
+            "cellsCovered": 9120,
+            "zeroRunCells": 8844,
+            "elementCount": 276,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 6,
+            "name": "desert",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 57,
+            "cellsCovered": 9120,
+            "zeroRunCells": 8995,
+            "elementCount": 125,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 7,
+            "name": "forest",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 56,
+            "cellsCovered": 9120,
+            "zeroRunCells": 9000,
+            "elementCount": 120,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 8,
+            "name": "pebbles",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 9,
+            "name": "village",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 68,
+            "cellsCovered": 9120,
+            "zeroRunCells": 8962,
+            "elementCount": 158,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 10,
+            "name": "path",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 60,
+            "cellsCovered": 9120,
+            "zeroRunCells": 8830,
+            "elementCount": 290,
+            "valueMin": 61,
+            "valueMax": 255,
+            "distinctValueCount": 5
+          },
+          {
+            "index": -7793,
+            "name": "ground_elevation",
+            "enabled": true,
+            "elementKind": "float32",
+            "blockCount": 1,
+            "cellsCovered": 9120,
+            "zeroRunCells": 0,
+            "elementCount": 9120,
+            "valueMin": 1.0173025131225586,
+            "valueMax": 12.909379005432129,
+            "distinctValueCount": 9073
+          },
+          {
+            "index": -12565,
+            "name": "ground_leveling",
+            "enabled": true,
+            "elementKind": "uint32",
+            "blockCount": 7,
+            "cellsCovered": 9120,
+            "zeroRunCells": 9107,
+            "elementCount": 13,
+            "valueMin": 0,
+            "valueMax": 15986414,
+            "distinctValueCount": 13
+          }
+        ]
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_18.sco",
+      "sizeBytes": 229538,
+      "sha256": "9eb15e8c525f7a269bc0a2a14526517068c66ffec98da74a744e951edce8d208",
+      "version": 4,
+      "missionObjectCount": 1243,
+      "sections": [
+        "header",
+        "missionObjects",
+        "aiMesh",
+        "terrain"
+      ],
+      "layout": {
+        "headerOffset": 0,
+        "headerSize": 12,
+        "missionObjectsOffset": 12,
+        "missionObjectsSize": 119138,
+        "aiMeshOffset": 119150,
+        "aiMeshSize": 72384,
+        "aiMeshDeclaredSize": 72380,
+        "terrainOffset": 191534,
+        "terrainSize": 38004,
+        "terrainDeclaredSize": 37996
+      },
+      "byteIdentical": true,
+      "outputSizeBytes": 229538,
+      "outputSha256": "9eb15e8c525f7a269bc0a2a14526517068c66ffec98da74a744e951edce8d208",
+      "passed": true,
+      "missionObjects": {
+        "total": 1243,
+        "countsByType": {
+          "entry": 89,
+          "item": 28,
+          "plant": 649,
+          "prop": 477
+        },
+        "uniqueNameCount": 104,
+        "emptyNameCount": 89,
+        "entryPointCount": 89,
+        "nonUnitScaleCount": 708,
+        "garbageValues": [
+          51639000
+        ]
+      },
+      "aiMesh": {
+        "declaredSectionSize": 72380,
+        "vertices": 846,
+        "edges": 1621,
+        "faces": 739,
+        "faceVertexCounts": {
+          "3": 340,
+          "4": 399
+        },
+        "edgeField0Values": [
+          -1
+        ],
+        "edgeField3Values": [
+          -1
+        ],
+        "edgeField4Values": [
+          -1
+        ],
+        "faceHasMoreValues": [
+          1
+        ],
+        "faceAiMeshIdValues": [
+          0
+        ]
+      },
+      "terrain": {
+        "declaredSectionSize": 37996,
+        "declaredLayerCount": 13,
+        "layerCount": 13,
+        "width": 71,
+        "height": 71,
+        "layers": [
+          {
+            "index": 0,
+            "name": "gray_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 125,
+            "cellsCovered": 5041,
+            "zeroRunCells": 801,
+            "elementCount": 4240,
+            "valueMin": 1,
+            "valueMax": 255,
+            "distinctValueCount": 241
+          },
+          {
+            "index": 1,
+            "name": "brown_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 122,
+            "cellsCovered": 5041,
+            "zeroRunCells": 4368,
+            "elementCount": 673,
+            "valueMin": 14,
+            "valueMax": 255,
+            "distinctValueCount": 3
+          },
+          {
+            "index": 2,
+            "name": "turf",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 122,
+            "cellsCovered": 5041,
+            "zeroRunCells": 4495,
+            "elementCount": 546,
+            "valueMin": 3,
+            "valueMax": 255,
+            "distinctValueCount": 127
+          },
+          {
+            "index": 3,
+            "name": "steppe",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 36,
+            "cellsCovered": 5041,
+            "zeroRunCells": 4823,
+            "elementCount": 218,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 4,
+            "name": "snow",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 5,
+            "name": "earth",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 65,
+            "cellsCovered": 5041,
+            "zeroRunCells": 4755,
+            "elementCount": 286,
+            "valueMin": 3,
+            "valueMax": 255,
+            "distinctValueCount": 10
+          },
+          {
+            "index": 6,
+            "name": "desert",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 52,
+            "cellsCovered": 5041,
+            "zeroRunCells": 4816,
+            "elementCount": 225,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 7,
+            "name": "forest",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 141,
+            "cellsCovered": 5041,
+            "zeroRunCells": 4177,
+            "elementCount": 864,
+            "valueMin": 15,
+            "valueMax": 255,
+            "distinctValueCount": 13
+          },
+          {
+            "index": 8,
+            "name": "pebbles",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 20,
+            "cellsCovered": 5041,
+            "zeroRunCells": 5008,
+            "elementCount": 33,
+            "valueMin": 7,
+            "valueMax": 255,
+            "distinctValueCount": 6
+          },
+          {
+            "index": 9,
+            "name": "village",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 6,
+            "cellsCovered": 5041,
+            "zeroRunCells": 5028,
+            "elementCount": 13,
+            "valueMin": 5,
+            "valueMax": 255,
+            "distinctValueCount": 7
+          },
+          {
+            "index": 10,
+            "name": "path",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 87,
+            "cellsCovered": 5041,
+            "zeroRunCells": 4832,
+            "elementCount": 209,
+            "valueMin": 5,
+            "valueMax": 255,
+            "distinctValueCount": 76
+          },
+          {
+            "index": -7793,
+            "name": "ground_elevation",
+            "enabled": true,
+            "elementKind": "float32",
+            "blockCount": 88,
+            "cellsCovered": 5041,
+            "zeroRunCells": 388,
+            "elementCount": 4653,
+            "valueMin": -0.5136082172393799,
+            "valueMax": 29.586620330810547,
+            "distinctValueCount": 4432
+          },
+          {
+            "index": -12565,
+            "name": "ground_leveling",
+            "enabled": true,
+            "elementKind": "uint32",
+            "blockCount": 53,
+            "cellsCovered": 5041,
+            "zeroRunCells": 3912,
+            "elementCount": 1129,
+            "valueMin": 925976,
+            "valueMax": 16711422,
+            "distinctValueCount": 987
+          }
+        ]
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_19.sco",
+      "sizeBytes": 358658,
+      "sha256": "bbf53f0f246a4316c31f707d49bbbea3cb50231f7061d283a6fc8c48cce74d31",
+      "version": 4,
+      "missionObjectCount": 2535,
+      "sections": [
+        "header",
+        "missionObjects",
+        "aiMesh",
+        "terrain"
+      ],
+      "layout": {
+        "headerOffset": 0,
+        "headerSize": 12,
+        "missionObjectsOffset": 12,
+        "missionObjectsSize": 235203,
+        "aiMeshOffset": 235215,
+        "aiMeshSize": 76112,
+        "aiMeshDeclaredSize": 76108,
+        "terrainOffset": 311327,
+        "terrainSize": 47331,
+        "terrainDeclaredSize": 47323
+      },
+      "byteIdentical": true,
+      "outputSizeBytes": 358658,
+      "outputSha256": "bbf53f0f246a4316c31f707d49bbbea3cb50231f7061d283a6fc8c48cce74d31",
+      "passed": true,
+      "missionObjects": {
+        "total": 2535,
+        "countsByType": {
+          "entry": 88,
+          "plant": 2142,
+          "prop": 305
+        },
+        "uniqueNameCount": 48,
+        "emptyNameCount": 88,
+        "entryPointCount": 88,
+        "nonUnitScaleCount": 723,
+        "garbageValues": [
+          51639000
+        ]
+      },
+      "aiMesh": {
+        "declaredSectionSize": 76108,
+        "vertices": 759,
+        "edges": 1666,
+        "faces": 893,
+        "faceVertexCounts": {
+          "3": 703,
+          "4": 190
+        },
+        "edgeField0Values": [
+          -1
+        ],
+        "edgeField3Values": [
+          -1
+        ],
+        "edgeField4Values": [
+          -1
+        ],
+        "faceHasMoreValues": [
+          1
+        ],
+        "faceAiMeshIdValues": [
+          0
+        ]
+      },
+      "terrain": {
+        "declaredSectionSize": 47323,
+        "declaredLayerCount": 13,
+        "layerCount": 13,
+        "width": 101,
+        "height": 101,
+        "layers": [
+          {
+            "index": 0,
+            "name": "gray_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 102,
+            "cellsCovered": 10201,
+            "zeroRunCells": 7252,
+            "elementCount": 2949,
+            "valueMin": 95,
+            "valueMax": 255,
+            "distinctValueCount": 4
+          },
+          {
+            "index": 1,
+            "name": "brown_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 158,
+            "cellsCovered": 10201,
+            "zeroRunCells": 5610,
+            "elementCount": 4591,
+            "valueMin": 4,
+            "valueMax": 255,
+            "distinctValueCount": 95
+          },
+          {
+            "index": 2,
+            "name": "turf",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 201,
+            "cellsCovered": 10201,
+            "zeroRunCells": 9412,
+            "elementCount": 789,
+            "valueMin": 1,
+            "valueMax": 255,
+            "distinctValueCount": 47
+          },
+          {
+            "index": 3,
+            "name": "steppe",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 393,
+            "cellsCovered": 10201,
+            "zeroRunCells": 7898,
+            "elementCount": 2303,
+            "valueMin": 1,
+            "valueMax": 255,
+            "distinctValueCount": 181
+          },
+          {
+            "index": 4,
+            "name": "snow",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 5,
+            "name": "earth",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 6,
+            "name": "desert",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 143,
+            "cellsCovered": 10201,
+            "zeroRunCells": 9760,
+            "elementCount": 441,
+            "valueMin": 10,
+            "valueMax": 255,
+            "distinctValueCount": 129
+          },
+          {
+            "index": 7,
+            "name": "forest",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 1,
+            "cellsCovered": 10201,
+            "zeroRunCells": 10201,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 8,
+            "name": "pebbles",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 19,
+            "cellsCovered": 10201,
+            "zeroRunCells": 10175,
+            "elementCount": 26,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 9,
+            "name": "village",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 24,
+            "cellsCovered": 10201,
+            "zeroRunCells": 10160,
+            "elementCount": 41,
+            "valueMin": 2,
+            "valueMax": 255,
+            "distinctValueCount": 21
+          },
+          {
+            "index": 10,
+            "name": "path",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 87,
+            "cellsCovered": 10201,
+            "zeroRunCells": 10023,
+            "elementCount": 178,
+            "valueMin": 1,
+            "valueMax": 255,
+            "distinctValueCount": 21
+          },
+          {
+            "index": -7793,
+            "name": "ground_elevation",
+            "enabled": true,
+            "elementKind": "float32",
+            "blockCount": 89,
+            "cellsCovered": 10201,
+            "zeroRunCells": 4272,
+            "elementCount": 5929,
+            "valueMin": -6.722967147827148,
+            "valueMax": 65.76362609863281,
+            "distinctValueCount": 5929
+          },
+          {
+            "index": -12565,
+            "name": "ground_leveling",
+            "enabled": true,
+            "elementKind": "uint32",
+            "blockCount": 119,
+            "cellsCovered": 10201,
+            "zeroRunCells": 9857,
+            "elementCount": 344,
+            "valueMin": 1184274,
+            "valueMax": 16711422,
+            "distinctValueCount": 146
+          }
+        ]
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_20.sco",
+      "sizeBytes": 170688,
+      "sha256": "221deb2947f7c96d65f39b495abaeb32e2616c8352f0868ae4179eb40cdb4413",
+      "version": 4,
+      "missionObjectCount": 675,
+      "sections": [
+        "header",
+        "missionObjects",
+        "aiMesh",
+        "terrain"
+      ],
+      "layout": {
+        "headerOffset": 0,
+        "headerSize": 12,
+        "missionObjectsOffset": 12,
+        "missionObjectsSize": 65063,
+        "aiMeshOffset": 65075,
+        "aiMeshSize": 57460,
+        "aiMeshDeclaredSize": 57456,
+        "terrainOffset": 122535,
+        "terrainSize": 48153,
+        "terrainDeclaredSize": 48145
+      },
+      "byteIdentical": true,
+      "outputSizeBytes": 170688,
+      "outputSha256": "221deb2947f7c96d65f39b495abaeb32e2616c8352f0868ae4179eb40cdb4413",
+      "passed": true,
+      "missionObjects": {
+        "total": 675,
+        "countsByType": {
+          "entry": 88,
+          "item": 10,
+          "plant": 236,
+          "prop": 341
+        },
+        "uniqueNameCount": 119,
+        "emptyNameCount": 88,
+        "entryPointCount": 88,
+        "nonUnitScaleCount": 350,
+        "garbageValues": [
+          51639000
+        ]
+      },
+      "aiMesh": {
+        "declaredSectionSize": 57456,
+        "vertices": 766,
+        "edges": 1304,
+        "faces": 529,
+        "faceVertexCounts": {
+          "3": 138,
+          "4": 391
+        },
+        "edgeField0Values": [
+          -1
+        ],
+        "edgeField3Values": [
+          -1
+        ],
+        "edgeField4Values": [
+          -1
+        ],
+        "faceHasMoreValues": [
+          1
+        ],
+        "faceAiMeshIdValues": [
+          0
+        ]
+      },
+      "terrain": {
+        "declaredSectionSize": 48145,
+        "declaredLayerCount": 13,
+        "layerCount": 13,
+        "width": 101,
+        "height": 101,
+        "layers": [
+          {
+            "index": 0,
+            "name": "gray_stone",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 102,
+            "cellsCovered": 10201,
+            "zeroRunCells": 7277,
+            "elementCount": 2924,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 1,
+            "name": "brown_stone",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 2,
+            "name": "turf",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 1,
+            "cellsCovered": 10201,
+            "zeroRunCells": 10201,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 3,
+            "name": "steppe",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 182,
+            "cellsCovered": 10201,
+            "zeroRunCells": 9314,
+            "elementCount": 887,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 4,
+            "name": "snow",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 5,
+            "name": "earth",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 103,
+            "cellsCovered": 10201,
+            "zeroRunCells": 9640,
+            "elementCount": 561,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 6,
+            "name": "desert",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 74,
+            "cellsCovered": 10201,
+            "zeroRunCells": 9986,
+            "elementCount": 215,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 7,
+            "name": "forest",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 22,
+            "cellsCovered": 10201,
+            "zeroRunCells": 10161,
+            "elementCount": 40,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 8,
+            "name": "pebbles",
+            "enabled": false,
+            "elementKind": "byte",
+            "blockCount": 0,
+            "cellsCovered": 0,
+            "zeroRunCells": 0,
+            "elementCount": 0,
+            "distinctValueCount": 0
+          },
+          {
+            "index": 9,
+            "name": "village",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 105,
+            "cellsCovered": 10201,
+            "zeroRunCells": 9833,
+            "elementCount": 368,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": 10,
+            "name": "path",
+            "enabled": true,
+            "elementKind": "byte",
+            "blockCount": 79,
+            "cellsCovered": 10201,
+            "zeroRunCells": 10004,
+            "elementCount": 197,
+            "valueMin": 255,
+            "valueMax": 255,
+            "distinctValueCount": 1
+          },
+          {
+            "index": -7793,
+            "name": "ground_elevation",
+            "enabled": true,
+            "elementKind": "float32",
+            "blockCount": 96,
+            "cellsCovered": 10201,
+            "zeroRunCells": 1366,
+            "elementCount": 8835,
+            "valueMin": -49.038665771484375,
+            "valueMax": 48.25120544433594,
+            "distinctValueCount": 8835
+          },
+          {
+            "index": -12565,
+            "name": "ground_leveling",
+            "enabled": true,
+            "elementKind": "uint32",
+            "blockCount": 51,
+            "cellsCovered": 10201,
+            "zeroRunCells": 9985,
+            "elementCount": 216,
+            "valueMin": 3552822,
+            "valueMax": 16711422,
+            "distinctValueCount": 119
+          }
+        ]
+      }
+    }
+  ]
+}
