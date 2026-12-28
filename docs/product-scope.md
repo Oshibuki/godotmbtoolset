@@ -82,15 +82,22 @@ prove playable in Warband.
 ## Existing evidence
 
 - The repository started as a scaffold with only a README and an icon. It has
-  a disposable Godot test fixture. Product implementation is pending.
+  a disposable Godot test fixture. The map core, MCP server, and standalone
+  editor are not implemented yet.
 - A local UnityMBToolset reference documents module import, BRF synchronization,
   scene editing, terrain tools, AI mesh export, and Warband export.
 - A local Warband MCP agent kit defines scene summary, entity queries, terrain
   edits, prop edits, entry points, map generation, validation, export, and undo
   tool shapes.
 - The local Native module contains twenty multiplayer scene files and the
-  Warband executable and dedicated-server binaries. No real game session has
-  been launched by this project yet.
+  Warband executable and dedicated-server binaries. An isolated no-steam WSE2
+  probe reached `Starting map multi_scene_1 in mode multiplayer_bt` and bound
+  UDP 7240 under wined3d software rendering; it is an environment probe, and
+  G1 through G5 remain NOT VERIFIED. Native, dedicated, and both-team spawn
+  evidence are still open.
+- A pure C# `.sco` parser/serializer round-trips the golden Native scene and
+  all twenty Native multiplayer scenes byte-identically at file level. Godot
+  conversion and in-game load remain unverified.
 - The Linux compatibility fixture uses a pinned Godot .NET build outside the system PATH.
 
 ## Provisional contracts to preserve
@@ -103,8 +110,9 @@ accepted as Godot engine facts until verified.
 - Mutations use transactions, expected scene revisions, savepoints, durable
   journals, and LIFO undo.
 - Layout plans are deterministic JSON artifacts. Export is a separate step.
-- The Warband scene coordinate system, unit scale, rotation conversion, and
-  `.sco` byte layout require Godot-side and target-build verification.
+- The `.sco` byte layout is observed and round-trip verified for Native scenes;
+  Godot-to-Warband coordinate, unit, and rotation semantics still require
+  engine-side and target-build verification.
 - Screenshot and camera sensing use an evidence contract with a scene revision,
   camera data, world bounds, and object IDs. The selected community adapter must
   provide the required data before the evidence can satisfy an acceptance gate.
