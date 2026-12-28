@@ -18,15 +18,7 @@ run=$(mktemp -d "$cache/wine-$1.XXXXXXXX")
 echo "$run"
 mkdir -p "$run"/{home,evidence,work/Logs}
 touch "$run/work/rgl_log.txt"
-touch "$run/work/Logs/.keep"
-cp "$game/server_config.ini" "$run/work/server.ini"
-sed -i \
-    -e 's/^bLoopbackServer=.*/bLoopbackServer=true/' \
-    -e 's/^sServerAddress=.*/sServerAddress=127.0.0.1/' \
-    -e 's/^iServerPort=.*/iServerPort=7240/' \
-    -e 's/^sLogPath=.*/sLogPath=rgl_log.txt/' \
-    "$run/work/server.ini"
-cp "$src/warband_battle.txt" "$run/work/Native.txt"
+# The driver generates server.ini and Native.txt itself from PROFILES.
 printf 'test:x:%s:%s::/home/test:/bin/bash\n' "$(id -u)" "$(id -g)" > "$run/passwd"
 printf '127.0.0.1 localhost battle\n' > "$run/hosts"
 timeout -k 5 180 bwrap --unshare-all --hostname battle --new-session --die-with-parent --clearenv \

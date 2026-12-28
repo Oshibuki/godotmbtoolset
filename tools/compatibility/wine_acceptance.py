@@ -1,41 +1,25 @@
 """Capture or replay a launch of the installed Warband build on stock Native."""
 
 import json
+import os
 import re
 import shutil
 import socket
 import subprocess
 import sys
 import time
+from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
 
 from PIL import Image, ImageGrab
 
-COMMANDS = {
-    "native": ["mb_warband.exe", "-m", "Native"],
-    "wse2": ["mb_warband_wse2.exe", "--module", "Native", "--no-intro"],
-    "dedicated": [
-        "mb_warband_wse2_dedicated.exe",
-        "--config-path",
-        "server.ini",
-        "-r",
-        "Native.txt",
-        "--module",
-        "Native",
-    ],
-    "dedicated_x64": [
-        "mb_warband_wse2_dedicated_x64.exe",
-        "--config-path",
-        "server.ini",
-        "-r",
-        "Native.txt",
-        "--module",
-        "Native",
-    ],
-}
 SCENE = Path("Modules/Native/SceneObj/scn_multi_scene_1.sco")
 GAME_ROOT = Path("/game")
+WORK = Path("/work")
+EVIDENCE = Path("/evidence")
+PROBE_HOME = Path("/probe-home")
+UDP = Path("/proc/net/udp")
 SERVER = """[DedicatedServer]
 bAutoRestartOnCrash=false
 bLogIPs=false
@@ -61,6 +45,38 @@ start
 """
 
 
+@dataclass(frozen=True)
+class Profile:
+    executable: str
+    args: tuple[str, ...]
+    configs: tuple[tuple[str, str], ...] = ()
+
+    @property
+    def command(self):
+        return [self.executable, *self.args]
+
+    @property
+    def cwd(self):
+        return WORK if self.configs else GAME_ROOT
+
+
+def dedicated(executable):
+    ini, script = "server.ini", "Native.txt"
+    return Profile(
+        executable,
+        ("--config-path", ini, "-r", script, "--module", "Native"),
+        ((ini, SERVER), (script, BATTLE)),
+    )
+
+
+PROFILES = {
+    "native": Profile("mb_warband.exe", ("-m", "Native")),
+    "wse2": Profile("mb_warband_wse2.exe", ("--module", "Native", "--no-intro")),
+    "dedicated": dedicated("mb_warband_wse2_dedicated.exe"),
+    "dedicated_x64": dedicated("mb_warband_wse2_dedicated_x64.exe"),
+}
+
+
 def digest(path):
     return sha256(path.read_bytes()).hexdigest()
 
@@ -71,32 +87,29 @@ def find_process(executable):
         try:
             parts = path.read_bytes().split(b"\0")
             first = parts[0].decode(errors="replace")
-        except (FileNotFoundError, ProcessLookupError):
+        except (FileNotFoundError, ProcessLookupError, PermissionError):
             continue
         if re.split(r"[\\/]", first)[-1].lower() == executable.lower():
-            matches.append({"pid": int(path.parent.name), "image": first})
+            matches.append({"pid": int(path.parent.name), "image": executable})
     return matches
 
 
 def copy_runtime_logs(out):
-    sources = {}
-    for candidate in (Path("/game/rgl_log.txt"), Path("/work/rgl_log.txt")):
-        if candidate.is_file() and candidate.stat().st_size:
-            sources["engine.txt"] = candidate
-            break
-    for directory in (Path("/game/Logs"), Path("/work/Logs")):
-        log_files = sorted(directory.glob("rgl_log*.txt"))
-        if log_files:
-            sources["stored_engine.txt"] = log_files[-1]
-            break
-    if "engine.txt" not in sources:
-        sources["engine.txt"] = Path("/game/rgl_log.txt")
-    for target, source in sources.items():
-        dest = out / target
-        if source.is_file():
-            shutil.copyfile(source, dest)
-        else:
-            dest.touch()
+    live = WORK / "rgl_log.txt"
+    stored = max(
+        (p for p in (WORK / "Logs").glob("rgl_log*.txt")
+         if not p.is_symlink() and p.is_file() and p.stat().st_size),
+        key=lambda p: (p.stat().st_mtime_ns, p.name),
+        default=None,
+    )
+    if stored:
+        shutil.copyfile(stored, out / "stored_engine.txt")
+    if not live.is_symlink() and live.is_file() and live.stat().st_size:
+        shutil.copyfile(live, out / "engine.txt")
+    elif stored:
+        shutil.copyfile(stored, out / "engine.txt")
+    else:
+        (out / "engine.txt").touch()
 
 
 def read_window_state():
@@ -129,7 +142,9 @@ def unverified_gates():
 
 def summarize_probe(profile, run, engine, windows):
     map_lines = [line for line in engine.splitlines() if "Starting map " in line]
-    mode_lines = [line for line in map_lines if "multiplayer_battle" in line.lower()]
+    mode_lines = [
+        line for line in map_lines if re.search(r"\bmultiplayer_(?:battle|bt)\b", line, re.I)
+    ]
     spawn_lines = [
         line
         for line in engine.splitlines()
@@ -148,59 +163,133 @@ def summarize_probe(profile, run, engine, windows):
         "spawn_lines": spawn_lines,
         "server_lines": server_lines,
         "udp_7240_bound": bool(run["udp_7240"]),
-        "server_bind_observed": bool(run["udp_7240"])
-        or any("server port" in line.lower() for line in server_lines),
+        "server_bind_observed": bool(run["udp_7240"]),
     }
 
 
-def capture(profile):
-    out = Path("/evidence")
-    command = COMMANDS[profile]
-    window_state = {"titles": [], "raw_sha256": ""}
+def check_isolation():
     interfaces = [name for _, name in socket.if_nameindex()]
     if interfaces != ["lo"]:
         raise RuntimeError("expected an isolated loopback namespace")
-    if profile == "dedicated":
-        Path("Native.txt").write_text(BATTLE)
-    subprocess.run(["wine", "wineboot", "-i"], timeout=40, check=True)
+    if not os.statvfs(GAME_ROOT).f_flag & os.ST_RDONLY:
+        raise RuntimeError("expected a read-only game mount")
+    prefix = PROBE_HOME / "prefix"
+    if (
+        os.environ.get("HOME") != str(PROBE_HOME)
+        or os.environ.get("WINEPREFIX") != str(prefix)
+        or os.environ.get("WINEARCH") != "win64"
+        or prefix.is_symlink()
+        or prefix.exists()
+    ):
+        raise RuntimeError("expected a new private win64 prefix")
+    live, logs = WORK / "rgl_log.txt", WORK / "Logs"
+    if (
+        any(EVIDENCE.iterdir())
+        or set(WORK.iterdir()) != {live, logs}
+        or live.is_symlink()
+        or logs.is_symlink()
+        or not live.is_file()
+        or live.stat().st_size
+        or any(logs.iterdir())
+        or not live.samefile(GAME_ROOT / live.name)
+        or not logs.samefile(GAME_ROOT / logs.name)
+    ):
+        raise RuntimeError("expected fresh private evidence and log mounts")
+    return interfaces
+
+
+def game_digest(path):
+    if path.is_symlink() or not path.is_file() or not path.resolve().is_relative_to(GAME_ROOT):
+        raise RuntimeError("expected a regular file inside the game mount")
+    return digest(path)
+
+
+def steam_dlls():
+    hashes = {}
+    for path in GAME_ROOT.iterdir():
+        if re.fullmatch(
+            r"steam_api(?:64)?\.dll(?:\.(?:bak|backup|orig|original|old|steam))?",
+            path.name, re.I,
+        ):
+            hashes[path.name] = game_digest(path)
+    by_name = {name.lower(): value for name, value in hashes.items()}
+    differs = any(
+        name.count(".") == 2 and by_name.get(name.rsplit(".", 1)[0], value) != value
+        for name, value in by_name.items()
+    )
+    return {"sha256": hashes, "no_steam": "possible" if differs else "unknown"}
+
+
+def capture(profile):
+    spec = PROFILES[profile]
+    out = EVIDENCE
+    interfaces = check_isolation()
+    wine = Path(os.environ["WINE"])
+    executable = GAME_ROOT / spec.executable
+    argv = [str(wine), str(executable), *spec.args]
+    boot = [str(wine), "wineboot", "-i"]
+    prefix = PROBE_HOME / "prefix"
+    config = {}
+    for name, text in spec.configs:
+        path = spec.cwd / name
+        with path.open("xb") as stream:
+            stream.write(text.encode())
+        config[name] = {"path": str(path), "sha256": digest(path)}
     run = {
+        "runner": "wine_acceptance",
+        "schema_version": 1,
         "profile": profile,
-        "command": command,
-        "wine": subprocess.check_output(["wine", "--version"], text=True).strip(),
+        "command": spec.command,
+        "argv": argv,
+        "cwd": str(spec.cwd),
+        "wine_sha256": digest(wine),
+        "prefix": {
+            "source": "fresh-wineboot", "path": str(prefix),
+            "arch": os.environ["WINEARCH"], "command": boot,
+        },
         "interfaces": interfaces,
-        "executable_sha256": digest(GAME_ROOT / command[0]),
+        "isolation": {
+            "network": "loopback-only",
+            "game_dir": "read-only-bind",
+            "logs": "private-bind",
+            "libgl_always_software": os.environ.get("LIBGL_ALWAYS_SOFTWARE"),
+            "xvfb": "1024x768x24 -nolisten tcp",
+        },
+        "executable": spec.executable,
+        "executable_sha256": game_digest(executable),
         "scene": str(SCENE),
-        "scene_sha256": digest(GAME_ROOT / SCENE),
-        "processes": [],
+        "scene_sha256": game_digest(GAME_ROOT / SCENE),
+        "config": config,
+        "steam_dlls": steam_dlls(),
         "udp_7240": [],
     }
-    with Path("wine.log").open("w") as log:
-        game = subprocess.Popen(
-            ["wine", f"/game/{command[0]}", *command[1:]],
-            stdout=log,
-            stderr=subprocess.STDOUT,
-            cwd="/work" if profile == "dedicated" else "/game",
-        )
+    run["wine"] = subprocess.check_output([str(wine), "--version"], text=True).strip()
+    subprocess.run(boot, timeout=40, check=True)
+    if prefix.is_symlink() or not prefix.is_dir():
+        raise RuntimeError("wineboot did not create a private prefix")
+    seen = {}
+    live = WORK / "rgl_log.txt"
+    wine_log = WORK / "wine.log"
+    with wine_log.open("x") as log:
+        game = subprocess.Popen(argv, stdout=log, stderr=subprocess.STDOUT, cwd=spec.cwd)
         try:
-            deadline = time.monotonic() + (115 if profile.startswith("dedicated") else 55)
+            deadline = time.monotonic() + (115 if spec.configs else 55)
             while time.monotonic() < deadline:
-                run["processes"] = find_process(command[0])
+                for process in find_process(spec.executable):
+                    seen[process["pid"]] = process
                 if game.poll() is not None:
                     break
-                if Path("/game/rgl_log.txt").exists() and "Starting map " in Path(
-                    "/game/rgl_log.txt"
-                ).read_text(errors="replace"):
+                if not live.is_symlink() and live.is_file() and "Starting map " in live.read_text(errors="replace"):
                     time.sleep(3)
                     break
                 time.sleep(0.15)
             run["launcher_exit"] = game.poll()
-            run["processes"] = find_process(command[0]) or run["processes"]
-            for source, target in [
-                ("/proc/net/udp", "udp.txt"),
-                ("wine.log", "wine.txt"),
-            ]:
+            for process in find_process(spec.executable):
+                seen[process["pid"]] = process
+            run["processes"] = list(seen.values())
+            for source, target in [(UDP, "udp.txt"), (wine_log, "wine.txt")]:
                 dest = out / target
-                if Path(source).is_file():
+                if source.is_file():
                     shutil.copyfile(source, dest)
                 else:
                     dest.touch()
@@ -212,7 +301,7 @@ def capture(profile):
                 if len(fields := line.split()) > 1 and fields[1].endswith(":1C48")
             ]
             ImageGrab.grab(xdisplay=None).save(out / "screen.png")
-            if not profile.startswith("dedicated"):
+            if not spec.configs:
                 subprocess.run(
                     ["xdotool", "search", "--name", "Mount&Blade Warband", "windowactivate", "--sync"],
                     timeout=4,
@@ -224,7 +313,7 @@ def capture(profile):
                 except subprocess.TimeoutExpired:
                     pass
         finally:
-            subprocess.run(["wineserver", "-k"], timeout=5, check=False)
+            subprocess.run([str(wine.with_name("wineserver")), "-k"], timeout=5, check=False)
             if game.poll() is None:
                 game.kill()
             game.wait(timeout=5)
@@ -240,7 +329,8 @@ def capture(profile):
 def verify(directory, profile):
     out = directory / "evidence"
     run = json.loads((out / "manifest.json").read_text())
-    command = COMMANDS[profile]
+    spec = PROFILES[profile]
+    command = spec.command
     if (
         run["profile"] != profile
         or run["command"] != command
@@ -271,7 +361,7 @@ def verify(directory, profile):
         for process in processes
     ):
         raise ValueError("wrong process")
-    if profile.startswith("dedicated"):
+    if spec.configs:
         server = (directory / "work" / "server.ini").read_text()
         if any(
             required not in server
@@ -304,7 +394,10 @@ def verify(directory, profile):
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "--capture":
+    if sys.argv[1] == "--check-profile":
+        if sys.argv[2] not in PROFILES:
+            sys.exit("Expected one of " + ", ".join(PROFILES))
+    elif sys.argv[1] == "--capture":
         capture(sys.argv[2])
     else:
         print(json.dumps(verify(Path(sys.argv[1]), sys.argv[2]), indent=2))
