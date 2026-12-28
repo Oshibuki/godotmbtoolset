@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 import os
 import re
 import shutil
@@ -174,10 +175,20 @@ def grab_screen(path):
 
 
 def run_xdotool(args):
-    try:
-        subprocess.run(["xdotool", *args], capture_output=True, text=True, timeout=5, check=False)
-    except (subprocess.SubprocessError, OSError):
-        pass
+    subprocess.run(["xdotool", *args], capture_output=True, text=True, timeout=5, check=True)
+
+
+def click_pointer(x, y, repeat=1):
+    if not 1 <= repeat <= 32:
+        raise ValueError("click repeat must be between 1 and 32")
+    for index in range(repeat):
+        run_xdotool(["mousemove", str(x), str(y)])
+        time.sleep(0.1)
+        run_xdotool(["mousedown", "1"])
+        time.sleep(0.2)
+        run_xdotool(["mouseup", "1"])
+        if index + 1 < repeat:
+            time.sleep(0.15)
 
 
 def summarize_probe(profile, processes, udp, engine, windows):
@@ -251,7 +262,9 @@ def terminate(game):
         return "sigkill"
 
 
-def capture(profile, timeout_s, shot_interval, actions_path, control=False):
+def capture(
+    profile, timeout_s, shot_interval, actions_path, control=False, scene_revision=None
+):
     out = Path("/evidence")
     work = Path("/work")
     executable = EXECUTABLES[profile]
@@ -300,6 +313,7 @@ def capture(profile, timeout_s, shot_interval, actions_path, control=False):
         "executable": executable,
         "executable_sha256": digest(GAME_DIR / executable),
         "scene": str(SCENE),
+        "scene_revision": scene_revision,
         "scene_sha256": digest(GAME_DIR / SCENE),
         "config": config,
         "proton_version_sha256": proton_version,
@@ -400,11 +414,18 @@ def capture(profile, timeout_s, shot_interval, actions_path, control=False):
                     result = shot_path.name
                 elif "click" in step:
                     x, y = step["click"]
-                    run_xdotool(["mousemove", str(x), str(y), "click", "1"])
-                    result = "clicked"
+                    repeat = int(step.get("repeat", 1))
+                    click_pointer(x, y, repeat)
+                    result = f"clicked-x{repeat}" if repeat > 1 else "clicked"
                 elif "key" in step:
                     run_xdotool(["key", str(step["key"])])
                     result = "key-sent"
+                elif "keydown" in step:
+                    run_xdotool(["keydown", str(step["keydown"])])
+                    result = "key-down"
+                elif "keyup" in step:
+                    run_xdotool(["keyup", str(step["keyup"])])
+                    result = "key-up"
                 elif "move" in step:
                     x, y = step["move"]
                     run_xdotool(["mousemove", str(x), str(y)])
@@ -485,7 +506,119 @@ def capture(profile, timeout_s, shot_interval, actions_path, control=False):
     (out / "manifest.json").write_text(json.dumps(run, indent=2) + "\n")
 
 
-def verify(directory, profile):
+def verified_spawn_shots(out, run, referenced):
+    files = run["files"]
+    if "actions.json" not in files:
+        raise ValueError("missing hashed action plan")
+    captured = json.loads((out / "actions.json").read_text())
+    actions = run.get("actions")
+    events = run.get("executed_actions")
+    if not all(isinstance(items, list) for items in (captured, actions, events)):
+        raise ValueError("invalid action plan or execution record")
+
+    maps = run["probe"]["map_lines"]
+    battle = maps[0].rsplit(" - ", 1)[-1] if len(maps) == 1 else ""
+    if not re.fullmatch(r"Starting map multi_scene_1 in mode multiplayer_(bt|battle)", battle):
+        raise ValueError("expected one Native Battle map")
+    start_elapsed = None
+    prefix_matches = True
+    candidates = set()
+    excluded = set()
+    for index, event in enumerate(events):
+        if not isinstance(event, dict) or not isinstance(event.get("step"), dict):
+            raise ValueError("invalid action plan execution record")
+        step = event["step"]
+        # JSON comparison distinguishes true from 1, including inside nested steps.
+        prefix_matches = (
+            prefix_matches
+            and index < len(captured)
+            and index < len(actions)
+            and json.dumps(captured[index], sort_keys=True)
+            == json.dumps(actions[index], sort_keys=True)
+            == json.dumps(step, sort_keys=True)
+        )
+        elapsed = event.get("elapsed")
+        if type(elapsed) not in (int, float) or not 0 <= elapsed < math.inf:
+            raise ValueError("invalid action elapsed time")
+        if step.get("wait_log") == battle:
+            if start_elapsed is not None or event.get("result") != "log-observed":
+                raise ValueError("expected one successful Battle start observation")
+            start_elapsed = elapsed
+        if "shot" not in step:
+            continue
+        label = re.sub(r"[^A-Za-z0-9_.-]", "_", str(step["shot"]))
+        name = f"shot_{label}.png"
+        if name in referenced and not prefix_matches:
+            raise ValueError("referenced shot does not match the action plan")
+        if event.get("result") != name or name not in files:
+            raise ValueError("missing or mismatched shot result")
+        after_start = start_elapsed is not None and elapsed > start_elapsed
+        if name in referenced and not after_start:
+            raise ValueError("expected shot after Battle start")
+        if prefix_matches and after_start and step.get("spawn_candidate") is True:
+            candidates.add(name)
+        else:
+            excluded.add(name)
+    if start_elapsed is None:
+        raise ValueError("missing Battle start observation")
+
+    # A reused filename can cover an earlier menu. Periodic shots have no step.
+    candidates -= excluded
+    excluded_hashes = {
+        sha
+        for name, sha in files.items()
+        if name.startswith("shot_") and name.endswith(".png") and name not in candidates
+    }
+    return {name for name in candidates if files[name] not in excluded_hashes}
+
+
+def verify_spawn_review(out, run, revision, review_path):
+    """Check a separate observer's screenshot references against this capture."""
+    if not review_path or not review_path.is_file():
+        raise ValueError("missing both-team spawn review")
+    review = json.loads(review_path.read_text())
+    if (
+        revision < 0
+        or type(run.get("scene_revision")) is not int
+        or run["scene_revision"] != revision
+        or type(review.get("scene_revision")) is not int
+        or review["scene_revision"] != revision
+        or review.get("scene_sha256") != run["scene_sha256"]
+        or review.get("manifest_sha256") != digest(out / "manifest.json")
+    ):
+        raise ValueError("stale spawn review or scene revision")
+    teams = review.get("teams", {})
+    if not isinstance(teams, dict) or set(teams) != {"1", "2"}:
+        raise ValueError("expected spawn observations for both teams")
+    if not all(isinstance(item, dict) for item in teams.values()):
+        raise TypeError("invalid spawn observation")
+    fields = ("actor", "observation", "shot", "sha256")
+    if all(teams["1"].get(key) == teams["2"].get(key) for key in fields):
+        raise ValueError("duplicate spawn observation")
+    shots = verified_spawn_shots(out, run, [item.get("shot") for item in teams.values()])
+    for team, observation in teams.items():
+        name = observation.get("shot")
+        detail = observation.get("observation")
+        if (
+            observation.get("actor") not in ("player", "bot")
+            or not isinstance(detail, str)
+            or not detail.strip()
+            or not isinstance(name, str)
+            or name not in shots
+            or not re.fullmatch(r"shot_[A-Za-z0-9_.-]+\.png", name)
+            or observation.get("sha256") != run["files"][name]
+        ):
+            raise ValueError(f"missing or stale spawn evidence for team {team}")
+        with Image.open(out / name, formats=["PNG"]) as frame:
+            if (
+                frame.size != (1024, 768)
+                or not frame.convert("RGB").crop((32, 32, 992, 736)).getbbox()
+            ):
+                raise ValueError(f"invalid spawn frame for team {team}")
+    return teams
+
+
+def verify(directory, profile, revision=None, review_path=None):
     out = directory / "evidence"
     run = json.loads((out / "manifest.json").read_text())
     executable = EXECUTABLES[profile]
@@ -510,9 +643,8 @@ def verify(directory, profile):
     for name in ("executable_sha256", "scene_sha256", "wrapper_sha256"):
         if not re.fullmatch("[0-9a-f]{64}", run.get(name, "")):
             raise ValueError(name)
-    for gate, state in run.get("gates", {}).items():
-        if state != "NOT VERIFIED":
-            raise ValueError(f"gate claimed verified: {gate}")
+    if run.get("gates") != unverified_gates():
+        raise ValueError("invalid probe gates")
     for name in (
         "screen.png",
         "windows.txt",
@@ -534,8 +666,16 @@ def verify(directory, profile):
         if screen.size != (1024, 768):
             raise ValueError("unexpected Xvfb size")
     processes = run.get("processes", [])
-    if any(
-        process["pid"] <= 1
+    if revision is not None:
+        if not processes:
+            raise ValueError("missing game process for spawn review")
+        if "launch_error" in run:
+            raise ValueError("cannot review spawns after launch_error")
+    if not isinstance(processes, list) or any(
+        not isinstance(process, dict)
+        or type(process.get("pid")) is not int
+        or process["pid"] <= 1
+        or not isinstance(process.get("image"), str)
         or re.split(r"[\\/]", process["image"])[-1].lower() != executable.lower()
         for process in processes
     ):
@@ -554,6 +694,8 @@ def verify(directory, profile):
     ):
         if run.get("probe", {}).get(key) != probe[key]:
             raise ValueError(f"probe mismatch: {key}")
+    if revision is not None:
+        probe["reviewed_spawns"] = verify_spawn_review(out, run, revision, review_path)
     return {
         "profile": profile,
         "launcher_exit": run["launcher_exit"],
@@ -577,7 +719,26 @@ if __name__ == "__main__":
         parser.add_argument("--shot-interval", type=float, default=15)
         parser.add_argument("--actions")
         parser.add_argument("--control", action="store_true")
+        parser.add_argument("--scene-revision", type=int)
         args = parser.parse_args()
-        capture(args.capture, args.timeout, args.shot_interval, args.actions, args.control)
+        capture(
+            args.capture,
+            args.timeout,
+            args.shot_interval,
+            args.actions,
+            args.control,
+            args.scene_revision,
+        )
     else:
-        print(json.dumps(verify(Path(sys.argv[1]), sys.argv[2]), indent=2))
+        parser = argparse.ArgumentParser()
+        parser.add_argument("directory", type=Path)
+        parser.add_argument("profile", choices=sorted(COMMANDS))
+        parser.add_argument("--require-spawns", type=int, metavar="REVISION")
+        parser.add_argument("--spawn-review", type=Path)
+        args = parser.parse_args()
+        if args.spawn_review and args.require_spawns is None:
+            parser.error("--spawn-review requires --require-spawns REVISION")
+        result = verify(
+            args.directory, args.profile, args.require_spawns, args.spawn_review
+        )
+        print(json.dumps(result, indent=2))
