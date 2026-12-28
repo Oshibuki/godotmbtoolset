@@ -147,3 +147,10 @@
 - [x] Confirm the golden sample remains byte-identical and no parser/serializer changes were required.
 - [x] Add batch replay validation and reject tampered summary, hash, size, section, and roundtrip-byte cases.
 - [x] Commit the structure summary, reproducible commands, and update the design record, README, and todo.
+
+## Headless map core
+
+- [x] Persist stable scene object IDs, prop moves, savepoints, revisions, and LIFO undo.
+- [x] Replay interrupted and conflicting edits on a read-only Native scene.
+- [x] Verify exact byte restoration and block serialization of risky edits.
+- [ ] Expose the core through domain MCP tools and reparse an isolated staging export.

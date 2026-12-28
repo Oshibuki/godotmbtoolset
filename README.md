@@ -26,8 +26,7 @@ WSE2 run reached `Starting map multi_scene_1 in mode multiplayer_bt` and bound
 UDP 7240 under wined3d software rendering; see
 [the no-steam probe record](docs/design/wine-no-steam-probe.md). Its current
 runs do not satisfy G1 to G5. IvanMurzak/Godot-MCP is the selected primary
-community dependency per ADR 0004. The Warband core and standalone editor are
-still in design.
+community dependency per ADR 0004. The standalone editor remains in design.
 
 The SCO golden-sample probe parses and serializes the Native
 `scn_multi_scene_1.sco` file with pure C# and verifies a byte-identical
@@ -44,6 +43,18 @@ golden-sample summary is
 Read the [product scope](docs/product-scope.md),
 [glossary](GLOSSARY.md), and [ADR 0001](docs/adr/0001-ai-first-warband-scene-editor.md)
 before making implementation decisions.
+
+## Edit a scene without Godot
+
+The [C# map core](docs/design/map-core.md) imports a read-only SCO file into a
+new project. Preview a prop move by stable object ID, commit it against the
+expected revision, and undo it after reopening the project. Savepoints let
+you resume an interrupted edit. Serialization blocks changes that could
+invalidate unknown data.
+
+Run `bash tests/MapCore/run.sh` with the cached .NET 8.0.428 SDK, Bubblewrap,
+and the Native sample. The test compares its output with the
+[recorded transaction evidence](docs/evidence/map-core.json).
 
 ## Check Battle spawn reviews offline
 

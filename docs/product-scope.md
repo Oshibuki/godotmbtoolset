@@ -81,9 +81,11 @@ prove playable in Warband.
 
 ## Existing evidence
 
-- The repository started as a scaffold with only a README and an icon. It has
-  a disposable Godot test fixture. The map core, MCP server, and standalone
-  editor are not implemented yet.
+- The [headless C# map core](design/map-core.md) imports a scene, previews
+  and commits prop moves, resumes saved edits, and persists LIFO undo.
+  The [Native sample replay](evidence/map-core.json) restored the original
+  bytes and content hash after two commits and two undos. Godot integration
+  still uses a disposable fixture.
 - A local UnityMBToolset reference documents module import, BRF synchronization,
   scene editing, terrain tools, AI mesh export, and Warband export.
 - A local Warband MCP agent kit defines scene summary, entity queries, terrain
