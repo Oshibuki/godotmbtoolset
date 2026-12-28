@@ -627,8 +627,16 @@ def verify(directory, profile, revision=None, review_path=None):
         if screen.size != (1024, 768):
             raise ValueError("unexpected Xvfb size")
     processes = run.get("processes", [])
-    if any(
-        process["pid"] <= 1
+    if revision is not None:
+        if not processes:
+            raise ValueError("missing game process for spawn review")
+        if "launch_error" in run:
+            raise ValueError("cannot review spawns after launch_error")
+    if not isinstance(processes, list) or any(
+        not isinstance(process, dict)
+        or type(process.get("pid")) is not int
+        or process["pid"] <= 1
+        or not isinstance(process.get("image"), str)
         or re.split(r"[\\/]", process["image"])[-1].lower() != executable.lower()
         for process in processes
     ):
