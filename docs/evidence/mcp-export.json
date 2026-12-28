@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "issue": 12,
+  "command": "bash tests/Mcp/run.sh",
+  "sdk": "8.0.428",
+  "input": "Native/scn_multi_scene_1.sco",
+  "sourceSha256": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f",
+  "protocolVersion": "2025-06-18",
+  "history": [
+    {
+      "revision": 0,
+      "contentHash": "218ff0e2b227c96fc8e7a718978d37be4a0e66f19af14fdec127e6118a87fe32"
+    },
+    {
+      "revision": 1,
+      "contentHash": "6853b50633bc2e16bbb3dafa38acc60326ff2c6dd1b7b249ae4e9b502578d807"
+    },
+    {
+      "revision": 2,
+      "contentHash": "ea4283394f9605891dc5ac3d4fd53b48475d7a60bd19589a53821825c51fed7f"
+    },
+    {
+      "revision": 3,
+      "contentHash": "6853b50633bc2e16bbb3dafa38acc60326ff2c6dd1b7b249ae4e9b502578d807"
+    },
+    {
+      "revision": 4,
+      "contentHash": "218ff0e2b227c96fc8e7a718978d37be4a0e66f19af14fdec127e6118a87fe32"
+    }
+  ],
+  "diskReparse": {
+    "revision": 1,
+    "content_hash": "6853b50633bc2e16bbb3dafa38acc60326ff2c6dd1b7b249ae4e9b502578d807",
+    "artifact": "scn_multi_scene_1.sco",
+    "staged_sha256": "9c7ace09a82a8dc5d3ee5d31424d40ccba84d614701288dd7586b3bd647e31d7",
+    "sco_version": 4,
+    "object_count": 624,
+    "terrain": {
+      "width": 101,
+      "height": 101,
+      "layers": 13
+    },
+    "ai_mesh": {
+      "vertices": 1110,
+      "edges": 2126,
+      "faces": 987
+    },
+    "validation": {
+      "ai_mesh_stale": true,
+      "unknown_bytes_at_risk": false,
+      "can_export": true
+    },
+    "gates": {
+      "G1": "PASS",
+      "G2": "NOT VERIFIED",
+      "G3": "NOT VERIFIED",
+      "G4": "NOT VERIFIED",
+      "G5": "NOT VERIFIED"
+    }
+  },
+  "restoredSha256": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f",
+  "verified": [
+    "stdio handshake and tool allowlist",
+    "side-effect-free reads and previews",
+    "exclusive process owner",
+    "session and preview ownership",
+    "stale revision rejection",
+    "interrupted journal publication",
+    "persistent LIFO undo",
+    "unknown-byte export block",
+    "fresh staging and failed write cleanup",
+    "disk parse, structure, hash and manifest failures",
+    "same content at wrong revision or project",
+    "non-Native gate exclusion"
+  ]
+}

@@ -1,0 +1,101 @@
+using System.Text.Json;
+using GodotMBToolset.MapCore;
+
+namespace GodotMBToolset.Mcp;
+
+internal static class Tools
+{
+    private sealed record Tool(string Name, string Description, string[] Required, string[] Optional);
+
+    private static readonly Tool[] Catalog =
+    [
+        new("read", "Read committed objects, stable IDs, native positions and the session ID.", [], []),
+        new("preview", "Preview one absolute prop move. Replaces this session's previous preview.",
+            ["session_id", "expected_revision", "object_id", "position"], []),
+        new("commit", "Commit this session's current preview.",
+            ["session_id", "expected_revision", "preview_id"], []),
+        new("undo", "Undo the latest remaining commit.", ["session_id", "expected_revision"], []),
+        new("validate", "Check export safety or reparse a staged run at this revision.",
+            ["expected_revision"], ["run_id"]),
+        new("export", "Validate and stage the committed revision in a new private directory.",
+            ["session_id", "expected_revision"], [])
+    ];
+
+    private static readonly string[] Axes = ["x", "y", "z"];
+
+    public static object List() => new
+    {
+        tools = Catalog.Select(tool => new
+        {
+            name = tool.Name,
+            description = tool.Description,
+            inputSchema = new
+            {
+                type = "object", additionalProperties = false, required = tool.Required,
+                properties = tool.Required.Concat(tool.Optional).ToDictionary(key => key, Schema)
+            }
+        })
+    };
+
+    private static object Schema(string key) => key switch
+    {
+        "expected_revision" => new { type = "integer", minimum = 0 },
+        "position" => new
+        {
+            type = "object", additionalProperties = false, required = Axes,
+            properties = Axes.ToDictionary(axis => axis, _ => new { type = "number" })
+        },
+        _ => new { type = "string", format = "uuid" }
+    };
+
+    public static void CheckArguments(string name, JsonElement args)
+    {
+        var tool = Catalog.FirstOrDefault(t => t.Name == name) ?? throw RpcError.InvalidParams();
+        args.CheckFields(tool.Required, tool.Optional);
+    }
+
+    public static void CheckFields(this JsonElement value, string[] required, params string[] optional)
+    {
+        if (!value.HasFields(required, optional)) throw RpcError.InvalidParams();
+    }
+
+    public static bool HasFields(this JsonElement value, string[] required, params string[] optional)
+    {
+        if (value.ValueKind != JsonValueKind.Object) return false;
+        var seen = new HashSet<string>();
+        foreach (var item in value.EnumerateObject())
+            if (!seen.Add(item.Name) || !(required.Contains(item.Name) || optional.Contains(item.Name)))
+                return false;
+        return seen.IsSupersetOf(required);
+    }
+
+    public static Guid Identifier(this JsonElement args, string name)
+    {
+        var field = args.GetProperty(name);
+        if (field.ValueKind != JsonValueKind.String || !field.TryGetGuid(out var id) || id == Guid.Empty)
+            throw RpcError.InvalidParams();
+        return id;
+    }
+
+    public static long Revision(this JsonElement args)
+    {
+        var field = args.GetProperty("expected_revision");
+        if (field.ValueKind != JsonValueKind.Number || !field.TryGetInt64(out var revision) || revision < 0)
+            throw RpcError.InvalidParams();
+        return revision;
+    }
+
+    public static NativePosition Position(this JsonElement args)
+    {
+        var position = args.GetProperty("position");
+        position.CheckFields(Axes);
+        double Axis(string key)
+        {
+            var field = position.GetProperty(key);
+            if (field.ValueKind != JsonValueKind.Number || !field.TryGetDouble(out var value))
+                throw RpcError.InvalidParams();
+            return value;
+        }
+        return new(Axis("x"), Axis("y"), Axis("z"));
+    }
+}
