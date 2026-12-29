@@ -176,7 +176,7 @@ the next specification.
 - [x] Select objects with click/keyboard controls and display stable ID, kind and native coordinates.
 - [x] Drive preview-to-commit prop moves, undo and validated staged export through MapCore over MCP.
 - [x] Capture a real rendered GUI frame and record replayable evidence with source hash and gate boundaries.
-- [x] Project the SCO terrain heightfield and BRF models/diffuse textures (integrated on local `integration/current-progress` merge `7febe0b`; main/remote integration pending).
+- [x] Project the SCO terrain heightfield and BRF models/diffuse textures (integrated on local `main` via merge `7febe0b`; remote push pending).
 - [ ] Verify production coordinate/rotation mapping and connect the replaceable Godot MCP adapter.
 
 ## Godot editor usability backlog (P0–P2)
