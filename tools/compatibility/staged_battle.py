@@ -14,6 +14,7 @@ from pathlib import Path
 
 SCENE = 'Modules/Native/SceneObj/scn_multi_scene_1.sco'
 NATIVE_SOURCE = '75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f'
+NO_STEAM_DLLS = ('steam_api.dll', 'steam_api64.dll', 'steam_api_wse2.dll')
 
 
 def digest(path):
@@ -83,7 +84,7 @@ def replay_load(out, run):
     if (run.get('profile') != 'wse2'
             or run.get('capture_kind') not in ('live', 'synthetic')
             or identity.get('no_steam') is not True
-            or not {'steam_api.dll', 'steamclient.dll'} <= dlls.keys()
+            or not set(NO_STEAM_DLLS) <= dlls.keys()
             or any(not isinstance(value, str) or not re.fullmatch('[0-9a-f]{64}', value)
                    for value in hashes + list(dlls.values()))
             or report.get('source_sha256') != NATIVE_SOURCE
@@ -119,11 +120,16 @@ def replay_load(out, run):
         return result
     plan = json.loads((out / 'actions.json').read_text())
     actions = run.get('actions', [])
-    started = None
+    events = run.get('executed_actions', [])
+    starts = [event.get('elapsed') for event in events
+              if event['step'].get('wait_log') == battle and event.get('result') == 'log-observed']
+    if len(starts) > 1:
+        raise ValueError('duplicate load start')
+    started = starts[0] if starts else None
     eligible = {}
     excluded = set()
     previous_elapsed = 0
-    for i, event in enumerate(run.get('executed_actions', [])):
+    for i, event in enumerate(events):
         step = event['step']
         if (i >= len(plan) or i >= len(actions)
                 or json.dumps(step, sort_keys=True) != json.dumps(plan[i], sort_keys=True)
@@ -133,17 +139,13 @@ def replay_load(out, run):
         if type(elapsed) not in (float, int) or not previous_elapsed <= elapsed < math.inf:
             raise ValueError('invalid load event time')
         previous_elapsed = elapsed
-        if step.get('wait_log') == battle and event.get('result') == 'log-observed':
-            if started is not None:
-                raise ValueError('duplicate load start')
-            started = elapsed
         if 'shot' in step:
             name = 'shot_' + re.sub(r'[^A-Za-z0-9_.-]', '_', str(step['shot'])) + '.png'
             if event.get('result') != name or name not in run['files']:
                 raise ValueError('invalid load shot')
             if started is not None and elapsed > started and step.get('load_candidate') is True:
                 eligible[name] = elapsed
-            else:
+            elif started is not None and elapsed <= started:
                 excluded.add(run['files'][name])
     for view in views.get('views', []):
         name = view.get('shot')

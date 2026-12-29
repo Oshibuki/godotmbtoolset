@@ -9,7 +9,7 @@ from pathlib import Path
 
 import test_wine_no_steam as spawn_fixture
 from wine_no_steam import verify
-from staged_battle import NATIVE_SOURCE, digest
+from staged_battle import NATIVE_SOURCE, NO_STEAM_DLLS, digest
 
 
 class StagedLoadTest(unittest.TestCase):
@@ -23,7 +23,7 @@ class StagedLoadTest(unittest.TestCase):
         self.manifest['capture_kind'] = 'synthetic'
         self.manifest['runtime_identity'] = {
             'proton_sha256': 'd' * 64, 'runtime_sha256': 'e' * 64,
-            'dlls': {'steam_api.dll': 'f' * 64, 'steamclient.dll': 'b' * 64},
+            'dlls': {name: 'f' * 64 for name in NO_STEAM_DLLS},
             'no_steam': True,
         }
         self.manifest['staged_export'] = {
@@ -101,6 +101,16 @@ class StagedLoadTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.replay()
 
+    def test_missing_no_steam_dll(self):
+        for name in NO_STEAM_DLLS:
+            with self.subTest(name=name):
+                dlls = dict(self.manifest['runtime_identity']['dlls'])
+                del dlls[name]
+                self.manifest['runtime_identity']['dlls'] = dlls
+                with self.assertRaises(ValueError):
+                    self.replay()
+                self.manifest['runtime_identity']['dlls'][name] = 'f' * 64
+
     def test_capture_kind_is_required(self):
         for kind in (None, '', 'unknown'):
             with self.subTest(kind=kind):
@@ -117,6 +127,14 @@ class StagedLoadTest(unittest.TestCase):
 
     def test_missing_view(self):
         (self.out / 'load_views.json').unlink()
+        self.assertEqual(self.replay()['status'], 'INCOMPLETE')
+
+    def test_identical_post_start_shot_keeps_candidate(self):
+        (self.out / 'shot_faction.png').write_bytes((self.out / 'shot_1.png').read_bytes())
+        self.assertEqual(self.replay()['status'], 'READY FOR REVIEW')
+
+    def test_pre_start_shot_excludes_candidate(self):
+        (self.out / 'shot_menu.png').write_bytes((self.out / 'shot_1.png').read_bytes())
         self.assertEqual(self.replay()['status'], 'INCOMPLETE')
 
     def test_cli_rejects_changed_view_without_output(self):

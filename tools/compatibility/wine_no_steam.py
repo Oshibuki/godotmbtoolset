@@ -340,7 +340,7 @@ def capture(
         "gates": unverified_gates(),
     }
     if Path('/selection.json').is_file():
-        from staged_battle import check_mount
+        from staged_battle import NO_STEAM_DLLS, check_mount
 
         if profile != 'wse2' or any(os.environ.get(key) != '1' for key in (
                 'PROTON_USE_WINED3D', 'LIBGL_ALWAYS_SOFTWARE')):
@@ -351,7 +351,7 @@ def capture(
         run['capture_kind'] = 'live'
         run['runtime_identity'] = {
             'proton_sha256': proton_version, 'runtime_sha256': runtime_versions,
-            'dlls': {name: digest(GAME_DIR / name) for name in ('steam_api.dll', 'steamclient.dll')},
+            'dlls': {name: digest(GAME_DIR / name) for name in NO_STEAM_DLLS},
             'no_steam': True,
         }
         if run['staged_export']['export']['revision'] != scene_revision:
