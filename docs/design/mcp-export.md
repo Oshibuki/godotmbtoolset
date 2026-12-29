@@ -171,7 +171,10 @@ undo restores an identical hash.
 Only a checked export of the [pinned Native source](../evidence/sco-golden-sample.json)
 can receive G1 PASS. Its artifact is `scn_multi_scene_1.sco`. Other sources
 produce `scene.sco` and leave all gates NOT VERIFIED. G2 through G5 remain
-NOT VERIFIED for every run. This test does not launch Warband or assess playability.
+NOT VERIFIED in every MCP export report. This test does not launch Warband or
+assess playability. A separate live run of an edited Native export established
+G2; see [the staged Battle load record](staged-battle-load.md#live-g2-result).
+G3 through G5 remain unverified.
 
 ## Replay the Native checks
 

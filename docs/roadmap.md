@@ -13,24 +13,25 @@ feeds canonical state and staged exports.
 | Native SCO | All 20 stock multiplayer scenes round-trip byte for byte without edits. [Batch evidence](evidence/sco-native-multiplayer-batch.json) |
 | Headless editing | MapCore supports prop moves, savepoints, recovery and persistent undo. MCP exposes editing and staged export. [MapCore](design/map-core.md) · [MCP export](design/mcp-export.md) |
 | G1 | The staged Native revision 1 export passed reparse and hash checks. Its AI mesh is stale. [Export evidence](evidence/mcp-export.json) |
-| G2 through G5 | Pending. The no-steam WSE2 probe reached Battle and observed UDP 7240 on the stock scene. Its SCO hash starts with 75c0e449a7ef. The staged export hash starts with 9c7ace09a82a. [Stock probe](evidence/wine-no-steam-probe.json) |
+| G2 | PASS for edited export run `a73e04d4…`: the isolated no-steam WSE2 client mounted the verified staged bytes read-only and recorded the expected Battle map load plus a reviewed post-load view. [G2 evidence](evidence/g2-staged-battle-load.json) |
+| G3 through G5 | Pending. The stock probe reached Battle and observed UDP 7240; both-team spawn evidence is still required. Its SCO hash starts with 75c0e449a7ef. G4 and G5 need separate playtesting and Steam-DLL evidence. [Stock probe](evidence/wine-no-steam-probe.json) |
 | Standard Wine replay | Synthetic records for all four profiles passed offline checks. A real positive capture in the standard format is pending. [Replay evidence](evidence/wine-acceptance-replay.json) |
 | Godot editor | The bridge and grouped visual evidence have fixture results. The production adapter and real scene projection are pending. [Bridge design](design/community-godot-mcp-adapter.md) · [Visual evidence](evidence/grouped-visual-evidence.json) |
 
 ## Proposed sequence
 
-| Step | Depends on | Completion evidence |
-| --- | --- | --- |
-| 1. Repair the standard Wine launch contract | Existing four-profile capture | An offline check at the shell entry point verifies the private home and prefix, explicit Wine executable and isolation arguments. The launcher supplies /home/test, the driver expects /probe-home, and the cleared environment lacks WINE. [Wine startup issue](https://github.com/Oshibuki/godotmbtoolset/issues/3) |
-| 2. Prepare an isolated run from a verified staged export | Existing G1 reparse and the no-steam WSE2 launcher | Verify the selected export and expose its SCO read-only at the intended scene path. Check the mounted file against the verified staged hash. Reject a wrong project or revision, changed bytes and stock-file substitution before launch. |
-| 3. Collect G2 on the exported scene | Step 2 and an authorized isolated run | Tie the project, export run ID, scene revision, staged SCO hash and tested profile to runtime evidence showing that Warband loaded the intended scene. Verify that the installation and source module remain intact. |
-| 4. Verify G3 and record G4 | G2 for the same export and authorized playtesting | Collect independent in-world observations of both teams for G3. For G4, record a loopback dedicated run and the human checks of spawns, routes, terrain and collision. [Both-team spawn issue](https://github.com/Oshibuki/godotmbtoolset/issues/9) · [Human checklist](design/human-acceptance-checklist.md) |
-| 5. Verify G5 | G4 evidence and release playtesting | Test Native and WSE2 with the original Steam DLLs and record a human-completed Battle and balance assessment. |
+| Step | Depends on | Completion evidence | State |
+| --- | --- | --- | --- |
+| 1. Repair the standard Wine launch contract | Existing four-profile capture | An offline check at the shell entry point verifies the private home and prefix, explicit Wine executable and isolation arguments. The former launcher supplied `/home/test` while the driver expected `/probe-home` and the cleared environment lacked `WINE`; `addb4dd` repairs this. A real positive capture in the standard format remains tracked by [issue #4](https://github.com/Oshibuki/godotmbtoolset/issues/4). [Wine startup issue](https://github.com/Oshibuki/godotmbtoolset/issues/3) | Done for offline contract |
+| 2. Prepare an isolated run from a verified staged export | Existing G1 reparse and the no-steam WSE2 launcher | Verify the selected export and expose its SCO read-only at the intended scene path. Check the mounted file against the verified staged hash. Reject a wrong project or revision, changed bytes and stock-file substitution before launch. | Done ([#18](https://github.com/Oshibuki/godotmbtoolset/issues/18)) |
+| 3. Collect G2 on the exported scene | Step 2 and an authorized isolated run | Tie the project, export run ID, scene revision, staged SCO hash and tested profile to runtime evidence showing that Warband loaded the intended scene. Verify that the installation and source module remain intact. | Done: G2 PASS ([#20](https://github.com/Oshibuki/godotmbtoolset/issues/20)) |
+| 4. Verify G3 and record G4 | G2 for the same export and authorized playtesting | Collect independent in-world observations of both teams for G3. For G4, record a loopback dedicated run and the human checks of spawns, routes, terrain and collision. [Both-team spawn issue](https://github.com/Oshibuki/godotmbtoolset/issues/9) · [Human checklist](design/human-acceptance-checklist.md) | Pending G3 and G4 |
+| 5. Verify G5 | G4 evidence and release playtesting | Test Native and WSE2 with the original Steam DLLs and record a human-completed Battle and balance assessment. | Pending |
 
-The standard Wine launch repair can proceed independently of the G2 run.
-Replay a real positive capture in the standard format when one becomes
-available. Check the recorded inputs against independent expected values
-when the replay lacks the original files. [Wine evidence replay issue](https://github.com/Oshibuki/godotmbtoolset/issues/4)
+The standard Wine launch offline contract is repaired; a real positive capture
+in the standard format remains open. Check the recorded inputs against
+independent expected values when the replay lacks the original files.
+[Wine evidence replay issue](https://github.com/Oshibuki/godotmbtoolset/issues/4)
 
 The Godot editor track can proceed independently. Verify coordinate and
 rotation mapping, discover module and BRF resources, and project one real
@@ -44,7 +45,7 @@ semantics from `oh-my-scene` v0.1.4 as independently implemented C# modules;
 [ADR 0006](adr/0006-keep-csharp-map-core.md) keeps the C# core and gates any
 native compute on measured P2 hotspots. This track builds offline capability
 and grants **no G1–G5 credit**. It does not replace the live Warband run and
-can advance while the G2 authorization remains pending.
+can advance while G3 and G4 live playtesting remains pending.
 
 | Phase | Scope | Completion predicate | Gate impact |
 | --- | --- | --- | --- |
@@ -91,3 +92,5 @@ at the two public entry points. A reparse, matching staged hash or process
 observation alone leaves G2 pending. The live record must identify the intended
 loaded scene. Use the confirmed profile and evidence criteria above as the
 acceptance criteria for the first specification.
+
+> AI生成

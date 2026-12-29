@@ -100,8 +100,12 @@ current G1 evidence to that milestone at G4.
   commit, undo, validation, and export.
   The [staged Native export](evidence/mcp-export.json) passed G1 at revision 1
   after a prop move. The server reparsed the file and checked its structure
-  and hash against the committed scene. The AI mesh is stale. G2 through G5
-  remain unverified for this export.
+  and hash against the committed scene. The AI mesh is stale.
+- An edited revision 1 Native export ([run `a73e04d4…`](evidence/g2-staged-battle-load.json))
+  passed G1 and loaded in an isolated no-steam WSE2 client for G2. The launcher
+  mounted the verified staged bytes read-only before launch and recorded the
+  expected Battle map-start line and a post-load view. The AI mesh stayed
+  stale. G3 through G5 remain unverified.
 - The [headless C# map core](design/map-core.md) imports a scene, previews
   and commits prop moves, resumes saved edits, and persists LIFO undo.
   The [Native sample replay](evidence/map-core.json) restored the original

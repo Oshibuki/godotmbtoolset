@@ -7,10 +7,11 @@ Godot. Multiplayer Battle is the first end-to-end target.
 
 ## Project status
 
-The headless workflow edits and exports a Native Battle scene. The staged
-revision 1 export passed G1. Warband has yet to load that export for G2.
-See the [roadmap](docs/roadmap.md) for the work needed to reach G2 and the
-first playable milestone at G4.
+The headless workflow edits and exports a Native Battle scene. A staged
+revision 1 export passed G1 and then loaded in an isolated no-steam WSE2
+client for [G2](docs/design/staged-battle-load.md#live-g2-result).
+G3 through G5 remain unverified. See the [roadmap](docs/roadmap.md) for the
+work needed to reach the first playable milestone at G4.
 
 The [Linux compatibility fixture](docs/design/community-godot-mcp-adapter.md#reproduce-the-linux-run)
 checks three community MCP bridges, including recovery after an unsaved
@@ -87,7 +88,10 @@ The disposable session discards its project and exports at EOF.
 Run `bash tests/Mcp/run.sh` for the end-to-end replay. The
 [Native export at revision 1](docs/evidence/mcp-export.json) passed G1.
 The server reparsed the staged SCO and checked its structure and hash.
-The edit marked the AI mesh stale. G2 through G5 remain unverified.
+The edit marked the AI mesh stale. The MCP export report leaves G2 through G5
+NOT VERIFIED; the separate live G2 result is recorded under
+[staged Battle load](docs/design/staged-battle-load.md#live-g2-result), and
+G3 through G5 remain unverified.
 
 ## Check Battle spawn reviews offline
 
