@@ -334,5 +334,11 @@ func _run() -> void:
 		_fail("savepoint resume mutated canonical revision")
 		return
 
+	# Recent private projects registry is populated read-only from the backend.
+	checks["recent_listed"] = main.recent_list.item_count >= 1
+	if not checks["recent_listed"]:
+		_fail("recent private projects were not listed")
+		return
+
 	print("UI_SMOKE_PASS=" + JSON.stringify(checks))
 	quit(0)

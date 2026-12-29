@@ -194,6 +194,9 @@ var export_center_list: ItemList
 var export_center_summary: Label
 var savepoint_id_input: LineEdit
 var savepoint_status: Label
+var import_source_input: LineEdit
+var import_status: Label
+var recent_list: ItemList
 var _staged_runs: Array = []
 var status_label: Label
 var export_label: Label
@@ -607,6 +610,7 @@ func _build_side_panel(body: HBoxContainer) -> void:
 	_build_status_section(col)
 	_build_export_center_section(col)
 	_build_savepoint_section(col)
+	_build_import_section(col)
 
 
 func _build_banner(parent: VBoxContainer) -> void:
@@ -1267,6 +1271,134 @@ func _on_savepoint_resume_pressed() -> void:
 		str(result.get("candidate_hash", "")).substr(0, 12), result.get("object_count", "?")]
 	savepoint_status.add_theme_color_override("font_color", C_ACCENT)
 	_set_status("Resume inspected the savepoint candidate; canonical state unchanged (revision %d)." % revision, C_MUTED)
+
+
+func _build_import_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("IMPORT / RECENT  (private projects)", C_ORANGE))
+	var card := _panel(Color("#0b1622"), Color("#5a3a1a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	col.add_child(row)
+	var caption := _label("Source SCO path:", 11, C_MUTED)
+	caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(caption)
+	import_source_input = LineEdit.new()
+	import_source_input.placeholder_text = "/path/to/scene.sco"
+	import_source_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(import_source_input)
+	var import_button := _button("Import new project", Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
+	import_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	import_button.pressed.connect(_on_import_pressed)
+	col.add_child(import_button)
+	import_status = _wrap_label("Import creates a fresh private project from a read-only source.", 11, C_MUTED, true)
+	col.add_child(import_status)
+	var recent_row := HBoxContainer.new()
+	recent_row.add_theme_constant_override("separation", 8)
+	col.add_child(recent_row)
+	var recent_caption := _label("Recent private projects:", 11, C_MUTED)
+	recent_caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	recent_row.add_child(recent_caption)
+	recent_list = ItemList.new()
+	recent_list.custom_minimum_size = Vector2(0, 70)
+	recent_list.select_mode = ItemList.SELECT_SINGLE
+	recent_list.item_selected.connect(_on_recent_selected)
+	recent_row.add_child(recent_list)
+	_refresh_recent()
+
+
+func _on_import_pressed() -> void:
+	var source_text := import_source_input.text.strip_edges() if import_source_input != null else ""
+	if source_text == "":
+		import_status.text = "Import: paste a source SCO path first."
+		import_status.add_theme_color_override("font_color", C_ORANGE)
+		return
+	_set_status("Importing a fresh private project from %s..." % source_text, C_MUTED)
+	# Create a sibling project directory under the current project's parent.
+	var new_project := project_path.get_base_dir() + "/project.import.%d" % Time.get_unix_time_from_system()
+	var saved_project := project_path
+	var saved_source := source_path
+	project_path = new_project
+	source_path = source_text
+	var response := _run_backend(["import"])
+	project_path = saved_project
+	source_path = saved_source
+	if response.get("ok", false) != true:
+		import_status.text = "Import failed: " + _friendly_error(response)
+		import_status.add_theme_color_override("font_color", C_RED)
+		_set_status(_friendly_error(response), C_RED)
+		return
+	var new_snapshot: Dictionary = response.get("snapshot", {}) if typeof(response.get("snapshot", {})) == TYPE_DICTIONARY else {}
+	if new_snapshot.is_empty():
+		import_status.text = "Import returned no snapshot."
+		import_status.add_theme_color_override("font_color", C_RED)
+		return
+	project_path = str(new_snapshot.get("project", new_project))
+	source_path = source_text
+	_apply_snapshot(new_snapshot, true)
+	_refresh_recent()
+	import_status.text = "Imported %s | revision %d | %d objects | fresh private project." % [
+		str(new_snapshot.get("source", {}).get("name", "")), new_snapshot.get("revision", -1),
+		int(new_snapshot.get("object_count", 0))]
+	import_status.add_theme_color_override("font_color", C_GREEN)
+	_set_status("Imported a fresh private project; source SCO is read-only.", C_GREEN)
+
+
+func _refresh_recent() -> void:
+	if recent_list == null:
+		return
+	recent_list.clear()
+	var response := _run_backend(["recent"])
+	if response.get("ok", false) != true:
+		return
+	var recent_value: Variant = response.get("recent", [])
+	if typeof(recent_value) != TYPE_ARRAY:
+		return
+	for entry_value in recent_value:
+		if typeof(entry_value) != TYPE_DICTIONARY:
+			continue
+		var entry: Dictionary = entry_value
+		var path := str(entry.get("path", ""))
+		var name := str(entry.get("name", ""))
+		if path == "":
+			continue
+		var label := "%s  |  %s" % [name, path.get_file()]
+		var index := recent_list.add_item(label)
+		recent_list.set_item_metadata(index, path)
+
+
+func _on_recent_selected(index: int) -> void:
+	if recent_list == null:
+		return
+	var path := str(recent_list.get_item_metadata(index))
+	if path == "" or path == project_path:
+		return
+	_set_status("Loading recent project %s..." % path.get_file(), C_MUTED)
+	var saved_project := project_path
+	project_path = path
+	var response := _run_backend(["snapshot"])
+	project_path = saved_project
+	if response.get("ok", false) != true:
+		var snap_value: Dictionary = response.get("snapshot", {}) if typeof(response.get("snapshot", {})) == TYPE_DICTIONARY else {}
+		if not snap_value.is_empty():
+			project_path = path
+			_apply_snapshot(snap_value, true)
+			_set_status("Loaded recent project %s | revision %d." % [path.get_file(), snap_value.get("revision", -1)], C_GREEN)
+			return
+		_set_status(_friendly_error(response), C_RED)
+		return
+	var snapshot: Dictionary = response.get("snapshot", {}) if typeof(response.get("snapshot", {})) == TYPE_DICTIONARY else {}
+	if snapshot.is_empty():
+		_set_status("Recent project returned no snapshot.", C_RED)
+		return
+	project_path = path
+	_apply_snapshot(snapshot, true)
+	_set_status("Loaded recent private project %s | revision %d | view-only; ownership is per-session." % [
+		path.get_file(), snapshot.get("revision", -1)], C_GREEN)
 
 
 # ---------------------------------------------------------------------------

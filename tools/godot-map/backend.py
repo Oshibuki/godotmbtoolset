@@ -605,7 +605,30 @@ def command_init(options, project, source):
         snapshot = snapshot_from_session(session, project, source)
     if snapshot["source"]["sha256"] != original_sha:
         raise BackendError("source_mismatch", "Imported source hash does not match the requested SCO.")
+    _record_recent(str(Path(project).resolve()), snapshot["source"]["name"], snapshot["source"]["sha256"])
     return {"snapshot": snapshot}
+
+
+def _record_recent(project_path, name, sha):
+    path = recent_registry_path()
+    entries = []
+    if path.is_file():
+        try:
+            stored = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(stored, list):
+                entries = [e for e in stored if isinstance(e, dict)]
+        except (OSError, json.JSONDecodeError):
+            entries = []
+    entries = [e for e in entries if e.get("path") != project_path]
+    entries.insert(0, {"path": project_path, "name": name, "sha256": sha})
+    entries = entries[:20]
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_name(path.name + f".tmp-{os.getpid()}")
+        temporary.write_text(json.dumps(entries, indent=2), encoding="utf-8")
+        os.replace(temporary, path)
+    except OSError:
+        pass
 
 
 def command_snapshot(options, project, source):
@@ -859,6 +882,39 @@ def command_revalidate_run(options, project, source):
     }
 
 
+def command_import(options, project, source):
+    """Create a fresh private project from a chosen source SCO (read-only source).
+
+    The source is never written; a new private random project directory is created
+    and the full snapshot is read back. Returns the new project path and snapshot.
+    """
+    if not source:
+        raise BackendError("missing_source", "The import command requires --source SCO.")
+    if not source.is_file():
+        raise BackendError("missing_source", "The source SCO does not exist or is not readable.")
+    if project.exists():
+        raise BackendError("project_exists", "The target project directory already exists.")
+    return command_init(options, project, source)
+
+
+def recent_registry_path():
+    return Path(tempfile.gettempdir()) / "godotmbtoolset-recent-projects.json"
+
+
+def command_recent(_options, _project, _source):
+    """List recent private MapCore project directories (read-only registry)."""
+    path = recent_registry_path()
+    entries = []
+    if path.is_file():
+        try:
+            stored = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(stored, list):
+                entries = [e for e in stored if isinstance(e, dict)]
+        except (OSError, json.JSONDecodeError):
+            entries = []
+    return {"recent": entries, "registry": str(path)}
+
+
 def command_savepoint(options, project, source):
     """Create a persistent savepoint from a real MapCore preview transaction."""
     if not all(math.isfinite(value) for value in (options.x, options.y, options.z)):
@@ -980,6 +1036,8 @@ def build_parser():
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
     commands.add_parser("init", help="Create a fresh random project via MCP --import and fetch the full snapshot")
     commands.add_parser("snapshot", help="Read a bounded, paginated snapshot in a fresh MCP session")
+    commands.add_parser("recent", help="List recent private MapCore project directories (read-only)")
+    commands.add_parser("import", help="Create a fresh private project from a chosen source SCO")
     move = commands.add_parser("commit-move", help="Preview then commit an offset move for one Prop in one session")
     move.add_argument("--object-id", required=True, help="Stable object UUID from the snapshot")
     move.add_argument("--dx", type=float, default=0.0, help="Native X offset (default 0)")
@@ -1022,6 +1080,8 @@ def main():
         "revalidate-run": command_revalidate_run,
         "savepoint": command_savepoint,
         "resume": command_resume,
+        "import": command_import,
+        "recent": command_recent,
     }
     try:
         body = handlers[options.command](options, project, source)
