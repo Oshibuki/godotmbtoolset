@@ -1,13 +1,91 @@
-"""Replay synthetic capture output. Never invoke Wine or read a game installation."""
+"""Exercise the shell launcher and replay captures without Wine or game files."""
 
 import json
+import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from copy import deepcopy
+from pathlib import Path
 
 import test_wine_profiles as fixtures
 import wine_acceptance as probe
+
+
+class ShellLauncherTest(unittest.TestCase):
+    def test_namespace_contract(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            home = root / "home"
+            stubs = root / "bin"
+            home.mkdir()
+            stubs.mkdir()
+            bwrap_args = root / "bwrap.args"
+            replay_args = root / "replay.args"
+            bwrap = stubs / "bwrap"
+            bwrap.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$BWRAP_ARGS\"\n")
+            python = stubs / "python3"
+            python.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$REPLAY_ARGS\"\n")
+            bwrap.chmod(0o755)
+            python.chmod(0o755)
+            env = {
+                "HOME": str(home),
+                "PATH": os.pathsep.join((str(stubs), "/usr/bin", "/bin")),
+                "BWRAP_ARGS": str(bwrap_args),
+                "REPLAY_ARGS": str(replay_args),
+            }
+            launcher = Path(probe.__file__).with_name("wine_acceptance.sh")
+            result = subprocess.run(
+                ["bash", str(launcher), "native"],
+                capture_output=True, text=True, timeout=10, env=env,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(len(result.stdout.splitlines()), 1)
+            run = Path(result.stdout.strip())
+            self.assertEqual(run.parent, home / ".cache/godotmbtoolset/spike-451")
+
+            args = bwrap_args.read_text().splitlines()
+            settings = {
+                args[index + 1]: args[index + 2]
+                for index, arg in enumerate(args[:-2]) if arg == "--setenv"
+            }
+            expected = {
+                "HOME": "/probe-home",
+                "WINEPREFIX": "/probe-home/prefix",
+                "WINE": "/opt/deepin-wine11-stable/bin/wine",
+                "XDG_RUNTIME_DIR": "/probe-home",
+            }
+            self.assertEqual({key: settings.get(key) for key in expected}, expected)
+            self.assertTrue((run / "passwd").read_text().endswith(":/probe-home:/bin/bash\n"))
+
+            bindings = [
+                (args[index], args[index + 1], args[index + 2])
+                for index, arg in enumerate(args[:-2]) if arg in ("--bind", "--ro-bind")
+            ]
+            game = home / ".steam/steam/steamapps/common/MountBlade Warband"
+            expected_bindings = (
+                ("--bind", str(run / "home"), "/probe-home"),
+                ("--bind", str(run / "evidence"), "/evidence"),
+                ("--bind", str(run / "work"), "/work"),
+                ("--ro-bind", str(game), "/game"),
+                ("--bind", str(run / "work/rgl_log.txt"), "/game/rgl_log.txt"),
+                ("--bind", str(run / "work/Logs"), "/game/Logs"),
+                ("--ro-bind", str(launcher.with_name("wine_acceptance.py")), "/driver.py"),
+            )
+            for binding in expected_bindings:
+                with self.subTest(binding=binding):
+                    self.assertIn(binding, bindings)
+            for option in ("--unshare-all", "--clearenv", "--new-session", "--die-with-parent"):
+                self.assertIn(option, args)
+            self.assertNotIn("--share-net", args)
+            self.assertEqual(args[args.index("xvfb-run"):], [
+                "xvfb-run", "-a", "-s", "-screen 0 1024x768x24 -nolisten tcp",
+                "python3", "-B", "/driver.py", "--capture", "native",
+            ])
+            self.assertEqual(replay_args.read_text().splitlines(), [
+                "-B", str(launcher.with_name("wine_acceptance.py")), str(run), "native",
+            ])
 
 
 class ReplayTest(unittest.TestCase):
@@ -161,15 +239,18 @@ class ReplayTest(unittest.TestCase):
                 for name, entry in run["config"].items():
                     entry["path"] = "/work/" + name
                 cmd = [sys.executable, "-B", probe.__file__, str(root), profile]
+                # The capture fixture clears os.environ; preserve this interpreter's module search path.
+                env = dict(os.environ)
+                env["PYTHONPATH"] = os.pathsep.join(dict.fromkeys(filter(None, sys.path)))
                 self.save(case, run)
-                result = subprocess.run(cmd, capture_output=True, text=True)
+                result = subprocess.run(cmd, capture_output=True, text=True, env=env)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 report = json.loads(result.stdout)
                 self.assertEqual(report["probe"], run["probe"])
                 self.assertEqual(report["gates"], probe.unverified_gates())
                 run["processes"] = []
                 self.save(case, run)
-                result = subprocess.run(cmd, capture_output=True, text=True)
+                result = subprocess.run(cmd, capture_output=True, text=True, env=env)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(result.stdout, "")
                 self.assertIn("process", result.stderr)
