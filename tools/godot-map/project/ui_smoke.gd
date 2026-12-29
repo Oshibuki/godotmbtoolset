@@ -340,5 +340,25 @@ func _run() -> void:
 		_fail("recent private projects were not listed")
 		return
 
+	# Command palette: Ctrl+K opens, filter narrows, Enter executes.
+	main._show_command_palette()
+	checks["palette_visible"] = main.command_palette.visible
+	if not checks["palette_visible"]:
+		_fail("command palette did not open")
+		return
+	main.command_search.text = "undo"
+	main._on_command_search_changed("undo")
+	checks["palette_filtered"] = main.command_list.item_count == 1 and main.command_list.get_item_text(0).contains("Undo")
+	if not checks["palette_filtered"]:
+		_fail("command palette did not filter to Undo")
+		return
+	main.command_list.select(0)
+	main._on_command_selected(0)
+	checks["palette_hidden_after_select"] = not main.command_palette.visible
+	checks["palette_undo_status"] = main.status_label.text.contains("Undo")
+	if not checks["palette_hidden_after_select"] or not checks["palette_undo_status"]:
+		_fail("command palette did not execute Undo")
+		return
+
 	print("UI_SMOKE_PASS=" + JSON.stringify(checks))
 	quit(0)

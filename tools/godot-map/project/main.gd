@@ -197,6 +197,9 @@ var savepoint_status: Label
 var import_source_input: LineEdit
 var import_status: Label
 var recent_list: ItemList
+var command_palette: PanelContainer
+var command_search: LineEdit
+var command_list: ItemList
 var _staged_runs: Array = []
 var status_label: Label
 var export_label: Label
@@ -533,6 +536,138 @@ func _build_viewport(body: HBoxContainer) -> void:
 	_ignore_mouse_recursive(overlay)
 
 	_build_minimap(stack)
+	_build_command_palette(self)
+
+
+func _build_command_palette(root: Control) -> void:
+	command_palette = PanelContainer.new()
+	command_palette.visible = false
+	command_palette.anchor_left = 0.0
+	command_palette.anchor_right = 1.0
+	command_palette.anchor_top = 0.0
+	command_palette.anchor_bottom = 0.55
+	command_palette.offset_left = 80
+	command_palette.offset_right = -80
+	command_palette.offset_top = 40
+	command_palette.offset_bottom = -40
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.02, 0.04, 0.07, 0.96)
+	style.border_color = C_ACCENT
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(6)
+	command_palette.add_theme_stylebox_override("panel", style)
+	root.add_child(command_palette)
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 6)
+	command_palette.add_child(vbox)
+	var title := _label("命令面板  Command Palette  (Ctrl+K to close)", 12, C_ACCENT)
+	vbox.add_child(title)
+	command_search = LineEdit.new()
+	command_search.placeholder_text = "输入命令名称 / Type a command..."
+	command_search.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	command_search.text_changed.connect(_on_command_search_changed)
+	vbox.add_child(command_search)
+	command_list = ItemList.new()
+	command_list.custom_minimum_size = Vector2(0, 180)
+	command_list.select_mode = ItemList.SELECT_SINGLE
+	command_list.item_selected.connect(_on_command_selected)
+	vbox.add_child(command_list)
+	_populate_commands("")
+
+
+func _command_entries() -> Array:
+	return [
+		{"label": "总览相机  Overview", "action": "overview"},
+		{"label": "聚焦选中  Focus selected", "action": "focus"},
+		{"label": "撤销  Undo", "action": "undo"},
+		{"label": "重做  Redo", "action": "redo"},
+		{"label": "刷新快照  Refresh snapshot", "action": "refresh"},
+		{"label": "导出  Export", "action": "export"},
+		{"label": "图层: 地形  Terrain", "action": "layer:terrain"},
+		{"label": "图层: Prop  Props", "action": "layer:props"},
+		{"label": "图层: Plant  Plants", "action": "layer:plants"},
+		{"label": "图层: Entry  Entries", "action": "layer:entries"},
+		{"label": "图层: AI mesh  AIMesh", "action": "layer:ai_mesh"},
+		{"label": "图层: Entry points  EntryPoints", "action": "layer:entry_points"},
+		{"label": "导入新项目  Import project", "action": "import"},
+		{"label": "最近项目  Recent projects", "action": "recent"},
+	]
+
+
+func _populate_commands(filter_text: String) -> void:
+	if command_list == null:
+		return
+	command_list.clear()
+	var filter := filter_text.strip_edges().to_lower()
+	for entry in _command_entries():
+		var label := str(entry["label"])
+		if filter != "" and not label.to_lower().contains(filter):
+			continue
+		var index := command_list.add_item(label)
+		command_list.set_item_metadata(index, str(entry["action"]))
+
+
+func _on_command_search_changed(_text: String) -> void:
+	_populate_commands(_text if command_search != null else "")
+
+
+func _on_command_selected(index: int) -> void:
+	_hide_command_palette()
+	var action := str(command_list.get_item_metadata(index))
+	match action:
+		"overview":
+			_overview()
+		"focus":
+			_focus_selected()
+		"undo":
+			_on_undo_pressed()
+		"redo":
+			_on_redo_pressed()
+		"refresh":
+			_set_status("Refreshing snapshot...", C_MUTED)
+			var response := _run_backend(["snapshot"])
+			_after_backend_response(response, "snapshot")
+		"export":
+			_on_export_pressed()
+		"layer:terrain":
+			_toggle_layer("terrain")
+		"layer:props":
+			_toggle_layer("props")
+		"layer:plants":
+			_toggle_layer("plants")
+		"layer:entries":
+			_toggle_layer("entries")
+		"layer:ai_mesh":
+			_toggle_layer("ai_mesh")
+		"layer:entry_points":
+			_toggle_layer("entry_points")
+		"import":
+			if import_source_input != null:
+				import_source_input.grab_focus()
+		"recent":
+			if recent_list != null:
+				recent_list.grab_focus()
+
+
+func _toggle_layer(key: String) -> void:
+	if layer_checks.has(key):
+		var checkbox: CheckBox = layer_checks[key]
+		checkbox.button_pressed = not checkbox.button_pressed
+		_on_layer_toggled(checkbox.button_pressed, key)
+
+
+func _show_command_palette() -> void:
+	if command_palette != null:
+		command_palette.visible = true
+		if command_search != null:
+			command_search.text = ""
+			command_search.grab_focus()
+		_populate_commands("")
+
+
+func _hide_command_palette() -> void:
+	if command_palette != null:
+		command_palette.visible = false
 
 
 func _build_minimap(stack: Control) -> void:
@@ -611,6 +746,7 @@ func _build_side_panel(body: HBoxContainer) -> void:
 	_build_export_center_section(col)
 	_build_savepoint_section(col)
 	_build_import_section(col)
+	_build_help_section(col)
 
 
 func _build_banner(parent: VBoxContainer) -> void:
@@ -1346,6 +1482,40 @@ func _on_import_pressed() -> void:
 		int(new_snapshot.get("object_count", 0))]
 	import_status.add_theme_color_override("font_color", C_GREEN)
 	_set_status("Imported a fresh private project; source SCO is read-only.", C_GREEN)
+
+
+func _build_help_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("HELP  /  SHORTCUTS  (快捷键)", C_ACCENT))
+	var card := _panel(Color("#0b1622"), Color("#22364b"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	card.add_child(col)
+	var shortcuts := [
+		["F", "聚焦选中对象 / Focus selected"],
+		["Home", "总览相机 / Overview camera"],
+		["Ctrl+Z", "撤销 / Undo"],
+		["Ctrl+Y", "重做 / Redo"],
+		["Ctrl+K", "命令面板 / Command palette"],
+		["Ctrl+S", "刷新快照 / Refresh snapshot"],
+		["Ctrl+E", "导出 / Export"],
+		["1-6", "图层开关 / Layer toggles"],
+		["Esc", "取消拖拽 / Cancel drag"],
+		["右键拖拽", "旋转相机 / Orbit camera"],
+		["滚轮", "缩放 / Zoom"],
+	]
+	for entry in shortcuts:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		col.add_child(row)
+		var key_label := _label(entry[0], 11, C_ACCENT)
+		key_label.custom_minimum_size = Vector2(80, 0)
+		key_label.add_theme_color_override("font_color", C_ACCENT)
+		row.add_child(key_label)
+		var desc_label := _label(entry[1], 11, C_MUTED)
+		desc_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(desc_label)
 
 
 func _refresh_recent() -> void:
@@ -3079,10 +3249,61 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var key := event as InputEventKey
+		if key.pressed and not key.echo:
+			# Command palette captures all keys when open.
+			if command_palette != null and command_palette.visible:
+				if key.keycode == KEY_ESCAPE or (key.keycode == KEY_K and key.control):
+					_hide_command_palette()
+					get_viewport().set_input_as_handled()
+				elif key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:
+					if command_list != null and command_list.item_count > 0 and command_list.get_selected_items().size() > 0:
+						_on_command_selected(command_list.get_selected_items()[0])
+					get_viewport().set_input_as_handled()
+				elif key.keycode == KEY_DOWN or key.keycode == KEY_UP:
+					if command_list != null and command_list.item_count > 0:
+						var current := command_list.get_selected_items()
+						var next_idx := 0 if current.is_empty() else (current[0] + (-1 if key.keycode == KEY_UP else 1))
+						next_idx = clampi(next_idx, 0, command_list.item_count - 1)
+						command_list.select(next_idx)
+					get_viewport().set_input_as_handled()
+				_handle_shortcut(key)
+				get_viewport().set_input_as_handled()
+				return
 	if event is InputEventMouseButton:
 		var button := event as InputEventMouseButton
 		if button.button_index == MOUSE_BUTTON_RIGHT and not button.pressed:
 			orbiting = false
+		if command_palette != null and command_palette.visible:
+			_hide_command_palette()
+
+
+func _handle_shortcut(key: InputEventKey) -> void:
+	if key.keycode == KEY_K and key.control:
+		_show_command_palette()
+		return
+	if key.keycode == KEY_Z and key.control:
+		_on_undo_pressed()
+		return
+	if key.keycode == KEY_Y and key.control:
+		_on_redo_pressed()
+		return
+	if key.keycode == KEY_S and key.control:
+		_set_status("Refreshing snapshot...", C_MUTED)
+		var response := _run_backend(["snapshot"])
+		_after_backend_response(response, "snapshot")
+		return
+	if key.keycode == KEY_E and key.control:
+		_on_export_pressed()
+		return
+	if not key.control and key.keycode >= KEY_1 and key.keycode <= KEY_6:
+		var layer_keys := ["terrain", "props", "plants", "entries", "ai_mesh", "entry_points"]
+		var idx := key.keycode - KEY_1
+		if idx < layer_keys.size():
+			_toggle_layer(layer_keys[idx])
+		return
+	# Fall through to _unhandled_key_input for F/Home/Esc.
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
