@@ -1,6 +1,6 @@
 # Headless MCP and staging export
 
-Issue #12, issue #24 and issue #25 expose nine tools over one JSON-RPC 2.0 stdio connection.
+Issue #12, issue #24, issue #25 and issue #26 expose ten tools over one JSON-RPC 2.0 stdio connection.
 [MapProject](map-core.md) owns the scene, journal, validation, and SCO bytes.
 This host runs in explicit headless mode. It has no Godot connection or
 community tools.
@@ -53,13 +53,14 @@ fields, and paths. Tool arguments never choose the project, source, or destinati
 | `inspect` | None | Committed objects with stable IDs, kinds, native IDs, resource names, entry numbers, and native positions. An optional `object_id` returns the full rotation and scale of that one object; an optional `expected_revision` rejects a stale read. |
 | `catalog` | None | Advisory resource catalog of referenced kind counts, resource names, and native IDs, plus an explicit `missing_source` status for module references outside committed SCO state. An optional `expected_revision` rejects a stale read. |
 | `decode_terrain` | `code` | Advisory Terrain-code decoding into six packed words and named fields, grid step, sampling range, physical range, and compatibility with the committed SCO ground grid. An optional `expected_revision` rejects a stale read. |
+| `probe` | `x`, `y`, `surface` (`ground`, `water`, `nav`, `model`) | Side-effect-free height probe of one surface at an XY coordinate. Optional `code`, `face`, `model` (native ID or `interior`), `near_z`, and `expected_revision`. Returns the revision, content hash, normalized `request`, `surface` availability flags, `preview_only`, `terrain_code_compatibility`, and `advisory`. |
 | `preview` | `session_id`, `expected_revision`, `object_id`, `position` | A new `preview_id`, base revision, candidate content hash, prop position, and validation. A successful preview replaces the previous preview. |
 | `commit` | `session_id`, `expected_revision`, `preview_id` | The new committed revision, content hash, and validation. |
 | `undo` | `session_id`, `expected_revision` | The previous content and hash at a new revision. Undo consumes the latest remaining commit and expires any preview. |
 | `validate` | `expected_revision` | Current content hash and validation. An optional `run_id` requests a fresh disk check of that run against the current revision. |
 | `export` | `session_id`, `expected_revision` | A new run ID and verified report for committed content. Pending edits stay private. |
 
-`read`, `inspect`, `catalog`, and `decode_terrain` share one side-effect-free
+`read`, `inspect`, `catalog`, `decode_terrain`, and `probe` share one side-effect-free
 dispatch seam in the C# map core. They require no session ownership and leave
 canonical state, the journal, savepoints, previews, staged exports, and any MOD
 untouched. Each response carries the committed revision and content hash. A
@@ -73,6 +74,27 @@ dimensions return `unsupported_terrain_code`. Grid agreement compares decoded
 sample counts against the SCO ground section dimensions; the SCO section does
 not record a step, so `step_agreement` is `unverified` and a dimension mismatch
 sets `preview_only` to true.
+
+`probe` resolves a requested surface from committed SCO geometry only. Its
+`surface` object carries `kind`, `available`, `preview_only`, `estimated`,
+`status`, `source`, `missing_source`, `reason`, and `sampling`; `height` is
+present only when a height is actually resolved and is never substituted as
+zero. Ground samples the committed `ground_elevation` layer by bilinear
+interpolation on origin-aligned 1 m cells (the SCO section does not record a
+step); out-of-grid coordinates return `out_of_range` with `bounds`. When a
+valid `code` is supplied, grid agreement reuses `TerrainCode.Decode`: with a
+committed SCO ground grid of at least 2x2, a decoded grid disagreement sets
+`preview_only=true`, `surface.available=false`, and omits any ground height.
+Water returns the documented offline `-0.30 m` river-surface estimate with
+`estimated=true`; it is not a confirmed game fact and `scenes.txt` water level
+is outside committed SCO state. Nav interpolates committed AI mesh faces by
+barycentric coordinates and returns `multiple_faces` with `face_candidates`
+when layers overlap, or accepts an explicit `face`. Model probing returns
+`missing_bounds` (`missing_source="brf_model_bounds"`) because BRF bounding
+boxes and model faces are outside committed SCO state. A missing terrain or AI
+mesh section returns `missing_source` rather than a zero height. An invalid or
+unsupported `code` returns `invalid_terrain_code` or
+`unsupported_terrain_code`.
 
 Copy `session_id` and `revision` from `read`. Choose the `id` of an object with
 `kind` equal to `Prop`. Set `position` to an absolute object with numeric

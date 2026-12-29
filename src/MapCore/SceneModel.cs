@@ -12,6 +12,7 @@ internal sealed class SceneModel
     private readonly bool unknownLayout;
 
     internal SceneSnapshot Initial { get; }
+    internal SceneGeometry Geometry { get; }
 
     internal SceneModel(byte[] source, Guid[] ids)
     {
@@ -46,6 +47,34 @@ internal sealed class SceneModel
             terrain is null ? null : new(terrain.Width, terrain.Height, terrain.Layers.Count),
             mesh is null ? null : new(mesh.Vertices.Count, mesh.Edges.Count, mesh.Faces.Count),
             new(false, false));
+        Geometry = ExtractGeometry(terrain, mesh);
+    }
+
+    private static SceneGeometry ExtractGeometry(TerrainSection? terrain, AiMeshSection? mesh)
+    {
+        float[]? elevation = null;
+        var elevationLayer = terrain?.Layers.FirstOrDefault(l =>
+            l.Index == ScoFormat.ElevationLayerIndex && l.Name == "ground_elevation" && l.Enabled != 0);
+        if (terrain is not null && elevationLayer is not null)
+        {
+            elevation = new float[checked((int)((ulong)terrain.Width * terrain.Height))];
+            var cell = 0;
+            foreach (var block in elevationLayer.Blocks)
+            {
+                cell += (int)block.ZeroRunLength;
+                var count = (int)block.ElementCount;
+                if (!block.HasElements) continue;
+                for (var i = 0; i < count; i++)
+                    elevation[cell + i] = BinaryPrimitives.ReadSingleLittleEndian(block.ElementBytes.AsSpan(i * 4, 4));
+                cell += count;
+            }
+            if (cell != elevation.Length)
+                throw new InvalidDataException("Ground elevation RLE cells do not match terrain dimensions.");
+        }
+
+        var ai = mesh is null ? null : new AiMeshGeometry(
+            [.. mesh.Vertices], [.. mesh.Faces.Select(f => f.VertexIndices)]);
+        return new(elevation, terrain?.Width ?? 0, terrain?.Height ?? 0, ai);
     }
 
     internal SceneSnapshot Apply(SceneSnapshot before, IEnumerable<PropMove> moves)

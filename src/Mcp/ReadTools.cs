@@ -7,7 +7,8 @@ namespace GodotMBToolset.Mcp;
 // ownership and never touch the journal, savepoints, previews, or staged exports.
 internal static class ReadTools
 {
-    public static bool Handles(string name) => name is "read" or "inspect" or "catalog" or "decode_terrain";
+    public static bool Handles(string name) =>
+        name is "read" or "inspect" or "catalog" or "decode_terrain" or "probe";
 
     public static object Dispatch(string name, JsonElement args, MapProject project, Guid owner)
     {
@@ -19,6 +20,7 @@ internal static class ReadTools
             "inspect" => Inspect(scene, args),
             "catalog" => Catalog(scene),
             "decode_terrain" => DecodeTerrain(scene, args),
+            "probe" => Probe(scene, project, args),
             _ => throw RpcError.InvalidParams()
         };
     }
@@ -127,6 +129,49 @@ internal static class ReadTools
                 decoded.Compatibility.GridsAgree, decoded.Compatibility.StepAgreement,
                 decoded.Compatibility.PreviewOnly, decoded.Compatibility.Reason
             },
+            advisory = true
+        };
+    }
+
+    private static object Probe(SceneSnapshot scene, MapProject project, JsonElement args)
+    {
+        var request = args.ProbeRequest();
+        var result = HeightProbe.Probe(scene, project.Geometry, request);
+        var requestBinding = new Dictionary<string, object?>
+        {
+            ["x"] = request.X, ["y"] = request.Y, ["surface"] = result.Kind
+        };
+        if (request.TerrainCode is not null)
+            requestBinding["code"] = result.TerrainCodeCompatibility?.Code ?? request.TerrainCode;
+        if (request.Face is int requestedFace) requestBinding["face"] = requestedFace;
+        if (request.ModelNativeId is uint nativeId) requestBinding["model"] = nativeId;
+        if (request.Interior) requestBinding["model"] = "interior";
+        if (request.NearZ is double nearZ) requestBinding["near_z"] = nearZ;
+
+        var surface = new Dictionary<string, object?>
+        {
+            ["kind"] = result.Kind,
+            ["available"] = result.Available,
+            ["preview_only"] = result.PreviewOnly,
+            ["estimated"] = result.Estimated,
+            ["status"] = result.Status,
+            ["source"] = result.Source,
+            ["missing_source"] = result.MissingSource,
+            ["reason"] = result.Reason,
+            ["sampling"] = result.Sampling
+        };
+        if (result.Height is double height) surface["height"] = height;
+        if (result.Bounds is not null) surface["bounds"] = result.Bounds;
+        if (result.Face is int face) surface["face"] = face;
+        if (result.FaceCandidates is not null) surface["face_candidates"] = result.FaceCandidates;
+
+        return new
+        {
+            scene.Revision, scene.ContentHash,
+            request = requestBinding,
+            surface,
+            preview_only = result.PreviewOnly,
+            terrain_code_compatibility = result.TerrainCodeCompatibility,
             advisory = true
         };
     }
