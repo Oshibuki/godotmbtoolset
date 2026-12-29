@@ -84,7 +84,7 @@ class Client:
         self.send("notifications/initialized", {})
         tools = self.rpc("tools/list")["tools"]
         assert sorted(t["name"] for t in tools) == [
-            "catalog", "commit", "decode_terrain", "export", "inspect", "preview", "read", "undo", "validate"
+            "catalog", "commit", "decode_terrain", "export", "inspect", "preview", "probe", "read", "undo", "validate"
         ]
         for tool in tools:
             schema = tool["inputSchema"]
@@ -101,6 +101,13 @@ class Client:
                 assert schema["required"] == ["code"]
                 assert set(schema["properties"]) == {"code", "expected_revision"}
                 assert schema["properties"]["code"]["type"] == "string"
+            if tool["name"] == "probe":
+                assert schema["required"] == ["x", "y", "surface"]
+                assert set(schema["properties"]) == {
+                    "x", "y", "surface", "expected_revision", "code", "face", "model", "near_z"
+                }
+                assert schema["properties"]["surface"]["enum"] == ["ground", "water", "nav", "model"]
+                assert all(schema["properties"][key]["type"] == "number" for key in ("x", "y", "near_z"))
         scene = self.call("read")
         self.owner = scene["session_id"]
         uuid.UUID(self.owner)

@@ -16,6 +16,8 @@ internal static class Tools
             [], ["expected_revision"]),
         new("decode_terrain", "Decode a Terrain code into its packed words, named fields and SCO ground grid compatibility.",
             ["code"], ["expected_revision"]),
+        new("probe", "Probe a ground, water, nav or model surface at an XY coordinate with surface availability and missing-source reporting.",
+            ["x", "y", "surface"], ["expected_revision", "code", "face", "model", "near_z"]),
         new("preview", "Preview one absolute prop move. Replaces this session's previous preview.",
             ["session_id", "expected_revision", "object_id", "position"], []),
         new("commit", "Commit this session's current preview.",
@@ -47,6 +49,10 @@ internal static class Tools
     {
         "expected_revision" => new { type = "integer", minimum = 0 },
         "code" => new { type = "string" },
+        "x" or "y" or "near_z" => new { type = "number" },
+        "surface" => new { type = "string", @enum = new[] { "ground", "water", "nav", "model" } },
+        "face" => new { type = "integer", minimum = 0 },
+        "model" => new { type = new[] { "integer", "string" } },
         "position" => new
         {
             type = "object", additionalProperties = false, required = Axes,
@@ -95,6 +101,63 @@ internal static class Tools
         var field = args.GetProperty("code");
         if (field.ValueKind != JsonValueKind.String) throw RpcError.InvalidParams();
         return field.GetString()!;
+    }
+
+    public static ProbeSurface Surface(this JsonElement args)
+    {
+        var field = args.GetProperty("surface");
+        if (field.ValueKind != JsonValueKind.String) throw RpcError.InvalidParams();
+        return field.GetString() switch
+        {
+            "ground" => ProbeSurface.Ground,
+            "water" => ProbeSurface.Water,
+            "nav" => ProbeSurface.Nav,
+            "model" => ProbeSurface.Model,
+            _ => throw RpcError.InvalidParams()
+        };
+    }
+
+    public static double Number(this JsonElement args, string name)
+    {
+        var field = args.GetProperty(name);
+        if (field.ValueKind != JsonValueKind.Number || !field.TryGetDouble(out var value)
+            || !double.IsFinite(value))
+            throw RpcError.InvalidParams();
+        return value;
+    }
+
+    public static double? OptionalNumber(this JsonElement args, string name)
+    {
+        if (!args.TryGetProperty(name, out _)) return null;
+        return args.Number(name);
+    }
+
+    public static int? OptionalFace(this JsonElement args)
+    {
+        if (!args.TryGetProperty("face", out _)) return null;
+        var field = args.GetProperty("face");
+        if (field.ValueKind != JsonValueKind.Number || !field.TryGetInt32(out var face) || face < 0)
+            throw RpcError.InvalidParams();
+        return face;
+    }
+
+    public static (uint? NativeId, bool Interior) OptionalModel(this JsonElement args)
+    {
+        if (!args.TryGetProperty("model", out _)) return (null, false);
+        var field = args.GetProperty("model");
+        if (field.ValueKind == JsonValueKind.String && field.GetString() == "interior")
+            return (null, true);
+        if (field.ValueKind == JsonValueKind.Number && field.TryGetUInt32(out var nativeId))
+            return (nativeId, false);
+        throw RpcError.InvalidParams();
+    }
+
+    public static ProbeRequest ProbeRequest(this JsonElement args)
+    {
+        var (model, interior) = args.OptionalModel();
+        return new(args.Number("x"), args.Number("y"), args.Surface(),
+            args.TryGetProperty("code", out _) ? args.TerrainCode() : null,
+            args.OptionalFace(), model, interior, args.OptionalNumber("near_z"));
     }
 
     public static long Revision(this JsonElement args)

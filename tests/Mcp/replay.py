@@ -34,6 +34,247 @@ NATIVE_CODE = "0x00000001300389800003a4ea000058340000637a0000399b"
 COMPATIBLE_CODE = "0x0000000435078a0ac00320c8000000328000006400000064"
 
 
+def sco_sections(source):
+    """Independently read the golden SCO elevation cells, AI mesh vertices and faces."""
+    _, version, count = struct.unpack_from("<III", source)
+    assert version == 4
+    offset = 12
+    for _ in range(count):
+        name_length = struct.unpack_from("<I", source, offset + 60)[0]
+        offset += 84 + name_length
+    ai = None
+    if struct.unpack_from("<I", source, offset)[0] != 0xFF4AD1A6:
+        offset += 4
+        vertex_count = struct.unpack_from("<I", source, offset)[0]
+        offset += 4
+        vertices = [struct.unpack_from("<3f", source, offset + 12 * i) for i in range(vertex_count)]
+        offset += 12 * vertex_count
+        edge_count = struct.unpack_from("<I", source, offset)[0]
+        offset += 4 + 20 * edge_count
+        face_count = struct.unpack_from("<I", source, offset)[0]
+        offset += 4
+        faces = []
+        for _ in range(face_count):
+            corners = struct.unpack_from("<I", source, offset)[0]
+            offset += 4
+            vertex_indices = struct.unpack_from(f"<{corners}I", source, offset)
+            offset += 8 * corners
+            has_more = struct.unpack_from("<I", source, offset)[0]
+            offset += 4
+            if has_more:
+                offset += 4
+            faces.append(vertex_indices)
+        ai = (vertices, faces, offset)
+    terrain = None
+    if offset < len(source):
+        assert struct.unpack_from("<I", source, offset)[0] == 0xFF4AD1A6
+        section_size = struct.unpack_from("<I", source, offset + 4)[0]
+        start = offset + 8
+        end = start + section_size
+        layer_count, width, height = struct.unpack_from("<III", source, start)
+        pos = start + 12
+        elevation = None
+        for _ in range(layer_count):
+            index = struct.unpack_from("<i", source, pos)[0]
+            pos += 4
+            name_length = struct.unpack_from("<I", source, pos)[0]
+            pos += 4
+            name = source[pos:pos + name_length].decode()
+            pos += name_length
+            enabled = struct.unpack_from("<I", source, pos)[0]
+            pos += 4
+            if not enabled:
+                continue
+            cells = [0.0] * (width * height)
+            cursor = 0
+            while cursor < width * height:
+                zero_run = struct.unpack_from("<I", source, pos)[0]
+                pos += 4
+                cursor += zero_run
+                if cursor == width * height:
+                    break
+                element_count = struct.unpack_from("<I", source, pos)[0]
+                pos += 4
+                element_size = 4 if name in ("ground_elevation", "ground_leveling") else 1
+                raw = source[pos:pos + element_count * element_size]
+                pos += element_count * element_size
+                if name == "ground_elevation":
+                    for i in range(element_count):
+                        cells[cursor + i] = struct.unpack_from("<f", raw, 4 * i)[0]
+                cursor += element_count
+            if name == "ground_elevation":
+                elevation = cells
+        assert pos == end
+        terrain = (width, height, elevation)
+    return ai, terrain
+
+
+def nav_z(vertices, faces, face_index, x, y):
+    """Barycentric height of one AI mesh face at XY, or None if it misses."""
+    face = faces[face_index]
+    for k in range(len(face) - 2):
+        a = vertices[face[0]]
+        b = vertices[face[k + 1]]
+        c = vertices[face[k + 2]]
+        det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+        if abs(det) < 1e-9:
+            continue
+        s = ((x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (y - a[1])) / det
+        t = ((b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1])) / det
+        if s >= -1e-6 and t >= -1e-6 and s + t <= 1 + 1e-6:
+            return (1 - s - t) * a[2] + s * b[2] + t * c[2]
+    return None
+
+
+def check_probe(server, scene, before):
+    ai, terrain = sco_sections(Path(SOURCE).read_bytes())
+    assert terrain is not None and ai is not None
+    vertices, faces, _ = ai
+    width, height, elevation = terrain
+    ground_z = lambda x, y: elevation[y * width + x]
+    bounds = {"min_x": 0, "min_y": 0, "max_x": width - 1, "max_y": height - 1}
+
+    ground = server.call("probe", x=10, y=20, surface="ground")
+    assert ground["revision"] == scene["revision"] and ground["content_hash"] == scene["content_hash"]
+    assert ground["advisory"] is True and ground["preview_only"] is False
+    assert ground["request"] == {"x": 10, "y": 20, "surface": "ground"}
+    assert ground["terrain_code_compatibility"] is None
+    surface = ground["surface"]
+    assert surface["kind"] == "ground" and surface["available"] is True
+    assert surface["preview_only"] is False and surface["estimated"] is False
+    assert surface["status"] == "ok" and surface["height"] == ground_z(10, 20)
+    assert surface["source"] == "sco_ground_elevation" and surface["missing_source"] is None
+    assert surface["reason"] and surface["bounds"] == bounds
+    assert ground == server.call("probe", x=10, y=20, surface="ground", expected_revision=scene["revision"])
+    assert server.call("probe", x=50, y=50, surface="ground")["surface"]["height"] == ground_z(50, 50)
+
+    outside = server.call("probe", x=width + 10, y=0, surface="ground")
+    assert outside["revision"] == scene["revision"] and outside["content_hash"] == scene["content_hash"]
+    assert outside["preview_only"] is False
+    assert outside["surface"]["available"] is False and outside["surface"]["status"] == "out_of_range"
+    assert outside["surface"]["bounds"] == bounds and "height" not in outside["surface"]
+
+    disagree = server.call("probe", x=10, y=20, surface="ground", code=NATIVE_CODE)
+    assert disagree["revision"] == scene["revision"] and disagree["content_hash"] == scene["content_hash"]
+    assert disagree["preview_only"] is True
+    assert disagree["request"]["code"] == NATIVE_CODE
+    assert disagree["surface"]["kind"] == "ground" and disagree["surface"]["available"] is False
+    assert disagree["surface"]["preview_only"] is True and "height" not in disagree["surface"]
+    assert disagree["surface"]["status"] == "preview_only" and disagree["surface"]["reason"]
+    compat = disagree["terrain_code_compatibility"]
+    assert compat["grids_agree"] is False and compat["step_agreement"] == "unverified"
+    assert compat["preview_only"] is True and compat["reason"]
+
+    agree = server.call("probe", x=10, y=20, surface="ground", code=COMPATIBLE_CODE)
+    assert agree["preview_only"] is False and agree["surface"]["available"] is True
+    assert agree["surface"]["preview_only"] is False and agree["surface"]["height"] == ground_z(10, 20)
+    assert agree["terrain_code_compatibility"]["grids_agree"] is True
+    assert agree["terrain_code_compatibility"]["step_agreement"] == "unverified"
+    assert server.call("probe", x=10, y=20, surface="ground", expected_revision=scene["revision"] + 1,
+                       error="stale_revision")["actual_revision"] == scene["revision"]
+
+    water = server.call("probe", x=10, y=20, surface="water")
+    assert water["revision"] == scene["revision"] and water["content_hash"] == scene["content_hash"]
+    assert water["request"] == {"x": 10, "y": 20, "surface": "water"}
+    assert water["surface"]["kind"] == "water" and water["surface"]["available"] is True
+    assert water["surface"]["preview_only"] is False and water["surface"]["estimated"] is True
+    assert water["surface"]["status"] == "estimated" and water["surface"]["height"] == -0.30
+    assert water["surface"]["source"] and "estimate" in water["surface"]["reason"]
+
+    nav_x, nav_y = 40, 38
+    nav_expected = nav_z(vertices, faces, 0, nav_x, nav_y)
+    assert nav_expected is not None
+    nav = server.call("probe", x=nav_x, y=nav_y, surface="nav")
+    assert nav["revision"] == scene["revision"] and nav["content_hash"] == scene["content_hash"]
+    assert nav["surface"]["kind"] == "nav" and nav["surface"]["available"] is True
+    assert nav["surface"]["preview_only"] is False and nav["surface"]["estimated"] is False
+    assert nav["surface"]["status"] == "ok" and abs(nav["surface"]["height"] - nav_expected) < 1e-5
+    assert nav["surface"]["face"] == 0 and nav["surface"]["source"] == "sco_ai_mesh"
+    assert nav == {**server.call("probe", x=nav_x, y=nav_y, surface="nav", face=0),
+                   "request": {"x": nav_x, "y": nav_y, "surface": "nav"}}
+
+    multi_x, multi_y = 81.84556325276692, 146.8851318359375
+    multi = server.call("probe", x=multi_x, y=multi_y, surface="nav")
+    assert multi["surface"]["available"] is False and multi["surface"]["status"] == "multiple_faces"
+    assert "height" not in multi["surface"]
+    candidates = {c["face"]: c["height"] for c in multi["surface"]["face_candidates"]}
+    assert {40, 652} <= set(candidates)
+    assert abs(candidates[40] - nav_z(vertices, faces, 40, multi_x, multi_y)) < 1e-5
+    assert abs(candidates[652] - nav_z(vertices, faces, 652, multi_x, multi_y)) < 1e-5
+    for face_index in (40, 652):
+        selected = server.call("probe", x=multi_x, y=multi_y, surface="nav", face=face_index)
+        assert selected["surface"]["available"] is True and selected["surface"]["face"] == face_index
+        assert abs(selected["surface"]["height"] - nav_z(vertices, faces, face_index, multi_x, multi_y)) < 1e-5
+    no_face = server.call("probe", x=1000, y=1000, surface="nav")
+    assert no_face["surface"]["available"] is False and no_face["surface"]["status"] == "no_face"
+    assert "height" not in no_face["surface"] and no_face["surface"]["missing_source"] is None
+
+    first_native_id = server.call("inspect", object_id=first(scene)["id"])["objects"][0]["native_id"]
+    for extra in ({}, {"model": first_native_id}, {"model": "interior", "near_z": 0.5}):
+        model = server.call("probe", x=10, y=20, surface="model", **extra)
+        assert model["revision"] == scene["revision"] and model["content_hash"] == scene["content_hash"]
+        assert model["surface"]["kind"] == "model" and model["surface"]["available"] is False
+        assert model["surface"]["preview_only"] is False and model["surface"]["estimated"] is False
+        assert model["surface"]["status"] == "missing_bounds" and model["surface"]["missing_source"]
+        assert "height" not in model["surface"] and model["surface"]["reason"]
+        assert model["surface"]["source"] is None
+        for key, value in extra.items():
+            assert model["request"][key] == value
+
+    server.call("probe", error=-32602)
+    server.call("probe", x=10, y=20, error=-32602)
+    server.call("probe", x="10", y=20, surface="ground", error=-32602)
+    server.call("probe", x=10, y=20, surface="sky", error=-32602)
+    server.call("probe", x=10, y=20, surface="ground", face=-1, error=-32602)
+    server.call("probe", x=10, y=20, surface="ground", face=1.5, error=-32602)
+    server.call("probe", x=10, y=20, surface="model", model="../outside", error=-32602)
+    server.call("probe", x=10, y=20, surface="model", model=1.5, error=-32602)
+    server.call("probe", x=10, y=20, surface="model", near_z="0.5", error=-32602)
+    server.call("probe", x=10, y=20, surface="ground", code=123, error=-32602)
+    server.call("probe", x=10, y=20, surface="ground", path="outside", error=-32602)
+    server.call("probe", x=10, y=20, surface="ground", expected_revision=-1, error=-32602)
+    server.call("probe", x=10, y=20, surface="ground", expected_revision="0", error=-32602)
+    server.line('{"jsonrpc":"2.0","id":"dup-probe","method":"tools/call",'
+                '"params":{"name":"probe","arguments":' +
+                '{"x":10,"x":10,"y":20,"surface":"ground"}}}')
+    assert server.receive("dup-probe")["error"]["code"] == -32602
+    for code, expected in (
+        ("0x00000001300389800003a4ea000058340000637a0000399g", "invalid_terrain_code"),
+        ("0x" + "0" * 49, "invalid_terrain_code"),
+        ("0x00000004f5078a0ac00320c8000000328000006400000064", "unsupported_terrain_code"),
+    ):
+        result = server.call("probe", x=10, y=20, surface="ground", code=code, error=expected)
+        assert result == {"code": expected}
+        assert "revision" not in result and "content_hash" not in result and "surface" not in result
+    assert snapshot() == before
+
+
+def check_missing_probe_sources(source):
+    """A committed SCO without a terrain section reports missing ground instead of zero."""
+    ai, _ = sco_sections(source)
+    assert ai is not None
+    truncated = source[:ai[2]]
+    fixture = Path("probe-missing-terrain.sco")
+    fixture.write_bytes(truncated)
+    project = Path("probe-missing-terrain")
+    with Client(project, fixture) as server:
+        scene = server.initialize()
+        ground = server.call("probe", x=10, y=20, surface="ground")
+        assert ground["revision"] == scene["revision"] and ground["content_hash"] == scene["content_hash"]
+        assert ground["preview_only"] is False and ground["terrain_code_compatibility"] is None
+        assert ground["surface"]["available"] is False and ground["surface"]["status"] == "missing_source"
+        assert ground["surface"]["missing_source"] and "height" not in ground["surface"]
+        assert ground["surface"]["reason"]
+        with_code = server.call("probe", x=10, y=20, surface="ground", code=COMPATIBLE_CODE)
+        assert with_code["preview_only"] is False and with_code["surface"]["available"] is False
+        assert with_code["surface"]["status"] == "missing_source" and "height" not in with_code["surface"]
+        assert with_code["terrain_code_compatibility"]["step_agreement"] == "missing_ground_grid"
+        nav = server.call("probe", x=40, y=38, surface="nav")
+        assert nav["surface"]["available"] is True and nav["surface"]["face"] == 0
+        model = server.call("probe", x=10, y=20, surface="model", model="interior")
+        assert model["surface"]["available"] is False and model["surface"]["status"] == "missing_bounds"
+
+
 def terrain_failure(server, code, expected):
     result = server.call("decode_terrain", code=code, error=expected)
     assert result == {"code": expected}, (code, result)
@@ -140,6 +381,7 @@ def check_read_seam(server, scene, before):
     assert server.call("inspect", expected_revision=scene["revision"])["content_hash"] == scene["content_hash"]
     assert server.call("catalog", expected_revision=scene["revision"])["content_hash"] == scene["content_hash"]
     check_terrain_code(server, scene, before)
+    check_probe(server, scene, before)
     assert snapshot() == before
 
 
@@ -444,6 +686,7 @@ def main():
         assert server.verify(restored) == restored
 
     check_unknown_data(source)
+    check_missing_probe_sources(source)
     assert Path(SOURCE).read_bytes() == source == (PROJECT / "source.sco").read_bytes()
     entries = json.loads(JOURNAL.read_bytes())["Entries"]
     assert [entry["UndoOf"] for entry in entries] == [None, None, 2, 1]
@@ -465,6 +708,7 @@ def main():
             "stdio handshake and tool allowlist", "side-effect-free reads and previews",
             "session-free read seam, scene inspection and resource catalog",
             "terrain-code decoding and grid compatibility",
+            "height probing with surface availability and missing-source reporting",
             "exclusive process owner", "session and preview ownership", "stale revision rejection",
             "interrupted journal publication", "persistent LIFO undo", "unknown-byte export block",
             "fresh staging and failed write cleanup", "disk parse, structure, hash and manifest failures",
