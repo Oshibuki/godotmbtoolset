@@ -179,7 +179,7 @@ the next specification.
 
 ## Godot editor usability backlog (P0–P2)
 
-Specification: [Godot map editor usability backlog](docs/specs/godot-gui-usability-backlog.md).
+Specification: [Godot map editor usability backlog](docs/specs/godot-gui-usability-backlog.md) · [Issue #29](https://github.com/Oshibuki/godotmbtoolset/issues/29).
 This is a prioritized feature pool, not an implementation claim. Check an item
 only after its slice is implemented, verified through the real MapCore/MCP seam
 and documented. P0 makes the map readable and the main edit loop convenient;

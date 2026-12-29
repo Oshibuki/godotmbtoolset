@@ -3,6 +3,7 @@
 - Status: proposed feature specification for agent implementation
 - Priority bands: P0, P1, P2
 - Implementation status: none of the backlog items below is implemented by this specification
+- Tracker issue: [#29](https://github.com/Oshibuki/godotmbtoolset/issues/29) (`ready-for-agent`)
 - Related design: [Godot map GUI prototype](../design/godot-map-gui.md)
 
 ## Problem Statement
