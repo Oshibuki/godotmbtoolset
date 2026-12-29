@@ -32,6 +32,9 @@ public sealed record SceneSnapshot(
 
 public readonly record struct PropMove(Guid ObjectId, NativePosition Position);
 
+public sealed record HistoryMove(Guid ObjectId, string Kind, NativePosition Before, NativePosition After);
+public sealed record HistoryEntry(long Revision, string BeforeHash, string AfterHash, long? UndoOf, ImmutableArray<HistoryMove> Moves);
+
 public sealed record JournalEntry(
     long Revision, string BeforeHash, string AfterHash, ImmutableArray<PropMove> Moves, long? UndoOf);
 

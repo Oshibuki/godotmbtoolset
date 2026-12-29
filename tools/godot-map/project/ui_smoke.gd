@@ -249,5 +249,96 @@ func _run() -> void:
 		_fail("Y -5 quick callback did not restore the initial hash at revision 4")
 		return
 
+	# Ground-plane Prop drag: preview-only ghost, cancel keeps state, commit advances once.
+	main._select_object(prop_id)
+	var hash_before_drag: String = main.content_hash
+	main._begin_drag()
+	checks["drag_ghost_visible"] = main.drag_ghost.visible
+	main._update_drag_to(Vector2(main.subviewport.size.x * 0.6, main.subviewport.size.y * 0.6))
+	checks["drag_preview_only"] = main.revision == 4 and main.content_hash == hash_before_drag
+	if not checks["drag_preview_only"] or not checks["drag_ghost_visible"]:
+		_fail("drag preview mutated state or did not show the ghost")
+		return
+	main._cancel_pending_drag()
+	checks["drag_cancel_no_mutation"] = main.revision == 4 and main.content_hash == hash_before_drag \
+		and not main.drag_ghost.visible
+	main._begin_drag()
+	main._update_drag_to(Vector2(main.subviewport.size.x * 0.75, main.subviewport.size.y * 0.75))
+	main._commit_pending_drag()
+	await _wait(2)
+	checks["drag_commit_revision"] = main.revision
+	checks["drag_commit_changed_hash"] = main.content_hash != hash_before_drag
+	if main.revision != 5 or not checks["drag_commit_changed_hash"]:
+		_fail("drag commit did not advance revision 5 with a new hash")
+		return
+
+	# Redo after an undo re-applies the undone commit as a new monotonic commit.
+	main._on_undo_pressed()
+	await _wait(2)
+	checks["redo_pre_undo_revision"] = main.revision
+	if main.revision != 6:
+		_fail("undo before redo did not reach revision 6")
+		return
+	main._on_redo_pressed()
+	await _wait(2)
+	checks["redo_final_revision"] = main.revision
+	if main.revision != 7:
+		_fail("redo did not advance to revision 7")
+		return
+
+	# Export center: list-runs and revalidate-run go through the real backend.
+	main._on_export_pressed()
+	await _wait(2)
+	checks["export_center_runs_listed"] = main._staged_runs.size() >= 1 and main.export_center_list.item_count >= 1
+	if not checks["export_center_runs_listed"]:
+		_fail("export center did not list the staged run")
+		return
+	checks["export_center_has_current_run"] = false
+	for run_value in main._staged_runs:
+		if typeof(run_value) == TYPE_DICTIONARY and int((run_value as Dictionary).get("revision", -1)) == main.revision:
+			checks["export_center_has_current_run"] = true
+	if not checks["export_center_has_current_run"]:
+		_fail("export center did not list the current revision staged run")
+	var selected: PackedInt32Array = main.export_center_list.get_selected_items()
+	if selected.is_empty():
+		main.export_center_list.select(0)
+		selected = main.export_center_list.get_selected_items()
+	if selected.is_empty():
+		_fail("no staged run selected for revalidate")
+		return
+	var run_id := str(main.export_center_list.get_item_metadata(selected[0]))
+	var resp: Dictionary = main._run_backend(["revalidate-run", "--run-id", run_id])
+	print("REVALIDATE_RAW=" + JSON.stringify(resp))
+	checks["export_center_revalidate_status"] = bool(resp.get("ok", false)) and bool(resp.get("matches", false))
+	if not checks["export_center_revalidate_status"]:
+		_fail("revalidate did not confirm the staged run matches")
+		return
+
+	# Savepoint create + resume go through the real backend.
+	main._select_object(prop_id)
+	main._on_savepoint_create_pressed()
+	await _wait(2)
+	checks["savepoint_created"] = main.savepoint_id_input.text.length() == 36 and main.savepoint_status.text.contains("created")
+	if not checks["savepoint_created"]:
+		_fail("savepoint was not created")
+		return
+	var saved_id: String = main.savepoint_id_input.text
+	main._on_savepoint_resume_pressed()
+	await _wait(2)
+	checks["savepoint_resume_status"] = main.savepoint_status.text.contains("inspection only")
+	if not checks["savepoint_resume_status"]:
+		_fail("savepoint resume did not report the candidate")
+		return
+	checks["savepoint_no_mutation"] = main.revision == 7
+	if main.revision != 7:
+		_fail("savepoint resume mutated canonical revision")
+		return
+
+	# Recent private projects registry is populated read-only from the backend.
+	checks["recent_listed"] = main.recent_list.item_count >= 1
+	if not checks["recent_listed"]:
+		_fail("recent private projects were not listed")
+		return
+
 	print("UI_SMOKE_PASS=" + JSON.stringify(checks))
 	quit(0)

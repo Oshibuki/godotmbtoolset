@@ -31,6 +31,45 @@ public sealed class MapProject
         return Model.Terrain;
     }
     public SceneValidation Validate(long expectedRevision) => Load(expectedRevision).Scene.Validation;
+    public ImmutableArray<HistoryEntry> ReadHistory(long? expectedRevision = null, long? revision = null, int limit = 200)
+    {
+        var state = Load(expectedRevision);
+        var head = state.Scene.Revision;
+        long target = revision ?? head;
+        if (target < 0 || target > head) throw new StaleRevisionException(target, head);
+        var kindById = state.Scene.Objects.ToDictionary(o => o.Id, o => o.Kind);
+        var positionById = state.Scene.Objects.ToDictionary(o => o.Id, o => o.Position);
+        var result = new List<HistoryEntry>();
+        var sourceMoves = new Dictionary<long, List<HistoryMove>>();
+        foreach (var entry in state.Journal.Entries)
+        {
+            if (entry.Revision > target) break;
+            List<HistoryMove> moves;
+            if (entry.UndoOf is long undoTarget)
+            {
+                moves = new List<HistoryMove>();
+                foreach (var move in sourceMoves[undoTarget])
+                {
+                    moves.Add(new HistoryMove(move.ObjectId, move.Kind, move.After, move.Before));
+                    positionById[move.ObjectId] = move.Before;
+                }
+            }
+            else
+            {
+                moves = new List<HistoryMove>();
+                foreach (var move in entry.Moves)
+                {
+                    var before = positionById[move.ObjectId];
+                    moves.Add(new HistoryMove(move.ObjectId, kindById[move.ObjectId].ToString(), before, move.Position));
+                    positionById[move.ObjectId] = move.Position;
+                }
+            }
+            sourceMoves[entry.Revision] = moves;
+            result.Add(new HistoryEntry(entry.Revision, entry.BeforeHash, entry.AfterHash, entry.UndoOf, moves.ToImmutableArray()));
+            if (result.Count >= limit) break;
+        }
+        return result.ToImmutableArray();
+    }
     public byte[] Serialize(long expectedRevision) => Model.Serialize(Load(expectedRevision).Scene);
 
     public SceneTransaction Begin(long expectedRevision) =>
@@ -55,6 +94,36 @@ public sealed class MapProject
         if (!state.Undo.TryPeek(out var top))
             throw new InvalidOperationException("Nothing to undo.");
         return Publish(state, top.Before, [], top.Revision);
+    }
+
+    public SceneSnapshot Redo(long expectedRevision)
+    {
+        using var writer = store.LockWriter();
+        var state = Load(expectedRevision);
+        var entries = state.Journal.Entries;
+        if (entries.IsEmpty || entries[^1].UndoOf is not long target)
+            throw new InvalidOperationException("Nothing to redo.");
+        // Walk the UndoOf chain to the nearest original commit (undo entries store no moves).
+        var commit = target;
+        while (entries.FirstOrDefault(e => e.Revision == commit) is { } current && current.UndoOf is { } deeper)
+            commit = deeper;
+        var undone = entries.FirstOrDefault(e => e.Revision == commit)
+            ?? throw new InvalidOperationException("Redo target is missing from the journal.");
+        var moves = undone.Moves;
+        if (moves.IsEmpty) throw new InvalidOperationException("Redo target has no moves to re-apply.");
+        var candidate = Model.Apply(state.Scene, moves);
+        return Publish(state, candidate, moves, null);
+    }
+
+    public Guid Savepoint(long expectedRevision, PropMove move)
+    {
+        using var writer = store.LockWriter();
+        var state = Load(expectedRevision);
+        var candidate = Model.Apply(state.Scene, [move]);
+        var point = new Checkpoint(Guid.NewGuid(), Guid.NewGuid(), state.Scene.Revision,
+            candidate.ContentHash, [move]);
+        store.Publish(state.Journal with { Savepoints = state.Journal.Savepoints.Add(point) });
+        return point.Id;
     }
 
     internal SceneSnapshot Preview(SceneTransaction tx, PropMove move)

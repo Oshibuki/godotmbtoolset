@@ -35,12 +35,16 @@ if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project);
                 return ReadObjects(args);
             case "read_delta":
                 return ReadDelta(args);
+            case "history":
+                return ReadHistory(args);
             case "terrain":
                 return ReadTerrain(args);
             case "resources":
                 return ReadResources(args);
             case "mesh":
                 return ReadMesh(args);
+            case "resume":
+                return Resume(args.Identifier("savepoint_id"), args.Revision());
         }
 
         var revision = args.Revision();
@@ -74,6 +78,10 @@ if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project);
                 return Close(pending.Transaction.Commit());
             case "undo":
                 return Close(project.Undo(revision));
+            case "redo":
+                return Close(project.Redo(revision));
+            case "savepoint":
+                return Savepoint(revision, args.Identifier("object_id"), args.Position());
             case "export":
                 return exporter.Publish(revision);
             default:
@@ -157,6 +165,37 @@ if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project);
             since_revision = since, scene.Revision, scene.ContentHash, scene.Validation,
             total = objects.Length, offset, limit, objects = page.Items,
             deleted_object_ids = Array.Empty<Guid>(), has_more = page.HasMore, next_offset = page.NextOffset
+        };
+    }
+
+    private object ReadHistory(JsonElement args)
+    {
+        var expected = args.ExpectedRevision();
+        long? revision = null;
+        if (args.TryGetProperty("revision", out var target))
+        {
+            if (target.ValueKind != JsonValueKind.Number || !target.TryGetInt64(out var value) || value < 0)
+                throw RpcError.InvalidParams();
+            revision = value;
+        }
+        var limit = args.Limit();
+        var (scene, _) = ReadCommitted();
+        CheckExpected(scene, expected);
+        var entries = project.ReadHistory(scene.Revision, revision, limit);
+        return new
+        {
+            revision = scene.Revision, content_hash = scene.ContentHash, total = entries.Length, limit,
+            entries = entries.Select(entry => new
+            {
+                revision = entry.Revision, before_hash = entry.BeforeHash, after_hash = entry.AfterHash,
+                undo_of = entry.UndoOf,
+                moves = entry.Moves.Select(move => new
+                {
+                    object_id = move.ObjectId, kind = move.Kind,
+                    before = new { move.Before.X, move.Before.Y, move.Before.Z },
+                    after = new { move.After.X, move.After.Y, move.After.Z },
+                }),
+            }),
         };
     }
 
@@ -305,6 +344,38 @@ if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project);
             transaction.Dispose();
             throw;
         }
+    }
+
+    private object Resume(Guid savepoint, long revision)
+    {
+        var transaction = project.Resume(savepoint, revision);
+        try
+        {
+            var candidate = transaction.Candidate;
+            return new
+            {
+                savepoint_id = savepoint, revision = candidate.Revision,
+                content_hash = candidate.ContentHash, validation = candidate.Validation,
+                object_count = candidate.Objects.Length,
+            };
+        }
+        finally { transaction.Dispose(); }
+    }
+
+    private object Savepoint(long revision, Guid objectId, NativePosition position)
+    {
+        var scene = project.Read(revision);
+        var match = scene.Objects.FirstOrDefault(o => o.Id == objectId)
+            ?? throw new ToolFailure("unknown_object");
+        if (match.Kind != ObjectKind.Prop) throw new ToolFailure("invalid_operation");
+        var id = project.Savepoint(revision, new PropMove(objectId, position));
+        var candidate = project.Read(revision);
+        return new
+        {
+            savepoint_id = id, revision = candidate.Revision,
+            content_hash = candidate.ContentHash, validation = candidate.Validation,
+            object_count = candidate.Objects.Length,
+        };
     }
 
     private object Close(SceneSnapshot committed)

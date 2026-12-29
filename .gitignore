@@ -3,3 +3,5 @@ __pycache__/
 HANDOFF.md
 /.temp/
 .godot/
+src/*/bin/
+src/*/obj/

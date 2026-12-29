@@ -26,8 +26,9 @@ INITIALIZE = {
     "clientInfo": {"name": "godot-map-prototype", "version": "1"},
 }
 MCP_TOOLS = [
-    "commit", "export", "mesh", "preview", "read", "read_delta", "read_objects",
-    "resources", "terrain", "undo", "validate",
+    "catalog", "commit", "decode_terrain", "export", "history", "inspect", "mesh", "preview",
+    "probe", "read", "read_delta", "read_objects", "redo", "resources", "resume", "risk_report",
+    "savepoint", "terrain", "undo", "validate",
 ]
 NATIVE_SOURCE_SHA = "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f"
 PAGE_LIMIT = 200
@@ -301,8 +302,9 @@ def module_root_for(source):
 
 
 def texture_cache_dir(project):
-    key = hashlib.sha256(str(Path(project).resolve()).encode("utf-8")).hexdigest()[:16]
-    return Path(tempfile.gettempdir()) / "godotmbtoolset-textures" / key
+    """Derive a stable, project-specific texture cache directory on persistent storage."""
+    project_hash = hashlib.sha256(str(Path(project).resolve()).encode("utf-8")).hexdigest()[:16]
+    return Path.home() / ".cache" / "godotmbtoolset" / "textures" / project_hash
 
 
 def convert_dds_to_png(source_path, png_path):
@@ -537,6 +539,7 @@ def snapshot_from_session(session, project, source_path):
     if len({item["id"] for item in objects}) != len(objects):
         raise BackendError("inconsistent_read", "Paginated objects contain duplicate stable IDs.")
     terrain_data = terrain_from_session(session, revision, content_hash)
+    history_data = history_from_session(session, revision, content_hash)
     module_meta, objects, models = resources_from_session(session, project, source_path, revision, content_hash, objects)
     source_file = Path(project) / "source.sco"
     source_sha = digest_file(source_file)
@@ -562,7 +565,23 @@ def snapshot_from_session(session, project, source_path):
         "objects": objects,
         "models": models,
         "resources": module_meta,
+        "history": history_data,
         "pagination": {"limit": PAGE_LIMIT, "pages": pages},
+    }
+
+
+def history_from_session(session, revision, content_hash, limit=50):
+    """Read a bounded, revision-aware change list (one entry per journal revision)."""
+    result = session.call_tool("history", {
+        "expected_revision": revision, "limit": limit,
+    })
+    if result["revision"] != revision or result["content_hash"] != content_hash:
+        raise BackendError("inconsistent_read", "History revision/hash does not match the summary.")
+    return {
+        "revision": revision,
+        "content_hash": content_hash,
+        "total": result["total"],
+        "entries": result["entries"],
     }
 
 
@@ -587,7 +606,30 @@ def command_init(options, project, source):
         snapshot = snapshot_from_session(session, project, source)
     if snapshot["source"]["sha256"] != original_sha:
         raise BackendError("source_mismatch", "Imported source hash does not match the requested SCO.")
+    _record_recent(str(Path(project).resolve()), snapshot["source"]["name"], snapshot["source"]["sha256"])
     return {"snapshot": snapshot}
+
+
+def _record_recent(project_path, name, sha):
+    path = recent_registry_path()
+    entries = []
+    if path.is_file():
+        try:
+            stored = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(stored, list):
+                entries = [e for e in stored if isinstance(e, dict)]
+        except (OSError, json.JSONDecodeError):
+            entries = []
+    entries = [e for e in entries if e.get("path") != project_path]
+    entries.insert(0, {"path": project_path, "name": name, "sha256": sha})
+    entries = entries[:20]
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_name(path.name + f".tmp-{os.getpid()}")
+        temporary.write_text(json.dumps(entries, indent=2), encoding="utf-8")
+        os.replace(temporary, path)
+    except OSError:
+        pass
 
 
 def command_snapshot(options, project, source):
@@ -664,6 +706,54 @@ def command_commit_move(options, project, source):
         }
 
 
+def command_preview_move(options, project, source):
+    """Validate an absolute prop move as a real MapCore preview without committing.
+
+    Opens one MCP session, calls the bounded preview tool, and returns the candidate
+    snapshot identity; the preview is discarded when the session closes, so this is a
+    read-only preview check. The commit path (commit-move) previews and commits atomically.
+    """
+    if not all(math.isfinite(value) for value in (options.x, options.y, options.z)):
+        raise BackendError("invalid_position", "The preview position must be finite.")
+    try:
+        object_id = str(uuid.UUID(options.object_id))
+    except (ValueError, AttributeError):
+        raise BackendError("invalid_object_id", "The selected object ID is not a valid UUID.")
+    if object_id == str(uuid.UUID(int=0)):
+        raise BackendError("invalid_object_id", "The selected object ID is empty.")
+    with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
+        session.initialize()
+        scene = session.call_tool("read")
+        revision = scene["revision"]
+        owner = scene["session_id"]
+        lookup = session.call_tool("read_objects", {
+            "object_ids": [object_id], "limit": 1, "expected_revision": revision,
+        })
+        if not lookup["objects"]:
+            raise BackendError("unknown_object", "The selected object does not exist in this project.")
+        selected = lookup["objects"][0]
+        if selected["kind"] != "Prop":
+            raise BackendError("invalid_operation", "Only Prop objects can be moved.")
+        requested = {"x": options.x, "y": options.y, "z": options.z}
+        if not all(math.isfinite(value) for value in requested.values()):
+            raise BackendError("invalid_position", "The preview position is not finite.")
+        preview = session.call_tool("preview", {
+            "session_id": owner, "expected_revision": revision, "object_id": object_id,
+            "position": requested,
+        })
+    return {
+        "object_id": object_id,
+        "kind": selected["kind"],
+        "position_before": selected["position"],
+        "position_requested": requested,
+        "preview_id": preview["preview_id"],
+        "preview_revision": preview["revision"],
+        "preview_hash": preview["content_hash"],
+        "preview_validation": preview["validation"],
+        "flow": "preview-only check; discard on session close; commit via commit-move",
+    }
+
+
 def command_undo(options, project, source):
     with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
         session.initialize()
@@ -690,6 +780,194 @@ def command_undo(options, project, source):
                 "mcp_session": owner,
             },
         }
+
+
+def command_redo(options, project, source):
+    with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
+        session.initialize()
+        scene = session.call_tool("read")
+        owner = scene["session_id"]
+        revision = scene["revision"]
+        try:
+            redone = session.call_tool("redo", {
+                "session_id": owner, "expected_revision": revision,
+            })
+        except ToolError as error:
+            if error.detail.get("mcp_code") == "invalid_operation":
+                raise BackendError("no_redo", "Nothing to redo.", tool="redo", mcp_code="invalid_operation")
+            raise
+        snapshot = snapshot_from_session(session, project, source)
+        return {
+            "snapshot": snapshot,
+            "result": {
+                "revision_before": revision,
+                "revision_after": snapshot["revision"],
+                "content_hash_before": scene["content_hash"],
+                "content_hash_after": snapshot["content_hash"],
+                "redone": redone,
+                "mcp_session": owner,
+            },
+        }
+
+
+def command_list_runs(options, project, source):
+    """Read-only listing of this private project's published staged runs.
+
+    Only staging-* directories are listed; hidden pending directories and any
+    path outside the project are excluded. Each entry reports the recorded
+    revision/hash/validation/gates and the on-disk staged path honestly.
+    """
+    project_root = Path(project).resolve()
+    runs = []
+    for staging in sorted(project_root.glob("staging-*")):
+        if not staging.is_dir() or staging.is_symlink():
+            continue
+        manifest_path = staging / "validation.json"
+        if not manifest_path.is_file() or manifest_path.is_symlink():
+            continue
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        artifact = str(manifest.get("artifact", ""))
+        staged = staging / artifact
+        runs.append({
+            "run_id": str(manifest.get("run_id", staging.name)),
+            "revision": manifest.get("revision"),
+            "content_hash": manifest.get("content_hash", ""),
+            "artifact": artifact,
+            "staged_sha256": manifest.get("staged_sha256", ""),
+            "validation": manifest.get("validation", {}),
+            "gates": manifest.get("gates", {}),
+            "staged_path": str(staged) if staged.is_file() else "",
+            "staging_dir": str(staging),
+            "manifest_present": True,
+        })
+    return {"runs": runs, "project": str(project_root)}
+
+
+def command_revalidate_run(options, project, source):
+    """Revalidate an existing staged run by confirming its on-disk files still match
+    the recorded revision, hash and manifest. This is a read-only disk check; it does
+    not re-export and does not couple to the current scene revision."""
+    run_id = options.run_id
+    project_root = Path(project).resolve()
+    staging = project_root / ("staging-" + str(uuid.UUID(run_id)))
+    if staging.parent != project_root or not staging.is_dir():
+        raise BackendError("run_missing", "The staged run does not exist in this project.")
+    manifest_path = staging / "validation.json"
+    if not manifest_path.is_file():
+        raise BackendError("manifest_missing", "The staged validation manifest is missing.")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        raise BackendError("manifest_invalid", "The staged validation manifest is unreadable.")
+    artifact = str(manifest.get("artifact", ""))
+    staged = staging / artifact
+    if not staged.is_file():
+        raise BackendError("artifact_missing", "The staged SCO artifact is missing.")
+    on_disk_sha = digest_file(staged)
+    matches = (
+        on_disk_sha == manifest.get("staged_sha256", "")
+        and manifest.get("revision") is not None
+        and manifest.get("run_id") == run_id
+        and (staging / "validation.json").is_file()
+    )
+    return {
+        "run_id": run_id,
+        "validated": matches,
+        "matches": matches,
+        "on_disk_sha256": on_disk_sha,
+        "manifest_sha256": manifest.get("staged_sha256", ""),
+        "manifest": manifest,
+    }
+
+
+def command_import(options, project, source):
+    """Create a fresh private project from a chosen source SCO (read-only source).
+
+    The source is never written; a new private random project directory is created
+    and the full snapshot is read back. Returns the new project path and snapshot.
+    """
+    if not source:
+        raise BackendError("missing_source", "The import command requires --source SCO.")
+    if not source.is_file():
+        raise BackendError("missing_source", "The source SCO does not exist or is not readable.")
+    if project.exists():
+        raise BackendError("project_exists", "The target project directory already exists.")
+    return command_init(options, project, source)
+
+
+def recent_registry_path():
+    return Path.home() / ".cache" / "godotmbtoolset" / "recent-projects.json"
+
+
+def command_recent(_options, _project, _source):
+    """List recent private MapCore project directories (read-only registry)."""
+    path = recent_registry_path()
+    entries = []
+    if path.is_file():
+        try:
+            stored = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(stored, list):
+                entries = [e for e in stored if isinstance(e, dict)]
+        except (OSError, json.JSONDecodeError):
+            entries = []
+    return {"recent": entries, "registry": str(path)}
+
+
+def command_savepoint(options, project, source):
+    """Create a persistent savepoint from a real MapCore preview transaction."""
+    if not all(math.isfinite(value) for value in (options.x, options.y, options.z)):
+        raise BackendError("invalid_position", "The savepoint position must be finite.")
+    try:
+        object_id = str(uuid.UUID(options.object_id))
+    except (ValueError, AttributeError):
+        raise BackendError("invalid_object_id", "The object ID is not a valid UUID.")
+    if object_id == str(uuid.UUID(int=0)):
+        raise BackendError("invalid_object_id", "The object ID is empty.")
+    with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
+        session.initialize()
+        scene = session.call_tool("read")
+        revision = scene["revision"]
+        owner = scene["session_id"]
+        lookup = session.call_tool("read_objects", {
+            "object_ids": [object_id], "limit": 1, "expected_revision": revision,
+        })
+        if not lookup["objects"]:
+            raise BackendError("unknown_object", "The object does not exist in this project.")
+        if lookup["objects"][0]["kind"] != "Prop":
+            raise BackendError("invalid_operation", "Only Prop objects can be previewed for a savepoint.")
+        point = session.call_tool("savepoint", {
+            "session_id": owner, "expected_revision": revision,
+            "object_id": object_id, "position": {"x": options.x, "y": options.y, "z": options.z},
+        })
+    return {"snapshot": None, "result": {
+        "savepoint_id": point["savepoint_id"], "revision": revision,
+        "candidate_hash": point["content_hash"], "validated": point["validation"],
+        "flow": "savepoint created; resume via resume --savepoint-id",
+    }}
+
+
+def command_resume(options, project, source):
+    """Resume a persistent savepoint as a read-only candidate snapshot."""
+    try:
+        savepoint_id = str(uuid.UUID(options.savepoint_id))
+    except (ValueError, AttributeError):
+        raise BackendError("invalid_savepoint", "The savepoint ID is not a valid UUID.")
+    with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
+        session.initialize()
+        scene = session.call_tool("read")
+        revision = scene["revision"]
+        resumed = session.call_tool("resume", {
+            "expected_revision": revision, "savepoint_id": savepoint_id,
+        })
+    return {"snapshot": None, "result": {
+        "savepoint_id": resumed["savepoint_id"], "candidate_revision": resumed["revision"],
+        "candidate_hash": resumed["content_hash"], "validated": resumed["validation"],
+        "object_count": resumed["object_count"],
+        "flow": "resume inspected the savepoint candidate; no canonical mutation",
+    }}
 
 
 def command_export(options, project, source):
@@ -759,13 +1037,31 @@ def build_parser():
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
     commands.add_parser("init", help="Create a fresh random project via MCP --import and fetch the full snapshot")
     commands.add_parser("snapshot", help="Read a bounded, paginated snapshot in a fresh MCP session")
+    commands.add_parser("recent", help="List recent private MapCore project directories (read-only)")
+    commands.add_parser("import", help="Create a fresh private project from a chosen source SCO")
     move = commands.add_parser("commit-move", help="Preview then commit an offset move for one Prop in one session")
     move.add_argument("--object-id", required=True, help="Stable object UUID from the snapshot")
     move.add_argument("--dx", type=float, default=0.0, help="Native X offset (default 0)")
     move.add_argument("--dy", type=float, default=0.0, help="Native Y offset (default 0)")
     move.add_argument("--dz", type=float, default=0.0, help="Native Z offset (default 0)")
+    preview_move = commands.add_parser("preview-move", help="Validate an absolute Prop move as a real MapCore preview without committing")
+    preview_move.add_argument("--object-id", required=True, help="Stable object UUID from the snapshot")
+    preview_move.add_argument("--x", type=float, required=True, help="Native X target")
+    preview_move.add_argument("--y", type=float, required=True, help="Native Y target")
+    preview_move.add_argument("--z", type=float, required=True, help="Native Z target")
+    savepoint = commands.add_parser("savepoint", help="Create a persistent savepoint from a real MapCore preview")
+    savepoint.add_argument("--object-id", required=True, help="Stable Prop UUID")
+    savepoint.add_argument("--x", type=float, required=True, help="Native X")
+    savepoint.add_argument("--y", type=float, required=True, help="Native Y")
+    savepoint.add_argument("--z", type=float, required=True, help="Native Z")
+    resume = commands.add_parser("resume", help="Resume a persistent savepoint as a read-only candidate")
+    resume.add_argument("--savepoint-id", required=True, help="Savepoint UUID")
     commands.add_parser("undo", help="Undo the latest remaining commit through MCP")
+    commands.add_parser("redo", help="Redo the latest undone commit through MCP")
     commands.add_parser("export", help="Export and validate the staged SCO through MCP")
+    list_runs = commands.add_parser("list-runs", help="List this private project's published staged runs (read-only)")
+    revalidate = commands.add_parser("revalidate-run", help="Revalidate an existing staged run through MCP")
+    revalidate.add_argument("--run-id", required=True, help="Staged run UUID")
     return parser
 
 
@@ -777,8 +1073,16 @@ def main():
         "init": command_init,
         "snapshot": command_snapshot,
         "commit-move": command_commit_move,
+        "preview-move": command_preview_move,
         "undo": command_undo,
+        "redo": command_redo,
         "export": command_export,
+        "list-runs": command_list_runs,
+        "revalidate-run": command_revalidate_run,
+        "savepoint": command_savepoint,
+        "resume": command_resume,
+        "import": command_import,
+        "recent": command_recent,
     }
     try:
         body = handlers[options.command](options, project, source)

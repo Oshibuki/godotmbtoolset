@@ -98,6 +98,7 @@ var terrain_root: Node3D
 var terrain_mesh_instance: MeshInstance3D
 var terrain_mesh_present := false
 var object_root: Node3D
+var entry_points_root: Node3D
 var ground_node: MeshInstance3D
 var grid_node: MeshInstance3D
 var axes_root: Node3D
@@ -178,11 +179,55 @@ var search_page_ids: Array = []
 const SEARCH_PAGE_SIZE := 20
 var sel_y_value: Label
 var sel_z_value: Label
+var sel_name_value: Label
+var sel_entry_no_value: Label
+var sel_menu_entry_no_value: Label
+var sel_rotation_value: Label
+var sel_scale_value: Label
+var preflight_findings: ItemList
+var preflight_summary: Label
+var change_list: ItemList
+var change_summary: Label
+var history_list: ItemList
+var history_summary: Label
+var export_center_list: ItemList
+var export_center_summary: Label
+var savepoint_id_input: LineEdit
+var savepoint_status: Label
+var import_source_input: LineEdit
+var import_status: Label
+var recent_list: ItemList
+var _staged_runs: Array = []
 var status_label: Label
 var export_label: Label
 var spin_x: SpinBox
 var spin_y: SpinBox
 var spin_z: SpinBox
+
+# Ground-plane Prop drag state (presentation-only until commit).
+var snap_select: OptionButton
+var pending_drag_label: Label
+var drag_root: Node3D
+var drag_ghost: MeshInstance3D
+var drag_arrow: MeshInstance3D
+var dragging := false
+var drag_start_native := Vector2.ZERO
+var drag_pending_native := Vector2.ZERO
+var pending_preview_hash := ""
+var pending_preview_valid := false
+var pending_preview_checked := false
+
+# Layer toggles (presentation-only) and the top-down mini-map overlay.
+var layer_checks: Dictionary = {}
+var layer_state: Dictionary = {
+	"terrain": true, "props": true, "plants": true, "entries": true,
+	"ai_mesh": true, "entry_points": true,
+}
+var minimap: Control = null
+var ai_mesh_summary: Dictionary = {}
+var ai_mesh_available := false
+var ai_mesh_diagnostic := ""
+var minimap_dirty := true
 
 
 func _ready() -> void:
@@ -487,6 +532,33 @@ func _build_viewport(body: HBoxContainer) -> void:
 		11, C_TEXT))
 	_ignore_mouse_recursive(overlay)
 
+	_build_minimap(stack)
+
+
+func _build_minimap(stack: Control) -> void:
+	var panel := _panel(Color(0.035, 0.06, 0.09, 0.92), C_BORDER, 8, 2)
+	panel.anchor_left = 1.0
+	panel.anchor_right = 1.0
+	panel.anchor_top = 1.0
+	panel.anchor_bottom = 1.0
+	panel.offset_left = -202
+	panel.offset_right = -8
+	panel.offset_top = -202
+	panel.offset_bottom = -8
+	stack.add_child(panel)
+	var host := MarginContainer.new()
+	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	host.add_theme_constant_override("margin_left", 4)
+	host.add_theme_constant_override("margin_right", 4)
+	host.add_theme_constant_override("margin_top", 4)
+	host.add_theme_constant_override("margin_bottom", 4)
+	panel.add_child(host)
+	minimap = Control.new()
+	var script := load("res://minimap.gd")
+	minimap.set_script(script)
+	host.add_child(minimap)
+	minimap.jump_requested.connect(_on_minimap_jump)
+
 
 func _add_legend_item(parent: HBoxContainer, color: Color, text: String) -> void:
 	var row := HBoxContainer.new()
@@ -527,11 +599,18 @@ func _build_side_panel(body: HBoxContainer) -> void:
 	margin.add_child(col)
 
 	_build_banner(col)
+	_build_layer_toggles(col)
 	_build_scene_section(col)
+	_build_preflight_section(col)
+	_build_change_list_section(col)
+	_build_history_section(col)
 	_build_search_section(col)
 	_build_selection_section(col)
 	_build_edit_section(col)
 	_build_status_section(col)
+	_build_export_center_section(col)
+	_build_savepoint_section(col)
+	_build_import_section(col)
 
 
 func _build_banner(parent: VBoxContainer) -> void:
@@ -552,6 +631,39 @@ func _build_banner(parent: VBoxContainer) -> void:
 		11, Color("#ddcfc0")))
 
 
+func _build_layer_toggles(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("LAYERS  (presentation-only toggles)", C_CYAN))
+	var card := _panel(C_PANEL_2, Color("#2a425a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	card.add_child(col)
+	var toggles: Array = [
+		["terrain", "Terrain heightfield"],
+		["props", "Props (BRF/placeholder)"],
+		["plants", "Plants"],
+		["entries", "Entries"],
+		["ai_mesh", "AI mesh"],
+		["entry_points", "Entry points"],
+	]
+	for entry in toggles:
+		var key: String = str(entry[0])
+		var label: String = str(entry[1])
+		var checkbox := CheckBox.new()
+		checkbox.text = label
+		checkbox.button_pressed = bool(layer_state.get(key, true))
+		checkbox.toggled.connect(_on_layer_toggled.bind(key))
+		col.add_child(checkbox)
+		layer_checks[key] = checkbox
+	_apply_layer_visibility()
+
+
+func _on_layer_toggled(pressed: bool, key: String) -> void:
+	layer_state[key] = pressed
+	_apply_layer_visibility()
+
+
 func _build_scene_section(parent: VBoxContainer) -> void:
 	parent.add_child(_section_header("SCENE STATE  (MapCore via MCP)", C_ACCENT))
 	var grid := VBoxContainer.new()
@@ -565,6 +677,209 @@ func _build_scene_section(parent: VBoxContainer) -> void:
 	revision_label = _info_row(grid, "REVISION", "--")
 	hash_label = _info_row(grid, "CONTENT HASH", "--")
 	validation_label = _info_row(grid, "VALIDATION", "--")
+
+
+func _build_preflight_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("PREFLIGHT  (read-only export eligibility)", C_ORANGE))
+	var card := _panel(Color("#0b1622"), Color("#5a3a1a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	preflight_summary = _wrap_label("Preflight: evaluating...", 11, C_MUTED, true)
+	col.add_child(preflight_summary)
+	preflight_findings = ItemList.new()
+	preflight_findings.custom_minimum_size = Vector2(0, 120)
+	preflight_findings.select_mode = ItemList.SELECT_SINGLE
+	preflight_findings.item_selected.connect(_on_preflight_finding_selected)
+	col.add_child(preflight_findings)
+
+
+func _on_preflight_finding_selected(index: int) -> void:
+	if preflight_findings == null:
+		return
+	var code := str(preflight_findings.get_item_metadata(index))
+	if code == "":
+		return
+	if code.begins_with("terrain:"):
+		_set_status("Preflight finding: %s | terrain overlay selected for review; no canonical mutation." % code, C_ORANGE)
+		return
+	_auto_select_diagnostic(code)
+
+
+func _build_change_list_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("CHANGE LIST  (revision diff, read-only)", C_GREEN))
+	var card := _panel(Color("#0b1622"), Color("#28443a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	change_summary = _wrap_label("Change list: loading...", 11, C_MUTED, true)
+	col.add_child(change_summary)
+	change_list = ItemList.new()
+	change_list.custom_minimum_size = Vector2(0, 110)
+	change_list.select_mode = ItemList.SELECT_SINGLE
+	change_list.item_selected.connect(_on_change_list_selected)
+	col.add_child(change_list)
+
+
+func _build_history_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("HISTORY  (revisions, view/jump)", C_ACCENT))
+	var card := _panel(Color("#0b1622"), Color("#22364b"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	history_summary = _wrap_label("History: loading...", 11, C_MUTED, true)
+	col.add_child(history_summary)
+	history_list = ItemList.new()
+	history_list.custom_minimum_size = Vector2(0, 96)
+	history_list.select_mode = ItemList.SELECT_SINGLE
+	history_list.item_selected.connect(_on_history_selected)
+	col.add_child(history_list)
+
+
+func _on_history_selected(index: int) -> void:
+	if history_list == null:
+		return
+	var revision := int(history_list.get_item_metadata(index))
+	var entry := _history_entry_for(revision)
+	if entry.is_empty():
+		return
+	var moves_value: Variant = entry.get("moves", [])
+	var moves: Array = moves_value if typeof(moves_value) == TYPE_ARRAY else []
+	if moves.is_empty():
+		_set_status("History jump: revision %d | no position changes (inspection only, no canonical mutation)." % revision, C_MUTED)
+		return
+	var first_move: Dictionary = moves[0]
+	var object_id := str(first_move.get("object_id", ""))
+	if object_id != "":
+		_select_object(object_id)
+	_focus_selected()
+	_set_status("History jump: revision %d | inspection view only, no canonical mutation (revision %d, hash %s)." % [
+		revision, revision, _short_hash()], C_MUTED)
+
+
+func _history_entry_for(revision: int) -> Dictionary:
+	var history_value: Variant = snapshot.get("history", {})
+	if typeof(history_value) != TYPE_DICTIONARY:
+		return {}
+	var entries_value: Variant = (history_value as Dictionary).get("entries", [])
+	if typeof(entries_value) != TYPE_ARRAY:
+		return {}
+	for entry_value in entries_value:
+		if typeof(entry_value) == TYPE_DICTIONARY and int((entry_value as Dictionary).get("revision", -1)) == revision:
+			return entry_value
+	return {}
+
+
+func _on_change_list_selected(index: int) -> void:
+	if change_list == null:
+		return
+	var entry := _current_history_entry()
+	if entry.is_empty():
+		return
+	var moves_value: Variant = entry.get("moves", [])
+	if typeof(moves_value) != TYPE_ARRAY:
+		return
+	var moves: Array = moves_value
+	if index < 0 or index >= moves.size():
+		return
+	var move: Dictionary = moves[index]
+	var object_id := str(move.get("object_id", ""))
+	if object_id != "":
+		_select_object(object_id)
+	_focus_selected()
+
+
+func _current_history_entry() -> Dictionary:
+	var history_value: Variant = snapshot.get("history", {})
+	if typeof(history_value) != TYPE_DICTIONARY:
+		return {}
+	var history: Dictionary = history_value
+	var entries_value: Variant = history.get("entries", [])
+	if typeof(entries_value) != TYPE_ARRAY or entries_value.is_empty():
+		return {}
+	var entries: Array = entries_value
+	for entry_value in entries:
+		if typeof(entry_value) == TYPE_DICTIONARY and int((entry_value as Dictionary).get("revision", -1)) == revision:
+			return entry_value
+	return {}
+
+
+func _refresh_change_list() -> void:
+	if change_list == null or change_summary == null:
+		return
+	change_list.clear()
+	var entry := _current_history_entry()
+	if entry.is_empty():
+		change_summary.text = "Change list: revision %d has no recorded moves yet (clean or initial state)." % revision
+		change_summary.add_theme_color_override("font_color", C_MUTED)
+		return
+	var moves_value: Variant = entry.get("moves", [])
+	var moves: Array = moves_value if typeof(moves_value) == TYPE_ARRAY else []
+	if moves.is_empty():
+		change_summary.text = "Change list: revision %d records no position changes (e.g. an undo)." % revision
+		change_summary.add_theme_color_override("font_color", C_MUTED)
+		return
+	for move_value in moves:
+		if typeof(move_value) != TYPE_DICTIONARY:
+			continue
+		var move: Dictionary = move_value
+		var object_id := str(move.get("object_id", ""))
+		var kind := str(move.get("kind", ""))
+		var before: Dictionary = move.get("before", {}) if typeof(move.get("before", {})) == TYPE_DICTIONARY else {}
+		var after: Dictionary = move.get("after", {}) if typeof(move.get("after", {})) == TYPE_DICTIONARY else {}
+		var text := "%s  |  %s\n  before (%.2f, %.2f, %.2f) -> after (%.2f, %.2f, %.2f)" % [
+			object_id.substr(0, 8), kind,
+			float(before.get("x", 0.0)), float(before.get("y", 0.0)), float(before.get("z", 0.0)),
+			float(after.get("x", 0.0)), float(after.get("y", 0.0)), float(after.get("z", 0.0)),
+		]
+		var index := change_list.add_item(text)
+		change_list.set_item_metadata(index, object_id)
+	change_summary.text = "Change list: revision %d | %d moved stable ID(s) | click a row to focus the object" % [
+		revision, moves.size()]
+	change_summary.add_theme_color_override("font_color", C_GREEN)
+
+
+func _refresh_history() -> void:
+	if history_list == null or history_summary == null:
+		return
+	history_list.clear()
+	var history_value: Variant = snapshot.get("history", {})
+	var entries: Array = []
+	if typeof(history_value) == TYPE_DICTIONARY:
+		entries = (history_value as Dictionary).get("entries", [])
+	if entries.is_empty():
+		history_summary.text = "History: no journal entries yet (revision %d, clean state)." % revision
+		history_summary.add_theme_color_override("font_color", C_MUTED)
+		return
+	for entry_value in entries:
+		if typeof(entry_value) != TYPE_DICTIONARY:
+			continue
+		var entry: Dictionary = entry_value
+		var rev := int(entry.get("revision", 0))
+		var undo_of: Variant = entry.get("undo_of", null)
+		var moves_value: Variant = entry.get("moves", [])
+		var move_count := 0
+		if typeof(moves_value) == TYPE_ARRAY:
+			move_count = (moves_value as Array).size()
+		var label := "rev %d" % rev
+		if undo_of != null:
+			label += "  (undo of rev %d)" % int(undo_of)
+		elif move_count > 0:
+			label += "  | %d move(s)" % move_count
+		else:
+			label += "  | no moves"
+		if rev == revision:
+			label += "  <- current"
+		var index := history_list.add_item(label)
+		history_list.set_item_metadata(index, rev)
+	history_summary.text = "History: %d revision(s) | click to inspect/jump (view-only)" % entries.size()
+	history_summary.add_theme_color_override("font_color", C_ACCENT)
 
 
 func _info_row(parent: VBoxContainer, caption: String, value: String) -> Label:
@@ -695,6 +1010,15 @@ func _build_selection_section(parent: VBoxContainer) -> void:
 	sel_y_value = _coord_cell(xyz, "Native Y")
 	sel_z_value = _coord_cell(xyz, "Native Z")
 
+	var detail := VBoxContainer.new()
+	detail.add_theme_constant_override("separation", 2)
+	col.add_child(detail)
+	sel_name_value = _detail_row(detail, "Name")
+	sel_entry_no_value = _detail_row(detail, "EntryNo")
+	sel_menu_entry_no_value = _detail_row(detail, "MenuEntryNo")
+	sel_rotation_value = _detail_row(detail, "Rotation (3x3)")
+	sel_scale_value = _detail_row(detail, "Scale (x,y,z)")
+
 	var hint := HBoxContainer.new()
 	hint.add_theme_constant_override("separation", 8)
 	parent.add_child(hint)
@@ -726,6 +1050,19 @@ func _coord_cell(parent: HBoxContainer, caption: String) -> Label:
 	return value
 
 
+func _detail_row(parent: VBoxContainer, caption: String) -> Label:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	parent.add_child(row)
+	var key := _label(caption, 10, C_MUTED)
+	key.custom_minimum_size = Vector2(92, 0)
+	row.add_child(key)
+	var val := _wrap_label("--", 11, C_TEXT, true)
+	val.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(val)
+	return val
+
+
 func _build_edit_section(parent: VBoxContainer) -> void:
 	parent.add_child(_section_header("EDIT  (real preview -> commit via MCP)", C_ORANGE))
 
@@ -735,6 +1072,23 @@ func _build_edit_section(parent: VBoxContainer) -> void:
 	spin_x = _offset_cell(offsets, "dX (native X)")
 	spin_y = _offset_cell(offsets, "dY (native Y)")
 	spin_z = _offset_cell(offsets, "dZ (native Z height)")
+
+	var drag_row := HBoxContainer.new()
+	drag_row.add_theme_constant_override("separation", 8)
+	parent.add_child(drag_row)
+	var drag_caption := _label("Drag snap:", 11, C_MUTED)
+	drag_caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	drag_row.add_child(drag_caption)
+	snap_select = OptionButton.new()
+	for snap_value in [0.5, 1.0, 5.0, 0.0]:
+		snap_select.add_item("%.1f" % snap_value if snap_value > 0.0 else "off")
+	snap_select.selected = 2
+	snap_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	drag_row.add_child(snap_select)
+	var pending_label := _label("no pending drag", 11, C_MUTED)
+	pending_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	drag_row.add_child(pending_label)
+	pending_drag_label = pending_label
 
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 8)
@@ -747,6 +1101,10 @@ func _build_edit_section(parent: VBoxContainer) -> void:
 	undo_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	undo_button.pressed.connect(_on_undo_pressed)
 	actions.add_child(undo_button)
+	var redo_button := _button("Redo", Color("#3a2a12"), Color("#5a4322"), C_TEXT, Color("#6d5326"))
+	redo_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	redo_button.pressed.connect(_on_redo_pressed)
+	actions.add_child(redo_button)
 	var export_button := _button("Export", Color("#1f6b45"), Color("#288c59"), Color.WHITE, Color("#3aa870"))
 	export_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	export_button.pressed.connect(_on_export_pressed)
@@ -808,6 +1166,241 @@ func _build_status_section(parent: VBoxContainer) -> void:
 	parent.add_child(export_label)
 
 
+func _build_export_center_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("EXPORT CENTER  (staged runs, read-only)", C_GREEN))
+	var card := _panel(Color("#0b1622"), Color("#28443a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	col.add_child(row)
+	var refresh_button := _button("Refresh runs", Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
+	refresh_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	refresh_button.pressed.connect(_on_export_center_refresh_pressed)
+	row.add_child(refresh_button)
+	var revalidate_button := _button("Revalidate selected", Color("#3a2a12"), Color("#5a4322"), C_TEXT, Color("#6d5326"))
+	revalidate_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	revalidate_button.pressed.connect(_on_export_center_revalidate_pressed)
+	row.add_child(revalidate_button)
+	export_center_summary = _wrap_label("Export center: no staged runs listed yet.", 11, C_MUTED, true)
+	col.add_child(export_center_summary)
+	export_center_list = ItemList.new()
+	export_center_list.custom_minimum_size = Vector2(0, 96)
+	export_center_list.select_mode = ItemList.SELECT_SINGLE
+	export_center_list.item_selected.connect(_on_export_center_selected)
+	col.add_child(export_center_list)
+	_staged_runs = []
+
+
+func _build_savepoint_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("SAVEPOINTS  (create / resume)", C_CYAN))
+	var card := _panel(Color("#0b1622"), Color("#2a425a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	var create_row := HBoxContainer.new()
+	create_row.add_theme_constant_override("separation", 8)
+	col.add_child(create_row)
+	var create_button := _button("Create savepoint (selected Prop)", Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
+	create_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	create_button.pressed.connect(_on_savepoint_create_pressed)
+	create_row.add_child(create_button)
+	savepoint_status = _wrap_label("No savepoints yet.", 11, C_MUTED, true)
+	col.add_child(savepoint_status)
+	var resume_row := HBoxContainer.new()
+	resume_row.add_theme_constant_override("separation", 8)
+	col.add_child(resume_row)
+	var resume_caption := _label("Resume savepoint ID:", 11, C_MUTED)
+	resume_caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	resume_row.add_child(resume_caption)
+	savepoint_id_input = LineEdit.new()
+	savepoint_id_input.placeholder_text = "paste savepoint UUID"
+	savepoint_id_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	resume_row.add_child(savepoint_id_input)
+	var resume_button := _button("Resume", Color("#3a2a12"), Color("#5a4322"), C_TEXT, Color("#6d5326"))
+	resume_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	resume_button.pressed.connect(_on_savepoint_resume_pressed)
+	resume_row.add_child(resume_button)
+
+
+func _on_savepoint_create_pressed() -> void:
+	if selected_object.is_empty() or str(selected_object.get("kind", "")) != "Prop":
+		_set_status("Create savepoint: select a Prop first.", C_ORANGE)
+		return
+	var pos: Dictionary = selected_object.get("position", {})
+	_set_status("Creating savepoint for %s at (%s, %s, %s)..." % [
+		selected_id.substr(0, 8), pos.get("x", ""), pos.get("y", ""), pos.get("z", "")], C_MUTED)
+	var response := _run_backend([
+		"savepoint", "--object-id", selected_id,
+		"--x", "%.6f" % float(pos.get("x", 0.0)),
+		"--y", "%.6f" % float(pos.get("y", 0.0)),
+		"--z", "%.6f" % float(pos.get("z", 0.0)),
+	])
+	if response.get("ok", false) != true:
+		savepoint_status.text = _friendly_error(response)
+		savepoint_status.add_theme_color_override("font_color", C_RED)
+		return
+	var result: Dictionary = response.get("result", {}) if typeof(response.get("result", {})) == TYPE_DICTIONARY else {}
+	var id := str(result.get("savepoint_id", ""))
+	if savepoint_id_input != null:
+		savepoint_id_input.text = id
+	savepoint_status.text = "Savepoint %s created at revision %s (hash %s). Paste its ID to resume." % [
+		id.substr(0, 8), result.get("revision", "?"), str(result.get("candidate_hash", "")).substr(0, 12)]
+	savepoint_status.add_theme_color_override("font_color", C_GREEN)
+	_set_status("Savepoint created: %s | revision %s | no canonical mutation yet." % [id.substr(0, 8), result.get("revision", "?")], C_GREEN)
+
+
+func _on_savepoint_resume_pressed() -> void:
+	if savepoint_id_input == null or savepoint_id_input.text.strip_edges() == "":
+		_set_status("Resume: paste a savepoint ID first.", C_ORANGE)
+		return
+	_set_status("Resuming savepoint %s..." % savepoint_id_input.text.strip_edges(), C_MUTED)
+	var response := _run_backend(["resume", "--savepoint-id", savepoint_id_input.text.strip_edges()])
+	if response.get("ok", false) != true:
+		savepoint_status.text = _friendly_error(response)
+		savepoint_status.add_theme_color_override("font_color", C_RED)
+		return
+	var result: Dictionary = response.get("result", {}) if typeof(response.get("result", {})) == TYPE_DICTIONARY else {}
+	savepoint_status.text = "Resumed savepoint %s | candidate rev %s | hash %s | objects %s | inspection only, no canonical mutation." % [
+		str(result.get("savepoint_id", "")).substr(0, 8), result.get("candidate_revision", "?"),
+		str(result.get("candidate_hash", "")).substr(0, 12), result.get("object_count", "?")]
+	savepoint_status.add_theme_color_override("font_color", C_ACCENT)
+	_set_status("Resume inspected the savepoint candidate; canonical state unchanged (revision %d)." % revision, C_MUTED)
+
+
+func _build_import_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("IMPORT / RECENT  (private projects)", C_ORANGE))
+	var card := _panel(Color("#0b1622"), Color("#5a3a1a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	col.add_child(row)
+	var caption := _label("Source SCO path:", 11, C_MUTED)
+	caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(caption)
+	import_source_input = LineEdit.new()
+	import_source_input.placeholder_text = "/path/to/scene.sco"
+	import_source_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(import_source_input)
+	var import_button := _button("Import new project", Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
+	import_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	import_button.pressed.connect(_on_import_pressed)
+	col.add_child(import_button)
+	import_status = _wrap_label("Import creates a fresh private project from a read-only source.", 11, C_MUTED, true)
+	col.add_child(import_status)
+	var recent_row := HBoxContainer.new()
+	recent_row.add_theme_constant_override("separation", 8)
+	col.add_child(recent_row)
+	var recent_caption := _label("Recent private projects:", 11, C_MUTED)
+	recent_caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	recent_row.add_child(recent_caption)
+	recent_list = ItemList.new()
+	recent_list.custom_minimum_size = Vector2(0, 70)
+	recent_list.select_mode = ItemList.SELECT_SINGLE
+	recent_list.item_selected.connect(_on_recent_selected)
+	recent_row.add_child(recent_list)
+	_refresh_recent()
+
+
+func _on_import_pressed() -> void:
+	var source_text := import_source_input.text.strip_edges() if import_source_input != null else ""
+	if source_text == "":
+		import_status.text = "Import: paste a source SCO path first."
+		import_status.add_theme_color_override("font_color", C_ORANGE)
+		return
+	_set_status("Importing a fresh private project from %s..." % source_text, C_MUTED)
+	# Create a sibling project directory under the current project's parent.
+	var new_project := project_path.get_base_dir() + "/project.import.%d" % Time.get_unix_time_from_system()
+	var saved_project := project_path
+	var saved_source := source_path
+	project_path = new_project
+	source_path = source_text
+	var response := _run_backend(["import"])
+	project_path = saved_project
+	source_path = saved_source
+	if response.get("ok", false) != true:
+		import_status.text = "Import failed: " + _friendly_error(response)
+		import_status.add_theme_color_override("font_color", C_RED)
+		_set_status(_friendly_error(response), C_RED)
+		return
+	var new_snapshot: Dictionary = response.get("snapshot", {}) if typeof(response.get("snapshot", {})) == TYPE_DICTIONARY else {}
+	if new_snapshot.is_empty():
+		import_status.text = "Import returned no snapshot."
+		import_status.add_theme_color_override("font_color", C_RED)
+		return
+	project_path = str(new_snapshot.get("project", new_project))
+	source_path = source_text
+	_apply_snapshot(new_snapshot, true)
+	_refresh_recent()
+	import_status.text = "Imported %s | revision %d | %d objects | fresh private project." % [
+		str(new_snapshot.get("source", {}).get("name", "")), new_snapshot.get("revision", -1),
+		int(new_snapshot.get("object_count", 0))]
+	import_status.add_theme_color_override("font_color", C_GREEN)
+	_set_status("Imported a fresh private project; source SCO is read-only.", C_GREEN)
+
+
+func _refresh_recent() -> void:
+	if recent_list == null:
+		return
+	recent_list.clear()
+	var response := _run_backend(["recent"])
+	if response.get("ok", false) != true:
+		return
+	var recent_value: Variant = response.get("recent", [])
+	if typeof(recent_value) != TYPE_ARRAY:
+		return
+	for entry_value in recent_value:
+		if typeof(entry_value) != TYPE_DICTIONARY:
+			continue
+		var entry: Dictionary = entry_value
+		var path := str(entry.get("path", ""))
+		var name := str(entry.get("name", ""))
+		if path == "":
+			continue
+		var label := "%s  |  %s" % [name, path.get_file()]
+		var index := recent_list.add_item(label)
+		recent_list.set_item_metadata(index, path)
+
+
+func _on_recent_selected(index: int) -> void:
+	if recent_list == null:
+		return
+	var path := str(recent_list.get_item_metadata(index))
+	if path == "" or path == project_path:
+		return
+	_set_status("Loading recent project %s..." % path.get_file(), C_MUTED)
+	var saved_project := project_path
+	project_path = path
+	var response := _run_backend(["snapshot"])
+	project_path = saved_project
+	if response.get("ok", false) != true:
+		var snap_value: Dictionary = response.get("snapshot", {}) if typeof(response.get("snapshot", {})) == TYPE_DICTIONARY else {}
+		if not snap_value.is_empty():
+			project_path = path
+			_apply_snapshot(snap_value, true)
+			_set_status("Loaded recent project %s | revision %d." % [path.get_file(), snap_value.get("revision", -1)], C_GREEN)
+			return
+		_set_status(_friendly_error(response), C_RED)
+		return
+	var snapshot: Dictionary = response.get("snapshot", {}) if typeof(response.get("snapshot", {})) == TYPE_DICTIONARY else {}
+	if snapshot.is_empty():
+		_set_status("Recent project returned no snapshot.", C_RED)
+		return
+	project_path = path
+	_apply_snapshot(snapshot, true)
+	_set_status("Loaded recent private project %s | revision %d | view-only; ownership is per-session." % [
+		path.get_file(), snapshot.get("revision", -1)], C_GREEN)
+
+
 # ---------------------------------------------------------------------------
 # Snapshot ingestion
 
@@ -848,6 +1441,7 @@ func _apply_snapshot(snap: Dictionary, reset_view: bool) -> void:
 	object_count = int(snap.get("object_count", objects.size()))
 	kind_counts = snap.get("kind_counts", {})
 	validation = snap.get("validation", {})
+	ai_mesh_summary = snap.get("ai_mesh", {}) if typeof(snap.get("ai_mesh", {})) == TYPE_DICTIONARY else {}
 	var source: Variant = snap.get("source", {})
 	if typeof(source) == TYPE_DICTIONARY:
 		var source_dict: Dictionary = source
@@ -866,7 +1460,14 @@ func _apply_snapshot(snap: Dictionary, reset_view: bool) -> void:
 	_apply_resources(snap)
 	_refresh_static_geometry()
 	_rebuild_objects()
+	_apply_layer_visibility()
 	_update_highlight()
+	if drag_ghost != null and not dragging:
+		drag_ghost.visible = false
+	if drag_arrow != null and not dragging:
+		drag_arrow.visible = false
+	if pending_drag_label != null and not dragging:
+		pending_drag_label.text = "no pending drag"
 	_refresh_project_info()
 	_refresh_selection_panel()
 	if search_input != null:
@@ -927,6 +1528,9 @@ func _refresh_project_info() -> void:
 	validation_label.add_theme_color_override("font_color", color)
 
 	_refresh_resource_label()
+	_refresh_preflight()
+	_refresh_change_list()
+	_refresh_history()
 	rev_chip.text = "REV %d" % revision
 	objects_chip.text = "%d OBJECTS" % object_count
 	ai_chip.text = "AI STALE" if stale else "AI FRESH"
@@ -1076,6 +1680,11 @@ func _refresh_selection_panel() -> void:
 		sel_x_value.text = "--"
 		sel_y_value.text = "--"
 		sel_z_value.text = "--"
+		sel_name_value.text = "--"
+		sel_entry_no_value.text = "--"
+		sel_menu_entry_no_value.text = "--"
+		sel_rotation_value.text = "--"
+		sel_scale_value.text = "--"
 		return
 	var object_id := str(selected_object.get("id", ""))
 	var kind := str(selected_object.get("kind", ""))
@@ -1101,6 +1710,23 @@ func _refresh_selection_panel() -> void:
 	sel_x_value.text = "%.4f" % float(position.get("x", 0.0))
 	sel_y_value.text = "%.4f" % float(position.get("y", 0.0))
 	sel_z_value.text = "%.4f" % float(position.get("z", 0.0))
+	sel_name_value.text = str(selected_object.get("name", "")) if str(selected_object.get("name", "")) != "" else "(unnamed)"
+	sel_entry_no_value.text = "%d" % int(selected_object.get("entry_no", 0))
+	sel_menu_entry_no_value.text = "%d" % int(selected_object.get("menu_entry_no", 0))
+	var rotation_value: Variant = selected_object.get("rotation", [])
+	if typeof(rotation_value) == TYPE_ARRAY and (rotation_value as Array).size() == 9:
+		var rot: Array = rotation_value
+		sel_rotation_value.text = "%.3f %.3f %.3f | %.3f %.3f %.3f | %.3f %.3f %.3f" % [
+			float(rot[0]), float(rot[1]), float(rot[2]), float(rot[3]), float(rot[4]), float(rot[5]),
+			float(rot[6]), float(rot[7]), float(rot[8])]
+	else:
+		sel_rotation_value.text = "identity"
+	var scale_value: Variant = selected_object.get("scale", [])
+	if typeof(scale_value) == TYPE_ARRAY and (scale_value as Array).size() == 3:
+		var sc: Array = scale_value
+		sel_scale_value.text = "%.3f, %.3f, %.3f" % [float(sc[0]), float(sc[1]), float(sc[2])]
+	else:
+		sel_scale_value.text = "1.0, 1.0, 1.0"
 
 
 func _refresh_export_label() -> void:
@@ -1119,6 +1745,71 @@ func _refresh_export_label() -> void:
 		export_label.text = "STAGED SCO (revision %d) is STALE for current revision %d:\n%s\nValidated=%s for revision %d | G1 PASS (fixed Native sample) | G2-G5 NOT VERIFIED" % [
 			export_rev, revision, staged_path, _bool_text(validated), export_rev]
 		export_label.add_theme_color_override("font_color", C_ORANGE)
+
+
+func _on_export_center_refresh_pressed() -> void:
+	_set_status("Export center: listing staged runs...", C_MUTED)
+	var response := _run_backend(["list-runs"])
+	if response.get("ok", false) != true:
+		_set_status(_friendly_error(response), C_RED)
+		return
+	_staged_runs = response.get("runs", []) if typeof(response.get("runs", [])) == TYPE_ARRAY else []
+	_refresh_export_center()
+
+
+func _refresh_export_center() -> void:
+	if export_center_list == null or export_center_summary == null:
+		return
+	export_center_list.clear()
+	if _staged_runs.is_empty():
+		export_center_summary.text = "Export center: no staged runs yet. Export creates a private staged run."
+		export_center_summary.add_theme_color_override("font_color", C_MUTED)
+		return
+	for run_value in _staged_runs:
+		if typeof(run_value) != TYPE_DICTIONARY:
+			continue
+		var run: Dictionary = run_value
+		var run_id := str(run.get("run_id", ""))
+		var rev := int(run.get("revision", -1))
+		var validated := bool((run.get("validation", {}) as Dictionary).get("can_export", false))
+		var label := "rev %d  |  %s  |  %s" % [
+			rev, run.get("artifact", ""), run_id.substr(0, 8)]
+		var index := export_center_list.add_item(label)
+		export_center_list.set_item_metadata(index, run_id)
+	export_center_summary.text = "Export center: %d staged run(s) | click to focus | Revalidate checks on-disk bytes" % _staged_runs.size()
+	export_center_summary.add_theme_color_override("font_color", C_GREEN)
+
+
+func _on_export_center_selected(index: int) -> void:
+	if export_center_list == null:
+		return
+	var run_id := str(export_center_list.get_item_metadata(index))
+	for run_value in _staged_runs:
+		if typeof(run_value) == TYPE_DICTIONARY and str((run_value as Dictionary).get("run_id", "")) == run_id:
+			var staged_path := str((run_value as Dictionary).get("staged_path", ""))
+			_set_status("Staged run %s | revision %s | staged path:\n%s\nG1 PASS (fixed Native sample) | G2-G5 NOT VERIFIED" % [
+				run_id, (run_value as Dictionary).get("revision", "?"), staged_path], C_MUTED)
+			return
+
+
+func _on_export_center_revalidate_pressed() -> void:
+	if export_center_list == null:
+		return
+	var selected := export_center_list.get_selected_items()
+	if selected.is_empty():
+		_set_status("Select a staged run to revalidate.", C_ORANGE)
+		return
+	var run_id := str(export_center_list.get_item_metadata(selected[0]))
+	_set_status("Revalidating staged run %s via MCP..." % run_id, C_MUTED)
+	var response := _run_backend(["revalidate-run", "--run-id", run_id])
+	if response.get("ok", false) != true:
+		_set_status(_friendly_error(response), C_RED)
+		return
+	var matches := bool(response.get("matches", false))
+	_set_status(
+		"Revalidate run %s: matches=%s | on-disk sha %s..." % [
+			run_id, _bool_text(matches), str(response.get("on_disk_sha256", "")).substr(0, 12)],
+		C_GREEN if matches else C_RED)
 
 
 func _set_status(text: String, color: Color) -> void:
@@ -1176,8 +1867,30 @@ func _build_world_scene() -> void:
 	object_root = Node3D.new()
 	world_root.add_child(object_root)
 
+	entry_points_root = Node3D.new()
+	world_root.add_child(entry_points_root)
+
 	axes_root = Node3D.new()
 	world_root.add_child(axes_root)
+
+	drag_root = Node3D.new()
+	world_root.add_child(drag_root)
+	drag_ghost = MeshInstance3D.new()
+	var ghost_box := BoxMesh.new()
+	ghost_box.size = Vector3(0.7, 1.1, 0.7)
+	drag_ghost.mesh = ghost_box
+	drag_ghost.material_override = _unshaded_material(Color(0.95, 0.85, 0.3, 0.28))
+	drag_ghost.visible = false
+	drag_root.add_child(drag_ghost)
+	drag_arrow = MeshInstance3D.new()
+	var arrow_mesh := CylinderMesh.new()
+	arrow_mesh.top_radius = 0.07
+	arrow_mesh.bottom_radius = 0.07
+	arrow_mesh.height = 1.0
+	drag_arrow.mesh = arrow_mesh
+	drag_arrow.material_override = _unshaded_material(Color("#ffd24d"))
+	drag_arrow.visible = false
+	drag_root.add_child(drag_arrow)
 
 	camera.position = overview_center + Vector3(12, 14, 12)
 	camera.look_at(overview_center, Vector3.UP)
@@ -1323,6 +2036,38 @@ func _refresh_resource_label() -> void:
 		var diag := resource_module_diagnostic if resource_module_diagnostic != "" else "resource lookup unavailable"
 		resource_label.text = "%s: %s" % [resource_module_status, diag]
 		resource_label.add_theme_color_override("font_color", C_RED)
+
+
+func _refresh_preflight() -> void:
+	if preflight_findings == null or preflight_summary == null:
+		return
+	preflight_findings.clear()
+	var can_export := bool(validation.get("can_export", false))
+	var stale := bool(validation.get("ai_mesh_stale", false))
+	var unknown := bool(validation.get("unknown_bytes_at_risk", false))
+	var findings: Array = []
+	if not can_export:
+		findings.append({"text": "Export blocked: unknown bytes at risk (can_export=false)", "code": "export_blocked"})
+	if stale:
+		findings.append({"text": "AI mesh is stale; re-export will refresh it", "code": "ai_mesh_stale"})
+	if unknown:
+		findings.append({"text": "Unknown bytes at risk; export validation is advisory", "code": "unknown_bytes"})
+	if not terrain_available:
+		findings.append({"text": "Terrain %s: %s (no heightfield rendered)" % [terrain_status, terrain_diagnostic], "code": "terrain:%s" % terrain_status})
+	for code_value in resource_diagnostics.keys():
+		var count := int(resource_diagnostics[code_value])
+		if count > 0:
+			findings.append({"text": "%d unresolved BRF resource(s) [%s]" % [count, str(code_value)], "code": str(code_value)})
+	for item in findings:
+		var index := preflight_findings.add_item(str(item["text"]))
+		preflight_findings.set_item_metadata(index, str(item["code"]))
+	if findings.is_empty():
+		preflight_summary.text = "Preflight clean: can_export=true, AI mesh fresh, no unknown-byte risk, terrain available."
+		preflight_summary.add_theme_color_override("font_color", C_GREEN)
+	else:
+		preflight_summary.text = "Preflight: %d finding(s) | export eligible=%s | click a finding to focus the responsible object/overlay." % [
+			findings.size(), _bool_text(can_export)]
+		preflight_summary.add_theme_color_override("font_color", C_ORANGE if can_export else C_RED)
 
 
 func _rebuild_model_cache() -> void:
@@ -1944,6 +2689,25 @@ func _rebuild_objects() -> void:
 		object_kinds[object_id] = kind
 		object_base_transforms[object_id] = node.transform
 
+	# Entry-point beacon overlay (presentation-only, independent of the Entry objects layer).
+	for child in entry_points_root.get_children():
+		entry_points_root.remove_child(child)
+		child.queue_free()
+	for item in objects:
+		if str(item.get("kind", "")) != "Entry":
+			continue
+		var beacon := MeshInstance3D.new()
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.05
+		cone.bottom_radius = 0.16
+		cone.height = 2.4
+		cone.radial_segments = 6
+		beacon.mesh = cone
+		beacon.material_override = _unshaded_material(Color("#37d7e6"))
+		beacon.position = _obj_base(item) + Vector3(0.0, 1.2, 0.0)
+		beacon.set_meta("object_id", str(item.get("id", "")))
+		entry_points_root.add_child(beacon)
+
 
 func _update_highlight() -> void:
 	for object_id in object_nodes.keys():
@@ -2012,6 +2776,122 @@ func _update_camera() -> void:
 	var direction := _orbit_dir(orbit_yaw, orbit_pitch)
 	camera.position = orbit_center + direction * orbit_distance
 	camera.look_at(orbit_center, Vector3.UP)
+	minimap_dirty = true
+
+
+func _apply_layer_visibility() -> void:
+	if terrain_root != null:
+		terrain_root.visible = bool(layer_state.get("terrain", true))
+	for object_id in object_nodes.keys():
+		var node: MeshInstance3D = object_nodes[object_id]
+		var kind := str(object_kinds.get(object_id, ""))
+		var visible := true
+		match kind:
+			"Prop":
+				visible = bool(layer_state.get("props", true))
+			"Plant":
+				visible = bool(layer_state.get("plants", true))
+			"Entry":
+				visible = bool(layer_state.get("entries", true))
+		node.visible = visible
+	if entry_points_root != null:
+		entry_points_root.visible = bool(layer_state.get("entry_points", true))
+	# AI mesh is advisory summary-only (no geometry in the committed state); surface it honestly.
+	ai_mesh_available = not ai_mesh_summary.is_empty()
+	ai_mesh_diagnostic = "" if ai_mesh_available else "AI mesh summary is not present in this snapshot."
+
+
+func _on_minimap_jump(native_x: float, native_y: float) -> void:
+	orbit_center = Vector3(native_x * NATIVE_SCALE, orbit_center.y, native_y * NATIVE_SCALE)
+	orbit_distance = clampf(orbit_distance, 6.0, 60.0)
+	_update_camera()
+	_set_status("Mini-map jump: native (%.1f, %.1f) | revision %d | view-only, no canonical mutation." % [
+		native_x, native_y, revision], C_MUTED)
+
+
+func _camera_footprint_native() -> Array:
+	# Project the camera frustum onto the ground plane (y = ground_y) and return
+	# the four ground-plane corners in native X/Y for the mini-map overlay.
+	var ground_world_y := ground_y
+	var corners := []
+	var fov := deg_to_rad(camera.fov)
+	var aspect := _camera_aspect()
+	for sign_x in [-1.0, 1.0]:
+		for sign_y in [-1.0, 1.0]:
+			var dir: Vector3 = _orbit_dir(orbit_yaw, orbit_pitch)
+			var right: Vector3 = dir.cross(Vector3.UP).normalized()
+			var up: Vector3 = right.cross(dir).normalized()
+			var tan_h := tan(fov * 0.5) * aspect
+			var tan_v := tan(fov * 0.5)
+			var ray_dir: Vector3 = (dir + right * (sign_x * tan_h) + up * (sign_y * tan_v)).normalized()
+			var origin: Vector3 = camera.position
+			if absf(ray_dir.y) < 1e-6:
+				corners.append([origin.x / NATIVE_SCALE, origin.z / NATIVE_SCALE])
+				continue
+			var t: float = (ground_world_y - origin.y) / ray_dir.y
+			if t < 0.0:
+				corners.append([origin.x / NATIVE_SCALE, origin.z / NATIVE_SCALE])
+				continue
+			var hit: Vector3 = origin + ray_dir * t
+			corners.append([hit.x / NATIVE_SCALE, hit.z / NATIVE_SCALE])
+	return corners
+
+
+func _minimap_bounds_native() -> Vector2:
+	var min_x := 0.0
+	var min_y := 0.0
+	var max_x := 1.0
+	var max_y := 1.0
+	if terrain_available:
+		min_x = terrain_mesh_bounds_min.x / NATIVE_SCALE
+		max_x = terrain_mesh_bounds_max.x / NATIVE_SCALE
+		min_y = terrain_mesh_bounds_min.z / NATIVE_SCALE
+		max_y = terrain_mesh_bounds_max.z / NATIVE_SCALE
+	else:
+		min_x = overview_min.x / NATIVE_SCALE
+		max_x = overview_max.x / NATIVE_SCALE
+		min_y = overview_min.z / NATIVE_SCALE
+		max_y = overview_max.z / NATIVE_SCALE
+	for item in objects:
+		var base := _obj_base(item)
+		min_x = minf(min_x, base.x / NATIVE_SCALE)
+		max_x = maxf(max_x, base.x / NATIVE_SCALE)
+		min_y = minf(min_y, base.z / NATIVE_SCALE)
+		max_y = maxf(max_y, base.z / NATIVE_SCALE)
+	var pad := 2.0
+	return Vector2(min_x - pad, min_y - pad)
+
+
+func _refresh_minimap() -> void:
+	if minimap == null:
+		return
+	var bounds := _minimap_bounds_native()
+	var max_x := overview_max.x / NATIVE_SCALE
+	var max_y := overview_max.z / NATIVE_SCALE
+	if terrain_available and terrain_mesh_bounds_max.x > terrain_mesh_bounds_min.x:
+		max_x = terrain_mesh_bounds_max.x / NATIVE_SCALE
+	if terrain_available and terrain_mesh_bounds_max.z > terrain_mesh_bounds_min.z:
+		max_y = terrain_mesh_bounds_max.z / NATIVE_SCALE
+	max_x = maxf(max_x, bounds.x + 1.0)
+	max_y = maxf(max_y, bounds.y + 1.0)
+	var max_bounds := Vector2(max_x, max_y)
+	var dots := []
+	for item in objects:
+		var base := _obj_base(item)
+		dots.append({
+			"x": base.x / NATIVE_SCALE, "y": base.z / NATIVE_SCALE,
+			"kind": str(item.get("kind", "")), "name": str(item.get("name", "")),
+		})
+	var footprint := _camera_footprint_native()
+	var minimap_script: Variant = minimap.get_script()
+	if minimap_script != null:
+		minimap.call("set_scene", NATIVE_SCALE, bounds, max_bounds, dots, footprint)
+
+
+func _process(_delta: float) -> void:
+	if minimap != null and minimap_dirty:
+		minimap_dirty = false
+		_refresh_minimap()
 
 
 func _overview() -> void:
@@ -2178,6 +3058,12 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 		elif button.button_index == MOUSE_BUTTON_LEFT and button.pressed:
 			viewport_wrap.grab_focus()
 			_pick_at(button.position)
+			if selected_id != "" and str(selected_object.get("kind", "")) == "Prop":
+				_begin_drag()
+			viewport_wrap.accept_event()
+		elif button.button_index == MOUSE_BUTTON_LEFT and not button.pressed:
+			if dragging:
+				_end_drag()
 			viewport_wrap.accept_event()
 	elif event is InputEventMouseMotion and orbiting:
 		var motion := event as InputEventMouseMotion
@@ -2186,6 +3072,9 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 		orbit_yaw -= delta.x * 0.007
 		orbit_pitch = clampf(orbit_pitch + delta.y * 0.006, 0.12, 1.45)
 		_update_camera()
+		viewport_wrap.accept_event()
+	elif event is InputEventMouseMotion and dragging:
+		_update_drag_to((event as InputEventMouseMotion).position)
 		viewport_wrap.accept_event()
 
 
@@ -2206,6 +3095,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			elif key.keycode == KEY_HOME:
 				_overview()
 				get_viewport().set_input_as_handled()
+			elif key.keycode == KEY_ESCAPE:
+				if dragging or (pending_drag_label != null and pending_drag_label.text.begins_with("pending")):
+					_cancel_pending_drag()
+					_set_status("Drag preview canceled. No canonical mutation (revision %d, hash %s)." % [revision, _short_hash()], C_MUTED)
+					get_viewport().set_input_as_handled()
 
 
 func _on_focus_pressed() -> void:
@@ -2214,6 +3108,138 @@ func _on_focus_pressed() -> void:
 
 func _on_overview_pressed() -> void:
 	_overview()
+
+
+# ---------------------------------------------------------------------------
+# Ground-plane Prop drag with snapping and a preview-only pending state
+
+func _snap_step() -> float:
+	if snap_select == null:
+		return 1.0
+	var index := snap_select.selected
+	return [0.5, 1.0, 5.0, 0.0][index]
+
+
+func _snap_native(value: float, step: float) -> float:
+	if step <= 0.0:
+		return value
+	return roundf(value / step) * step
+
+
+func _begin_drag() -> void:
+	if selected_object.is_empty():
+		return
+	var pos: Dictionary = selected_object.get("position", {})
+	drag_start_native = Vector2(float(pos.get("x", 0.0)), float(pos.get("y", 0.0)))
+	drag_pending_native = drag_start_native
+	dragging = true
+	pending_preview_checked = false
+	pending_preview_hash = ""
+	_update_drag_visuals()
+
+
+func _ray_ground_native(mouse: Vector2) -> Vector2:
+	var dir: Vector3 = _orbit_dir(orbit_yaw, orbit_pitch)
+	var right: Vector3 = dir.cross(Vector3.UP).normalized()
+	var up: Vector3 = right.cross(dir).normalized()
+	var tan_h := tan(deg_to_rad(camera.fov) * 0.5) * _camera_aspect()
+	var tan_v := tan(deg_to_rad(camera.fov) * 0.5)
+	var vp := subviewport.size
+	var ndc_x := (mouse.x / vp.x) * 2.0 - 1.0
+	var ndc_y := 1.0 - (mouse.y / vp.y) * 2.0
+	var ray_dir: Vector3 = (dir + right * (ndc_x * tan_h) + up * (ndc_y * tan_v)).normalized()
+	var origin: Vector3 = camera.position
+	if absf(ray_dir.y) < 1e-6:
+		return Vector2(origin.x / NATIVE_SCALE, origin.z / NATIVE_SCALE)
+	var t: float = (ground_y - origin.y) / ray_dir.y
+	if t < 0.0:
+		return Vector2(origin.x / NATIVE_SCALE, origin.z / NATIVE_SCALE)
+	var hit: Vector3 = origin + ray_dir * t
+	return Vector2(hit.x / NATIVE_SCALE, hit.z / NATIVE_SCALE)
+
+
+func _update_drag_to(mouse: Vector2) -> void:
+	var target := _ray_ground_native(mouse)
+	var step := _snap_step()
+	drag_pending_native = Vector2(
+		_snap_native(target.x, step), _snap_native(target.y, step))
+	_update_drag_visuals()
+
+
+func _update_drag_visuals() -> void:
+	if selected_object.is_empty():
+		return
+	var base := _obj_base(selected_object)
+	var start_world := Vector3(drag_start_native.x * NATIVE_SCALE, base.y, drag_start_native.y * NATIVE_SCALE)
+	var end_world := Vector3(drag_pending_native.x * NATIVE_SCALE, base.y, drag_pending_native.y * NATIVE_SCALE)
+	drag_ghost.visible = true
+	drag_ghost.position = start_world
+	var dx := drag_pending_native.x - drag_start_native.x
+	var dy := drag_pending_native.y - drag_start_native.y
+	var dz := 0.0
+	if drag_arrow != null:
+		var length := maxf(end_world.distance_to(start_world), 0.001)
+		drag_arrow.visible = length > 0.02
+		drag_arrow.position = (start_world + end_world) * 0.5
+		drag_arrow.scale = Vector3(1.0, length, 1.0)
+		var direction := (end_world - start_world).normalized()
+		drag_arrow.rotation = look_at_direction(direction)
+	if pending_drag_label != null:
+		pending_drag_label.text = "pending: (%+.2f, %+.2f) | snap %.1f" % [
+			dx, dy, _snap_step()]
+	spin_x.value = dx
+	spin_y.value = dy
+	spin_z.value = dz
+
+
+func look_at_direction(direction: Vector3) -> Vector3:
+	# Cylinder height is along its local +Y; orient so +Y points along `direction`.
+	var up := Vector3.UP
+	if absf(direction.dot(up)) > 0.999:
+		return Vector3(0.0, 0.0, 0.0) if direction.y > 0.0 else Vector3(180.0, 0.0, 0.0)
+	var x_axis: Vector3 = up.cross(direction).normalized()
+	var y_axis: Vector3 = direction
+	var z_axis: Vector3 = direction.cross(x_axis).normalized()
+	return Basis(x_axis, y_axis, z_axis).get_euler() * (180.0 / PI)
+
+
+func _end_drag() -> void:
+	dragging = false
+	if pending_drag_label != null:
+		if drag_pending_native == drag_start_native:
+			pending_drag_label.text = "no pending drag"
+			_cancel_pending_drag()
+		else:
+			pending_drag_label.text = "pending ready | Commit Move or Esc to cancel"
+
+
+func _cancel_pending_drag() -> void:
+	dragging = false
+	drag_pending_native = drag_start_native
+	pending_preview_checked = false
+	pending_preview_hash = ""
+	if drag_ghost != null:
+		drag_ghost.visible = false
+	if drag_arrow != null:
+		drag_arrow.visible = false
+	spin_x.value = 0.0
+	spin_y.value = 0.0
+	spin_z.value = 0.0
+	if pending_drag_label != null:
+		pending_drag_label.text = "no pending drag"
+
+
+func _commit_pending_drag() -> void:
+	if selected_object.is_empty() or str(selected_object.get("kind", "")) != "Prop":
+		_set_status("ERROR [no_selection] Select a Prop to drag.", C_RED)
+		return
+	if drag_pending_native == drag_start_native:
+		_set_status("ERROR [no_change] The drag did not move the object.", C_RED)
+		return
+	var dx := drag_pending_native.x - drag_start_native.x
+	var dy := drag_pending_native.y - drag_start_native.y
+	_commit_move(dx, dy, 0.0)
+	_cancel_pending_drag()
 
 
 # ---------------------------------------------------------------------------
@@ -2280,13 +3306,15 @@ func _after_backend_response(response: Dictionary, action: String) -> void:
 			"Committed move at revision %d.\nai_mesh_stale=%s | can_export=%s | flow: preview -> commit in one MCP session" % [
 				revision, _bool_text(stale_now), _bool_text(validation.get("can_export", false))],
 			C_GREEN)
-	elif action == "undo":
+	elif action == "undo" or action == "redo":
 		_set_status(
-			"Undo committed. Revision %d | restored content hash %s." % [revision, _short_hash()],
+			"%s committed. Revision %d | restored content hash %s." % [
+				"Redo" if action == "redo" else "Undo", revision, _short_hash()],
 			C_GREEN)
 	elif action == "export":
 		last_export = result_dict
 		_refresh_export_label()
+		_on_export_center_refresh_pressed()
 		_set_status(
 			"Export validated at revision %d.\nStaged SCO matches validation.json | G1 PASS (fixed Native sample) | G2-G5 NOT VERIFIED" % revision,
 			C_GREEN)
@@ -2327,6 +3355,12 @@ func _on_undo_pressed() -> void:
 	_set_status("Undo: requesting MapCore undo via MCP...", C_MUTED)
 	var response := _run_backend(["undo"])
 	_after_backend_response(response, "undo")
+
+
+func _on_redo_pressed() -> void:
+	_set_status("Redo: requesting MapCore redo via MCP...", C_MUTED)
+	var response := _run_backend(["redo"])
+	_after_backend_response(response, "redo")
 
 
 func _on_export_pressed() -> void:

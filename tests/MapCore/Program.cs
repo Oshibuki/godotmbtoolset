@@ -154,6 +154,25 @@ Check(final.Read().Objects.Select(o => o.Id).SequenceEqual(ids));
 Check(final.ReadJournal().Select(e => e.UndoOf).SequenceEqual(new long?[] { null, null, 2, 1 }));
 Check(File.ReadAllBytes(input).SequenceEqual(source) && File.ReadAllBytes("primary/source.sco").SequenceEqual(source));
 
+// Bounded revision-aware change list read: each journal entry reports moved stable IDs with before/after positions.
+var history = final.ReadHistory(4);
+Check(history.Length == 4);
+Check(history[0].Revision == 1 && history[0].UndoOf is null && history[0].Moves.Length == 1
+    && history[0].Moves[0].ObjectId == first.Id && history[0].Moves[0].Before == first.Position
+    && history[0].Moves[0].After == Shift(first, 0.125));
+Check(history[1].Revision == 2 && history[1].Moves.Length == 3
+    && history[1].Moves.Any(m => m.ObjectId == first.Id && m.After == Shift(first, 0.1))
+    && history[1].Moves.Any(m => m.ObjectId == second.Id && m.Before == second.Position && m.After == Shift(second, 1)));
+Check(history[2].Revision == 3 && history[2].UndoOf == 2 && history[2].Moves.Length == 3
+    && history[2].Moves.Any(m => m.ObjectId == first.Id && m.Before == Shift(first, 0.1) && m.After == Shift(first, 1))
+    && history[2].Moves.Any(m => m.ObjectId == second.Id && m.Before == Shift(second, 1) && m.After == second.Position));
+Check(history[3].Revision == 4 && history[3].UndoOf == 1 && history[3].Moves.Length == 1
+    && history[3].Moves[0].ObjectId == first.Id && history[3].Moves[0].Before == Shift(first, 0.125)
+    && history[3].Moves[0].After == first.Position);
+Throws<StaleRevisionException>(() => final.ReadHistory(4, revision: 5));
+var limited = final.ReadHistory(4, limit: 2);
+Check(limited.Length == 2 && limited[0].Revision == 1 && limited[1].Revision == 2);
+
 var unusual = ScoFormat.Parse(source);
 unusual.AiMesh!.Edges[0].Fields[3] = 42;
 var variant = ScoFormat.Serialize(unusual);
@@ -216,6 +235,18 @@ Console.WriteLine(JsonSerializer.Serialize(new
     },
     acceptanceGates = "G1-G5 NOT VERIFIED"
 }, new JsonSerializerOptions { WriteIndented = true }));
+
+// Redo re-applies the head undo's target commit as a new monotonic commit (ADR 0007).
+var five = MapProject.Open("primary").Redo(4);
+Check(five.Revision == 5 && five.ContentHash == one.ContentHash);
+Check(five.Objects.Single(o => o.Id == first.Id).Position == Shift(first, 0.125));
+Throws<InvalidOperationException>(() => MapProject.Open("primary").Redo(5));  // head is now a commit, nothing to redo.
+var six = MapProject.Open("primary").Undo(5);
+Check(six.Revision == 6 && six.ContentHash == four.ContentHash);
+var seven = MapProject.Open("primary").Redo(6);
+Check(seven.Revision == 7 && seven.ContentHash == one.ContentHash);
+var sevenHistory = MapProject.Open("primary").ReadHistory(7);
+Check(sevenHistory.Length == 7 && sevenHistory[^1].Revision == 7 && sevenHistory[^1].UndoOf is null);
 
 static void CheckWriterRace(string input, string expectedHash)
 {

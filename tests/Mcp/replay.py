@@ -1366,6 +1366,18 @@ def main():
         check_delta(server, 3, four, [prop])
         check_delta(server, 0, four, [prop])
         check_delta(server, 4, four, [])
+        history = server.call("history", expected_revision=4)
+        assert history["revision"] == 4 and history["total"] == 4
+        rev2 = next(e for e in history["entries"] if e["revision"] == 2)
+        assert rev2["undo_of"] is None and len(rev2["moves"]) == 1
+        assert rev2["moves"][0]["object_id"] == prop["id"]
+        assert rev2["moves"][0]["before"] == moved_prop["position"] and rev2["moves"][0]["after"] == second_prop["position"]
+        rev4 = next(e for e in history["entries"] if e["revision"] == 4)
+        assert rev4["undo_of"] == 1 and len(rev4["moves"]) == 1
+        assert rev4["moves"][0]["before"] == moved_prop["position"] and rev4["moves"][0]["after"] == prop["position"]
+        server.call("history", expected_revision=5, error="stale_revision")
+        server.call("history", revision=-1, error=-32602)
+        server.call("history", revision="0", error=-32602)
         server.write("undo", 4, error="invalid_operation")
         assert all_objects(server, 4) == original_objects
         restored = check_export(server, four, source)
@@ -1389,6 +1401,25 @@ def main():
     assert Path(SOURCE).read_bytes() == source == (PROJECT / "source.sco").read_bytes()
     entries = json.loads(JOURNAL.read_bytes())["Entries"]
     assert [entry["UndoOf"] for entry in entries] == [None, None, 2, 1]
+
+    # Redo re-applies the head undo's target commit as a new monotonic commit (ADR 0007).
+    with Client(PROJECT) as server:
+        server.initialize()
+        redone = server.write("redo", 4)
+        assert redone["revision"] == 5 and redone["content_hash"] == one["content_hash"]
+        assert server.call("read_objects", object_ids=[prop["id"]], expected_revision=5)["objects"][0]["position"] == moved_prop["position"]
+        server.write("redo", 5, error="invalid_operation")  # head is now a commit, nothing to redo.
+        reverted = server.write("undo", 5)
+        assert reverted["revision"] == 6 and reverted["content_hash"] == four["content_hash"]
+        redone2 = server.write("redo", 6)
+        assert redone2["revision"] == 7 and redone2["content_hash"] == one["content_hash"]
+        # Savepoint create + resume (read-only candidate) through the real MCP seam.
+        prop_now = server.call("read_objects", object_ids=[prop["id"]], expected_revision=7)["objects"][0]
+        point = server.call("savepoint", session_id=server.owner, expected_revision=7,
+                           object_id=prop["id"], position=prop_now["position"])
+        assert point["savepoint_id"] and point["content_hash"] == server.call("read")["content_hash"]
+        resumed = server.call("resume", expected_revision=7, savepoint_id=point["savepoint_id"])
+        assert resumed["savepoint_id"] == point["savepoint_id"] and resumed["object_count"] == 624
     print(json.dumps({
         "schemaVersion": 1,
         "issue": 12,
