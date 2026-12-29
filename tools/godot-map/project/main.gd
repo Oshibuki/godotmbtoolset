@@ -184,6 +184,8 @@ var sel_entry_no_value: Label
 var sel_menu_entry_no_value: Label
 var sel_rotation_value: Label
 var sel_scale_value: Label
+var preflight_findings: ItemList
+var preflight_summary: Label
 var status_label: Label
 var export_label: Label
 var spin_x: SpinBox
@@ -574,6 +576,7 @@ func _build_side_panel(body: HBoxContainer) -> void:
 	_build_banner(col)
 	_build_layer_toggles(col)
 	_build_scene_section(col)
+	_build_preflight_section(col)
 	_build_search_section(col)
 	_build_selection_section(col)
 	_build_edit_section(col)
@@ -644,6 +647,35 @@ func _build_scene_section(parent: VBoxContainer) -> void:
 	revision_label = _info_row(grid, "REVISION", "--")
 	hash_label = _info_row(grid, "CONTENT HASH", "--")
 	validation_label = _info_row(grid, "VALIDATION", "--")
+
+
+func _build_preflight_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("PREFLIGHT  (read-only export eligibility)", C_ORANGE))
+	var card := _panel(Color("#0b1622"), Color("#5a3a1a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	preflight_summary = _wrap_label("Preflight: evaluating...", 11, C_MUTED, true)
+	col.add_child(preflight_summary)
+	preflight_findings = ItemList.new()
+	preflight_findings.custom_minimum_size = Vector2(0, 120)
+	preflight_findings.select_mode = ItemList.SELECT_SINGLE
+	preflight_findings.item_selected.connect(_on_preflight_finding_selected)
+	col.add_child(preflight_findings)
+
+
+func _on_preflight_finding_selected(index: int) -> void:
+	if preflight_findings == null:
+		return
+	var code := str(preflight_findings.get_item_metadata(index))
+	if code == "":
+		return
+	if code.begins_with("terrain:"):
+		_set_status("Preflight finding: %s | terrain overlay selected for review; no canonical mutation." % code, C_ORANGE)
+		return
+	_auto_select_diagnostic(code)
 
 
 func _info_row(parent: VBoxContainer, caption: String, value: String) -> Label:
@@ -1030,6 +1062,7 @@ func _refresh_project_info() -> void:
 	validation_label.add_theme_color_override("font_color", color)
 
 	_refresh_resource_label()
+	_refresh_preflight()
 	rev_chip.text = "REV %d" % revision
 	objects_chip.text = "%d OBJECTS" % object_count
 	ai_chip.text = "AI STALE" if stale else "AI FRESH"
@@ -1451,6 +1484,38 @@ func _refresh_resource_label() -> void:
 		var diag := resource_module_diagnostic if resource_module_diagnostic != "" else "resource lookup unavailable"
 		resource_label.text = "%s: %s" % [resource_module_status, diag]
 		resource_label.add_theme_color_override("font_color", C_RED)
+
+
+func _refresh_preflight() -> void:
+	if preflight_findings == null or preflight_summary == null:
+		return
+	preflight_findings.clear()
+	var can_export := bool(validation.get("can_export", false))
+	var stale := bool(validation.get("ai_mesh_stale", false))
+	var unknown := bool(validation.get("unknown_bytes_at_risk", false))
+	var findings: Array = []
+	if not can_export:
+		findings.append({"text": "Export blocked: unknown bytes at risk (can_export=false)", "code": "export_blocked"})
+	if stale:
+		findings.append({"text": "AI mesh is stale; re-export will refresh it", "code": "ai_mesh_stale"})
+	if unknown:
+		findings.append({"text": "Unknown bytes at risk; export validation is advisory", "code": "unknown_bytes"})
+	if not terrain_available:
+		findings.append({"text": "Terrain %s: %s (no heightfield rendered)" % [terrain_status, terrain_diagnostic], "code": "terrain:%s" % terrain_status})
+	for code_value in resource_diagnostics.keys():
+		var count := int(resource_diagnostics[code_value])
+		if count > 0:
+			findings.append({"text": "%d unresolved BRF resource(s) [%s]" % [count, str(code_value)], "code": str(code_value)})
+	for item in findings:
+		var index := preflight_findings.add_item(str(item["text"]))
+		preflight_findings.set_item_metadata(index, str(item["code"]))
+	if findings.is_empty():
+		preflight_summary.text = "Preflight clean: can_export=true, AI mesh fresh, no unknown-byte risk, terrain available."
+		preflight_summary.add_theme_color_override("font_color", C_GREEN)
+	else:
+		preflight_summary.text = "Preflight: %d finding(s) | export eligible=%s | click a finding to focus the responsible object/overlay." % [
+			findings.size(), _bool_text(can_export)]
+		preflight_summary.add_theme_color_override("font_color", C_ORANGE if can_export else C_RED)
 
 
 func _rebuild_model_cache() -> void:
