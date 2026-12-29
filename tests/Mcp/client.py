@@ -105,10 +105,10 @@ class Client:
             if tool["name"] == "probe":
                 assert schema["required"] == ["x", "y", "surface"]
                 assert set(schema["properties"]) == {
-                    "x", "y", "surface", "expected_revision", "code", "face", "model", "near_z"
+                    "x", "y", "surface", "expected_revision", "code", "face"
                 }
                 assert schema["properties"]["surface"]["enum"] == ["ground", "water", "nav", "model"]
-                assert all(schema["properties"][key]["type"] == "number" for key in ("x", "y", "near_z"))
+                assert all(schema["properties"][key]["type"] == "number" for key in ("x", "y"))
             if tool["name"] == "risk_report":
                 assert not schema["required"]
                 assert set(schema["properties"]) == {"expected_revision", "code"}

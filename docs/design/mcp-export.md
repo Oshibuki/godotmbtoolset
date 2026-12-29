@@ -53,7 +53,7 @@ fields, and paths. Tool arguments never choose the project, source, or destinati
 | `inspect` | None | Committed objects with stable IDs, kinds, native IDs, resource names, entry numbers, and native positions. An optional `object_id` returns the full rotation and scale of that one object; an optional `expected_revision` rejects a stale read. |
 | `catalog` | None | Advisory resource catalog of referenced kind counts, resource names, and native IDs, plus an explicit `missing_source` status for module references outside committed SCO state. An optional `expected_revision` rejects a stale read. |
 | `decode_terrain` | `code` | Advisory Terrain-code decoding into six packed words and named fields, grid step, sampling range, physical range, and compatibility with the committed SCO ground grid. An optional `expected_revision` rejects a stale read. |
-| `probe` | `x`, `y`, `surface` (`ground`, `water`, `nav`, `model`) | Side-effect-free height probe of one surface at an XY coordinate. Optional `code`, `face`, `model` (native ID or `interior`), `near_z`, and `expected_revision`. Returns the revision, content hash, normalized `request`, `surface` availability flags, `preview_only`, `terrain_code_compatibility`, and `advisory`. |
+| `probe` | `x`, `y`, `surface` (`ground`, `water`, `nav`, `model`) | Side-effect-free height probe of one surface at an XY coordinate. Optional `code`, `face`, and `expected_revision`. Returns the revision, content hash, normalized `request`, `surface` availability flags, `preview_only`, `terrain_code_compatibility`, and `advisory`. |
 | `risk_report` | None | One offline advisory risk report covering all nine documented finding codes. Optional `code` for terrain-code grid compatibility and `expected_revision` to reject a stale read. Returns the revision, content hash, `advisory`, `finding_codes`, `thresholds`, `sources`, `preview_only`, `terrain_code_compatibility`, `summary`, `findings`, `confirmed_intersections`, and `suspected_intersections`. |
 | `preview` | `session_id`, `expected_revision`, `object_id`, `position` | A new `preview_id`, base revision, candidate content hash, prop position, and validation. A successful preview replaces the previous preview. |
 | `commit` | `session_id`, `expected_revision`, `preview_id` | The new committed revision, content hash, and validation. |
@@ -73,10 +73,19 @@ intersections (`overlap`, identical committed origins) are returned separately
 in `confirmed_intersections` from suspected intersections (`possible_overlap`,
 origin proximity with unknown BRF bounds) in `suspected_intersections`; the
 `findings` array contains all of them. `thresholds` records the 0.05 m water
-tolerance, 25-degree slope limit, -0.30 m water estimate, and proximity/clearance
-radii as `offline_estimate` entries with their source document and the G4
-calibration caveat that they are not game facts. `sources` reports ground, water,
-nav, model, and scene bounds availability; missing BRF bounds produce
+tolerance and 25-degree slope limit (from `warband-map-making-notes.md` section
+7), the -0.30 m water estimate (from section 5), and the 0.5 m
+`possible_overlap_radius_m`, 2.0 m `spawn_overlap_radius_m` and 0.8 m
+`entry_clearance_m` as offline proximity/clearance proxies defined in
+`src/MapCore/RiskReport.cs` (the 0.8 m value reuses the section 7
+`navigation.validate` infantry passage width estimate solely as an offline
+entry-clearance proxy; section 7 does not document the 0.5 m or 2.0 m radii or
+an entry clearance). All entries are `offline_estimate` with their provenance
+and the G4 calibration caveat that they are not game facts. `sources` reports
+ground, water, nav, model, and scene bounds availability; scene bounds are the
+union of the available committed ground elevation grid bounds and AI mesh vertex
+bounds (`bounds_source` names the contributing sources), while slope sampling
+stays inside the ground elevation grid. Missing BRF bounds produce
 `missing_bounds`, missing ground or AI mesh sections produce `missing_source`,
 and no zero height or zero bounds is substituted. An optional `code` runs the
 `TerrainCode.Decode` compatibility check: a disagreeing grid sets

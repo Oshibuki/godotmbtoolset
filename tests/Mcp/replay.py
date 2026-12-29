@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 import re
 import resource
 import shutil
@@ -217,17 +218,14 @@ def check_probe(server, scene, before):
     assert no_face["surface"]["available"] is False and no_face["surface"]["status"] == "no_face"
     assert "height" not in no_face["surface"] and no_face["surface"]["missing_source"] is None
 
-    first_native_id = server.call("inspect", object_id=first(scene)["id"])["objects"][0]["native_id"]
-    for extra in ({}, {"model": first_native_id}, {"model": "interior", "near_z": 0.5}):
-        model = server.call("probe", x=10, y=20, surface="model", **extra)
-        assert model["revision"] == scene["revision"] and model["content_hash"] == scene["content_hash"]
-        assert model["surface"]["kind"] == "model" and model["surface"]["available"] is False
-        assert model["surface"]["preview_only"] is False and model["surface"]["estimated"] is False
-        assert model["surface"]["status"] == "missing_bounds" and model["surface"]["missing_source"]
-        assert "height" not in model["surface"] and model["surface"]["reason"]
-        assert model["surface"]["source"] is None
-        for key, value in extra.items():
-            assert model["request"][key] == value
+    model = server.call("probe", x=10, y=20, surface="model")
+    assert model["revision"] == scene["revision"] and model["content_hash"] == scene["content_hash"]
+    assert model["request"] == {"x": 10, "y": 20, "surface": "model"}
+    assert model["surface"]["kind"] == "model" and model["surface"]["available"] is False
+    assert model["surface"]["preview_only"] is False and model["surface"]["estimated"] is False
+    assert model["surface"]["status"] == "missing_bounds" and model["surface"]["missing_source"] == "brf_model_bounds"
+    assert "height" not in model["surface"] and model["surface"]["reason"]
+    assert model["surface"]["source"] is None
 
     server.call("probe", error=-32602)
     server.call("probe", x=10, y=20, error=-32602)
@@ -235,9 +233,9 @@ def check_probe(server, scene, before):
     server.call("probe", x=10, y=20, surface="sky", error=-32602)
     server.call("probe", x=10, y=20, surface="ground", face=-1, error=-32602)
     server.call("probe", x=10, y=20, surface="ground", face=1.5, error=-32602)
-    server.call("probe", x=10, y=20, surface="model", model="../outside", error=-32602)
-    server.call("probe", x=10, y=20, surface="model", model=1.5, error=-32602)
-    server.call("probe", x=10, y=20, surface="model", near_z="0.5", error=-32602)
+    for extra in ({"model": 1}, {"model": "interior"}, {"model": "../outside"},
+                  {"model": 1.5}, {"near_z": 0.5}, {"near_z": "0.5"}):
+        server.call("probe", x=10, y=20, surface="model", error=-32602, **extra)
     server.call("probe", x=10, y=20, surface="ground", code=123, error=-32602)
     server.call("probe", x=10, y=20, surface="ground", path="outside", error=-32602)
     server.call("probe", x=10, y=20, surface="ground", expected_revision=-1, error=-32602)
@@ -298,21 +296,46 @@ def check_risk_report(server, scene, before):
 
     thresholds = report["thresholds"]
     assert thresholds["advisory"] is True
+    assert "warband-map-making-notes.md section 7" in thresholds["source"]
+    assert "RiskReport.cs" in thresholds["source"]
     for key, value in (("water_tolerance_m", 0.05), ("slope_limit_deg", 25), ("water_level_m", -0.30)):
         entry = thresholds[key]
         assert entry["value"] == value and entry["status"] == "offline_estimate"
         assert "warband-map-making-notes.md" in entry["source"]
         assert "G4" in entry["calibration"] and "not a game fact" in entry["calibration"]
+    assert "warband-map-making-notes.md section 7" in thresholds["water_tolerance_m"]["source"]
+    assert "warband-map-making-notes.md section 7" in thresholds["slope_limit_deg"]["source"]
+    for key, value in (("possible_overlap_radius_m", 0.5), ("spawn_overlap_radius_m", 2.0),
+                       ("entry_clearance_m", 0.8)):
+        entry = thresholds[key]
+        assert entry["value"] == value and entry["status"] == "offline_estimate"
+        assert "RiskReport.cs" in entry["source"] and "proxy" in entry["source"]
+        assert "G4" in entry["calibration"] and "not a game fact" in entry["calibration"]
+    assert "section 7" not in thresholds["possible_overlap_radius_m"]["source"]
+    assert "section 7" not in thresholds["spawn_overlap_radius_m"]["source"]
+    assert "infantry passage width" in thresholds["entry_clearance_m"]["source"]
 
+    ai, terrain = sco_sections(Path(SOURCE).read_bytes())
+    assert ai is not None and terrain is not None
+    vertices, _, _ = ai
+    width, height, _ = terrain
+    expected_bounds = {
+        "min_x": min(0, math.floor(min(v[0] for v in vertices))),
+        "min_y": min(0, math.floor(min(v[1] for v in vertices))),
+        "max_x": max(width - 1, math.ceil(max(v[0] for v in vertices))),
+        "max_y": max(height - 1, math.ceil(max(v[1] for v in vertices))),
+    }
     sources = report["sources"]
     assert sources["ground"]["available"] is True and sources["ground"]["status"] == "ok"
-    assert sources["ground"]["bounds"] == {"min_x": 0, "min_y": 0, "max_x": 100, "max_y": 100}
+    assert sources["ground"]["bounds"] == {"min_x": 0, "min_y": 0, "max_x": width - 1, "max_y": height - 1}
     assert sources["water"]["available"] is True and sources["water"]["estimated"] is True
     assert sources["water"]["height"] == -0.30
     assert sources["nav"]["available"] is True and sources["nav"]["status"] == "ok"
     assert sources["model"]["available"] is False and sources["model"]["status"] == "missing_bounds"
     assert sources["model"]["missing_source"] == "brf_model_bounds" and "height" not in sources["model"]
-    assert sources["bounds"]["status"] == "ok" and sources["bounds"]["bounds"] == sources["ground"]["bounds"]
+    assert sources["bounds"]["status"] == "ok"
+    assert sources["bounds"]["source"] == "union_sco_ground_elevation_sco_ai_mesh_bounds"
+    assert sources["bounds"]["bounds"] == expected_bounds
 
     disagree = server.call("risk_report", code=NATIVE_CODE)
     assert disagree["revision"] == report["revision"] and disagree["content_hash"] == report["content_hash"]
@@ -355,7 +378,7 @@ def check_risk_fixture(source):
         1: (40, 38, 0.0),         # on_nav and suspected near object 2
         2: (40.2, 38, 0.0),       # on_nav and suspected near object 1
         3: (10, 20, -0.35),       # below estimated water surface
-        4: (150, 150, 0.0),       # outside committed ground grid
+        4: (250, 250, 0.0),       # outside committed ground and AI mesh bounds
         5: (40, 38, 0.0),         # confirmed identical origin with object 6
         6: (40, 38, 0.0),         # confirmed identical origin with object 5
         7: (57.9, 170.3, 6.23),   # inside entry 508 clearance
@@ -450,7 +473,7 @@ def check_missing_probe_sources(source):
         assert with_code["terrain_code_compatibility"]["step_agreement"] == "missing_ground_grid"
         nav = server.call("probe", x=40, y=38, surface="nav")
         assert nav["surface"]["available"] is True and nav["surface"]["face"] == 0
-        model = server.call("probe", x=10, y=20, surface="model", model="interior")
+        model = server.call("probe", x=10, y=20, surface="model")
         assert model["surface"]["available"] is False and model["surface"]["status"] == "missing_bounds"
 
 
@@ -1005,7 +1028,16 @@ def check_read_only_set(server, scene, entry, preview_code, agree_code):
     assert report["sources"]["water"]["available"] is True and report["sources"]["water"]["estimated"] is True
     assert report["sources"]["model"]["available"] is False
     assert report["sources"]["model"]["status"] == "missing_bounds" and "height" not in report["sources"]["model"]
-    assert report["sources"]["bounds"]["status"] == "ok" and report["sources"]["bounds"]["bounds"] == bounds
+    assert report["sources"]["bounds"]["status"] == "ok"
+    assert report["sources"]["bounds"]["source"] in {
+        "union_sco_ground_elevation_sco_ai_mesh_bounds", "sco_ground_elevation", "sco_ai_mesh_bounds"
+    }
+    report_bounds = report["sources"]["bounds"]["bounds"]
+    assert report_bounds["min_x"] <= bounds["min_x"] and report_bounds["min_y"] <= bounds["min_y"]
+    assert report_bounds["max_x"] >= bounds["max_x"] and report_bounds["max_y"] >= bounds["max_y"]
+    if entry["aiMesh"]["vertices"] == 0:
+        assert report["sources"]["bounds"]["source"] == "sco_ground_elevation"
+        assert report_bounds == bounds
     assert report["summary"]["missing_bounds"] == len(state["objects"])
     ids = {obj["id"] for obj in state["objects"]}
     assert report["confirmed_intersections"] == [f for f in report["findings"] if f["code"] == "overlap"]
@@ -1057,7 +1089,7 @@ def check_read_tamper_negatives(server, scene, preview_code):
     for name, args in unknown_cases:
         server.call(name, error=-32602, **args)
     server.call("inspect", object_id="../outside", error=-32602)
-    server.call("probe", x=10, y=20, surface="model", model="../outside", error=-32602)
+    server.call("probe", x=10, y=20, surface="model", near_z=0.5, error=-32602)
     server.call("probe", x=10, y=20, surface="ground", code="../outside", error="invalid_terrain_code")
     for index, (name, args) in enumerate(unknown_cases):
         body = json.dumps(args)[1:-1]
