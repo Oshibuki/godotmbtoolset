@@ -74,3 +74,24 @@ python3 -B tools/compatibility/wine_no_steam.py "$RUN_DIRECTORY" wse2
 
 The synthetic fixture asserts identity, mount, map, mode and cross-run view
 rejections. It supplies no live evidence and cannot satisfy G2.
+
+## Live G2 result
+
+For #20, one visible castle ruin prop (`spr_destroy_castle_b`, mission object
+index 1) was moved +6 m in Y through the public MCP `preview` and `commit`
+tools, away from the nearest entry point and main travel routes. Revision 1 of
+export run `a73e04d4-363a-4997-b0f6-1581e29c50da` passed G1 with the stale AI
+mesh warning preserved.
+
+The isolated no-steam WSE2 launcher mounted that staged SCO read-only, checked
+its hash before launch, and recorded
+`Starting map multi_scene_1 in mode multiplayer_bt` plus a post-load view in
+run `eec6558c-2d9b-4aa2-8103-515a764887d6`. Replay returned
+`READY FOR REVIEW` for `capture_kind: live`. Visual inspection of
+`shot_08-map-after.png` against a stock baseline under the same action plan
+showed the single tall ruin pillar shifted to the right, consistent with the
++6 m Y move. The
+[G2 evidence record](../evidence/g2-staged-battle-load.json) ties the export
+identity, scene revision, staged and mounted hashes, runtime identities, and
+view digest to that run. G2 is PASS for this export; G3, G4 and G5 remain
+NOT VERIFIED.
