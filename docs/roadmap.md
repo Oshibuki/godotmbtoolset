@@ -16,7 +16,7 @@ feeds canonical state and staged exports.
 | G2 | PASS for edited export run `a73e04d4…`: the isolated no-steam WSE2 client mounted the verified staged bytes read-only and recorded the expected Battle map load plus a reviewed post-load view. [G2 evidence](evidence/g2-staged-battle-load.json) |
 | G3 through G5 | Pending. The stock probe reached Battle and observed UDP 7240; both-team spawn evidence is still required. Its SCO hash starts with 75c0e449a7ef. G4 and G5 need separate playtesting and Steam-DLL evidence. [Stock probe](evidence/wine-no-steam-probe.json) |
 | Standard Wine replay | Synthetic records for all four profiles passed offline checks. A real positive capture in the standard format is pending. [Replay evidence](evidence/wine-acceptance-replay.json) |
-| Godot editor | The bridge and grouped visual evidence have fixture results. The production adapter and real scene projection are pending. [Bridge design](design/community-godot-mcp-adapter.md) · [Visual evidence](evidence/grouped-visual-evidence.json) |
+| Godot editor | A [real Native map GUI prototype](design/godot-map-gui.md) renders 624 object markers, selects an object, commits a preview move, undoes it and validates a staged export through MapCore over MCP. [GUI evidence](evidence/godot-map-gui.json) · The production adapter, terrain heightfield/BRF mesh projection and rotation mapping are pending. [Bridge design](design/community-godot-mcp-adapter.md) · [Visual evidence](evidence/grouped-visual-evidence.json) |
 
 ## Proposed sequence
 
@@ -33,10 +33,12 @@ in the standard format remains open. Check the recorded inputs against
 independent expected values when the replay lacks the original files.
 [Wine evidence replay issue](https://github.com/Oshibuki/godotmbtoolset/issues/4)
 
-The Godot editor track can proceed independently. Verify coordinate and
-rotation mapping, discover module and BRF resources, and project one real
-Native scene. Then select and move a prop in Godot through MapCore.
-[Adapter ADR](adr/0002-community-godot-mcp-adapter.md) · [Dependency ADR](adr/0004-primary-community-godot-mcp-dependency.md)
+The Godot editor track can proceed independently. The
+[GUI prototype](design/godot-map-gui.md) now projects one real Native scene,
+selects objects and moves a prop through MapCore over MCP. Still verify
+coordinate and rotation mapping against the production adapter, discover
+module and BRF resources, and project SCO terrain heightfields and real
+meshes. [Adapter ADR](adr/0002-community-godot-mcp-adapter.md) · [Dependency ADR](adr/0004-primary-community-godot-mcp-dependency.md)
 
 ## Parallel capability track: borrowing oh-my-scene semantics
 

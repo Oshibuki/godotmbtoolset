@@ -1,0 +1,498 @@
+#!/usr/bin/env python3
+"""One-command bridge from the Godot map prototype to the canonical MapCore MCP server.
+
+Every command opens a fresh stdio MCP session against the real Mcp.dll and uses only its
+public tools. The source SCO is read once by `--import`; rules, parsing and serialization
+stay inside MapCore. Output is one JSON object per invocation.
+"""
+
+import argparse
+import hashlib
+import json
+import math
+import os
+import select
+import subprocess
+import sys
+import uuid
+from pathlib import Path
+
+INITIALIZE = {
+    "protocolVersion": "2025-06-18",
+    "capabilities": {},
+    "clientInfo": {"name": "godot-map-prototype", "version": "1"},
+}
+MCP_TOOLS = [
+    "commit", "export", "preview", "read", "read_delta", "read_objects", "undo", "validate",
+]
+NATIVE_SOURCE_SHA = "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f"
+PAGE_LIMIT = 200
+
+
+class BackendError(Exception):
+    def __init__(self, code, message, **detail):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.detail = detail
+
+    def payload(self):
+        error = {"code": self.code, "message": self.message}
+        if self.detail:
+            error["detail"] = self.detail
+        return error
+
+
+class ToolError(BackendError):
+    pass
+
+
+def digest_file(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for chunk in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def tool_message(raw, tool):
+    messages = {
+        "not_owner": "The MCP session no longer owns this project.",
+        "unknown_preview": "The MCP session did not recognise the preview.",
+        "stale_preview": "The preview is stale; reload the snapshot and try again.",
+        "stale_revision": "The project revision changed before the operation completed.",
+        "unknown_object": "The selected object does not exist in this project.",
+        "invalid_position": "The requested position is not a valid finite coordinate.",
+        "export_blocked": "Export blocked: validation.can_export is false (unknown bytes at risk).",
+        "staged_parse_failed": "The staged SCO failed the on-disk reparse check.",
+        "io_error": "The MCP server could not read or write project files.",
+        "invalid_data": "The project or staged export failed data validation.",
+        "inconsistent_read": "The project was inconsistent while reading; retry.",
+    }
+    if raw == "invalid_operation":
+        if tool == "undo":
+            return "Nothing to undo."
+        if tool in ("preview", "commit"):
+            return "MapCore rejected the move (only Prop objects can be moved)."
+        return "MapCore rejected the operation."
+    return messages.get(raw, "The MCP server rejected the operation.")
+
+
+class McpSession:
+    """Owns one Mcp.dll process and one MCP session for the duration of a command."""
+
+    def __init__(self, mcp_dll, project, sdk, import_source=None):
+        self.mcp_dll = Path(mcp_dll).resolve()
+        self.sdk = Path(sdk).resolve()
+        dotnet = self.sdk / "dotnet"
+        if not self.mcp_dll.is_file():
+            raise BackendError("missing_mcp_dll", "Mcp.dll was not built; run through tools/godot-map/run.sh.")
+        if not dotnet.is_file():
+            raise BackendError("missing_sdk", "The configured .NET SDK does not contain a dotnet executable.")
+        command = [str(dotnet), str(self.mcp_dll), "--headless", str(project), ]
+        if import_source is not None:
+            command += ["--import", str(Path(import_source).resolve())]
+        environment = os.environ.copy()
+        environment.update({
+            "DOTNET_ROOT": str(self.sdk),
+            "DOTNET_NOLOGO": "1",
+            "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
+        })
+        self.process = subprocess.Popen(
+            command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, encoding="utf-8", bufsize=1, cwd=str(self.mcp_dll.parent), env=environment,
+        )
+        self.number = 0
+        self.tools = []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, traceback):
+        self.close(kill=exc_type is not None)
+
+    def close(self, kill=False):
+        if self.process.poll() is None:
+            if kill:
+                self.process.kill()
+            else:
+                try:
+                    self.process.stdin.close()
+                except OSError:
+                    pass
+                try:
+                    self.process.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    self.process.kill()
+        for stream in (self.process.stdin, self.process.stdout, self.process.stderr):
+            try:
+                stream.close()
+            except OSError:
+                pass
+
+    def stderr_text(self):
+        try:
+            if self.process.poll() is None:
+                self.process.wait(timeout=5)
+            return self.process.stderr.read().strip()
+        except Exception:
+            return ""
+
+    def send_notification(self, method, params):
+        message = {"jsonrpc": "2.0", "method": method, "params": params}
+        try:
+            self.process.stdin.write(json.dumps(message, allow_nan=False) + "\n")
+            self.process.stdin.flush()
+        except (BrokenPipeError, OSError) as error:
+            raise BackendError("mcp_transport_failed", "Could not write to the MCP server.",
+                               cause=type(error).__name__)
+
+    def rpc(self, method, params, timeout=30):
+        self.number += 1
+        request_id = self.number
+        message = {"jsonrpc": "2.0", "id": request_id, "method": method, "params": params}
+        try:
+            self.process.stdin.write(json.dumps(message, allow_nan=False) + "\n")
+            self.process.stdin.flush()
+        except (BrokenPipeError, OSError) as error:
+            raise BackendError("mcp_transport_failed", "Could not write to the MCP server.",
+                               cause=type(error).__name__)
+        ready, _, _ = select.select([self.process.stdout], [], [], timeout)
+        if not ready:
+            raise BackendError("mcp_timeout", "The MCP server did not answer in time.", method=method)
+        line = self.process.stdout.readline()
+        if not line:
+            stderr = self.stderr_text()
+            raise BackendError("mcp_exit", "The MCP server closed stdout.", method=method,
+                               stderr=stderr[-400:])
+        try:
+            response = json.loads(line)
+        except json.JSONDecodeError:
+            raise BackendError("mcp_protocol_error", "The MCP server returned non-JSON output.", method=method)
+        if response.get("id") != request_id or response.get("jsonrpc") != "2.0":
+            raise BackendError("mcp_protocol_error", "The MCP server returned a mismatched response.",
+                               method=method)
+        if "error" in response:
+            error = response["error"]
+            raise BackendError("mcp_rpc_error", str(error.get("message", "MCP RPC error")),
+                               method=method, rpc_code=error.get("code"))
+        return response["result"]
+
+    def initialize(self):
+        try:
+            result = self.rpc("initialize", INITIALIZE)
+        except BackendError as error:
+            if error.code == "mcp_exit":
+                error.message = "MCP import/start failed for this project and source."
+            raise
+        if result.get("protocolVersion") != INITIALIZE["protocolVersion"]:
+            raise BackendError("mcp_protocol_error", "Unexpected MCP protocol version.")
+        self.send_notification("notifications/initialized", {})
+        listed = self.rpc("tools/list", {})
+        self.tools = sorted(tool["name"] for tool in listed.get("tools", []))
+        if self.tools != MCP_TOOLS:
+            raise BackendError("mcp_protocol_error", "Unexpected MCP tool allowlist.", tools=self.tools)
+        return self.call_tool("read")
+
+    def call_tool(self, name, arguments=None):
+        arguments = arguments or {}
+        result = self.rpc("tools/call", {"name": name, "arguments": arguments})
+        data = result["structuredContent"]
+        if result["isError"]:
+            raw = str(data.get("code", "tool_error"))
+            raise ToolError(raw, tool_message(raw, name), tool=name, mcp_code=raw, detail=data)
+        return data
+
+
+def snapshot_from_session(session, project, source_path):
+    scene = session.call_tool("read")
+    revision = scene["revision"]
+    content_hash = scene["content_hash"]
+    objects = []
+    pages = []
+    offset = 0
+    while True:
+        arguments = {"limit": PAGE_LIMIT, "expected_revision": revision}
+        if offset:
+            arguments["offset"] = offset
+        page = session.call_tool("read_objects", arguments)
+        if page["revision"] != revision or page["content_hash"] != content_hash:
+            raise BackendError("inconsistent_read", "Object page revision/hash does not match the summary.")
+        if page["total"] != scene["object_count"]:
+            raise BackendError("inconsistent_read", "Object page total does not match the summary.")
+        objects.extend(page["objects"])
+        pages.append({
+            "offset": page["offset"], "count": len(page["objects"]), "total": page["total"],
+            "has_more": page["has_more"], "next_offset": page["next_offset"],
+        })
+        if not page["has_more"] or page["next_offset"] is None:
+            break
+        if page["next_offset"] <= offset:
+            raise BackendError("inconsistent_read", "Object pagination did not advance.")
+        offset = page["next_offset"]
+    if len(objects) != scene["object_count"]:
+        raise BackendError("inconsistent_read", "Paginated object count does not match the summary.",
+                           collected=len(objects), reported=scene["object_count"])
+    if len({item["id"] for item in objects}) != len(objects):
+        raise BackendError("inconsistent_read", "Paginated objects contain duplicate stable IDs.")
+    source_file = Path(project) / "source.sco"
+    source_sha = digest_file(source_file)
+    if source_path is not None:
+        name = Path(source_path).name
+    elif source_sha == NATIVE_SOURCE_SHA:
+        name = "scn_multi_scene_1.sco"
+    else:
+        name = "source.sco"
+    return {
+        "project": str(Path(project).resolve()),
+        "source": {"name": name, "sha256": source_sha},
+        "session_id": scene["session_id"],
+        "revision": revision,
+        "content_hash": content_hash,
+        "sco_version": scene["sco_version"],
+        "terrain": scene["terrain"],
+        "ai_mesh": scene["ai_mesh"],
+        "validation": scene["validation"],
+        "object_count": scene["object_count"],
+        "kind_counts": scene["kind_counts"],
+        "objects": objects,
+        "pagination": {"limit": PAGE_LIMIT, "pages": pages},
+    }
+
+
+def find_object(snapshot, object_id):
+    for item in snapshot["objects"]:
+        if item["id"] == object_id:
+            return item
+    return None
+
+
+def command_init(options, project, source):
+    if not source:
+        raise BackendError("missing_source", "The init command requires --source SCO.")
+    if not source.is_file():
+        raise BackendError("missing_source", "The source SCO does not exist or is not readable.")
+    if project.exists():
+        raise BackendError("project_exists", "The new project directory already exists.")
+    original_sha = digest_file(source)
+    project.parent.mkdir(parents=True, exist_ok=True)
+    with McpSession(options.mcp_dll, project, options.sdk, import_source=source) as session:
+        session.initialize()
+        snapshot = snapshot_from_session(session, project, source)
+    if snapshot["source"]["sha256"] != original_sha:
+        raise BackendError("source_mismatch", "Imported source hash does not match the requested SCO.")
+    return {"snapshot": snapshot}
+
+
+def command_snapshot(options, project, source):
+    if not (project / "project.json").is_file():
+        raise BackendError("project_missing", "The project directory does not exist.")
+    with McpSession(options.mcp_dll, project, options.sdk) as session:
+        session.initialize()
+        snapshot = snapshot_from_session(session, project, source)
+    return {"snapshot": snapshot}
+
+
+def command_commit_move(options, project, source):
+    if not all(math.isfinite(value) for value in (options.dx, options.dy, options.dz)):
+        raise BackendError("invalid_position", "Offsets must be finite numbers.")
+    if options.dx == 0 and options.dy == 0 and options.dz == 0:
+        raise BackendError("no_change", "No change: X, Y and Z offsets are all zero.")
+    try:
+        object_id = str(uuid.UUID(options.object_id))
+    except (ValueError, AttributeError):
+        raise BackendError("invalid_object_id", "The selected object ID is not a valid UUID.")
+    if object_id == str(uuid.UUID(int=0)):
+        raise BackendError("invalid_object_id", "The selected object ID is empty.")
+    with McpSession(options.mcp_dll, project, options.sdk) as session:
+        session.initialize()
+        scene = session.call_tool("read")
+        revision = scene["revision"]
+        owner = scene["session_id"]
+        lookup = session.call_tool("read_objects", {
+            "object_ids": [object_id], "limit": 1, "expected_revision": revision,
+        })
+        if not lookup["objects"]:
+            raise BackendError("unknown_object", "The selected object does not exist in this project.")
+        selected = lookup["objects"][0]
+        before = selected["position"]
+        requested = {
+            "x": before["x"] + options.dx,
+            "y": before["y"] + options.dy,
+            "z": before["z"] + options.dz,
+        }
+        if not all(math.isfinite(value) for value in requested.values()):
+            raise BackendError("invalid_position", "The resulting position is not finite.")
+        preview = session.call_tool("preview", {
+            "session_id": owner, "expected_revision": revision, "object_id": object_id,
+            "position": requested,
+        })
+        commit = session.call_tool("commit", {
+            "session_id": owner, "expected_revision": revision, "preview_id": preview["preview_id"],
+        })
+        snapshot = snapshot_from_session(session, project, source)
+        moved = find_object(snapshot, object_id)
+        if moved is None:
+            raise BackendError("inconsistent_read", "Committed object is missing from the new snapshot.")
+        if snapshot["revision"] != revision + 1 or commit["revision"] != snapshot["revision"]:
+            raise BackendError("inconsistent_read", "Committed revision does not match the new snapshot.")
+        return {
+            "snapshot": snapshot,
+            "result": {
+                "object_id": object_id,
+                "kind": selected["kind"],
+                "offset": {"x": options.dx, "y": options.dy, "z": options.dz},
+                "position_before": before,
+                "position_requested": requested,
+                "position_after": moved["position"],
+                "revision_before": revision,
+                "revision_after": snapshot["revision"],
+                "preview_id": preview["preview_id"],
+                "preview_candidate_revision": preview["revision"],
+                "preview_candidate_hash": preview["content_hash"],
+                "preview_validation": preview["validation"],
+                "committed": commit,
+                "mcp_session": owner,
+                "flow": "preview -> commit in one MCP session",
+            },
+        }
+
+
+def command_undo(options, project, source):
+    with McpSession(options.mcp_dll, project, options.sdk) as session:
+        session.initialize()
+        scene = session.call_tool("read")
+        owner = scene["session_id"]
+        revision = scene["revision"]
+        try:
+            undone = session.call_tool("undo", {
+                "session_id": owner, "expected_revision": revision,
+            })
+        except ToolError as error:
+            if error.detail.get("mcp_code") == "invalid_operation":
+                raise BackendError("no_undo", "Nothing to undo.", tool="undo", mcp_code="invalid_operation")
+            raise
+        snapshot = snapshot_from_session(session, project, source)
+        return {
+            "snapshot": snapshot,
+            "result": {
+                "revision_before": revision,
+                "revision_after": snapshot["revision"],
+                "content_hash_before": scene["content_hash"],
+                "content_hash_after": snapshot["content_hash"],
+                "undone": undone,
+                "mcp_session": owner,
+            },
+        }
+
+
+def command_export(options, project, source):
+    with McpSession(options.mcp_dll, project, options.sdk) as session:
+        session.initialize()
+        scene = session.call_tool("read")
+        owner = scene["session_id"]
+        revision = scene["revision"]
+        report = session.call_tool("export", {
+            "session_id": owner, "expected_revision": revision,
+        })
+        verified = session.call_tool("validate", {
+            "expected_revision": revision, "run_id": report["run_id"],
+        })
+        if verified != report:
+            raise BackendError("export_mismatch", "Staged validate did not reproduce the export report.")
+        project_root = project.resolve()
+        run_id = report["run_id"]
+        if not isinstance(run_id, str) or len(run_id) != 36:
+            raise BackendError("export_mismatch", "Export returned an unexpected run id.")
+        staging = (project_root / ("staging-" + run_id)).resolve()
+        if staging.parent != project_root or not staging.is_dir():
+            raise BackendError("export_mismatch", "Export staging directory is missing or outside the project.")
+        staged = (staging / report["artifact"]).resolve()
+        if staged.parent != staging or not staged.is_file():
+            raise BackendError("export_mismatch", "Staged SCO is missing from the staging directory.")
+        disk_sha = digest_file(staged)
+        if disk_sha != report["staged_sha256"]:
+            raise BackendError("export_mismatch", "Staged SCO on disk does not match the exported hash.")
+        manifest_path = staging / "validation.json"
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            raise BackendError("export_mismatch", "Staged validation.json is missing or unreadable.")
+        if manifest != report:
+            raise BackendError("export_mismatch", "Staged validation.json does not match the export report.")
+        snapshot = snapshot_from_session(session, project, source)
+        if snapshot["revision"] != report["revision"]:
+            raise BackendError("inconsistent_read", "Snapshot revision changed during export.")
+        return {
+            "snapshot": snapshot,
+            "result": {
+                "export": report,
+                "revision": report["revision"],
+                "staged_path": str(staged),
+                "staging_dir": str(staging),
+                "disk_sha256": disk_sha,
+                "validation_manifest_matches": True,
+                "validated": True,
+                "gates": report["gates"],
+                "validation": report["validation"],
+                "mcp_session": owner,
+            },
+        }
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(
+        description="Godot map prototype backend: real MapCore state through Mcp.dll stdio JSON-RPC.",
+        epilog="Common options must precede the command. Success prints {ok:true,...}; failure prints "
+               "{ok:false,error:{...}} and exits 1. No command writes the source SCO.",
+    )
+    parser.add_argument("--project", required=True, help="MapCore project directory under .temp/godot-map/projects")
+    parser.add_argument("--mcp-dll", required=True, help="Path to the Release Mcp.dll built from src/Mcp")
+    parser.add_argument("--sdk", required=True, help=".NET SDK root containing dotnet (fixed 8.0.428)")
+    parser.add_argument("--source", help="Original source SCO path (read for --import and filename only)")
+    commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
+    commands.add_parser("init", help="Create a fresh random project via MCP --import and fetch the full snapshot")
+    commands.add_parser("snapshot", help="Read a bounded, paginated snapshot in a fresh MCP session")
+    move = commands.add_parser("commit-move", help="Preview then commit an offset move for one Prop in one session")
+    move.add_argument("--object-id", required=True, help="Stable object UUID from the snapshot")
+    move.add_argument("--dx", type=float, default=0.0, help="Native X offset (default 0)")
+    move.add_argument("--dy", type=float, default=0.0, help="Native Y offset (default 0)")
+    move.add_argument("--dz", type=float, default=0.0, help="Native Z offset (default 0)")
+    commands.add_parser("undo", help="Undo the latest remaining commit through MCP")
+    commands.add_parser("export", help="Export and validate the staged SCO through MCP")
+    return parser
+
+
+def main():
+    options = build_parser().parse_args()
+    project = Path(options.project).resolve()
+    source = Path(options.source).resolve() if options.source else None
+    handlers = {
+        "init": command_init,
+        "snapshot": command_snapshot,
+        "commit-move": command_commit_move,
+        "undo": command_undo,
+        "export": command_export,
+    }
+    try:
+        body = handlers[options.command](options, project, source)
+        payload = {"ok": True, **body}
+        code = 0
+    except BackendError as error:
+        payload = {"ok": False, "error": error.payload()}
+        code = 1
+    except Exception as error:  # Keep the JSON contract even for unexpected failures.
+        if os.environ.get("GMBT_GODOT_MAP_DEBUG"):
+            import traceback
+            traceback.print_exc()
+        payload = {"ok": False, "error": {
+            "code": "backend_error", "message": "Unexpected backend failure.",
+            "detail": {"type": type(error).__name__},
+        }}
+        code = 1
+    print(json.dumps(payload, separators=(",", ":"), allow_nan=False))
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

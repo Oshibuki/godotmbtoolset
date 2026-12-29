@@ -12,6 +12,10 @@ revision 1 export passed G1 and then loaded in an isolated no-steam WSE2
 client for [G2](docs/design/staged-battle-load.md#live-g2-result).
 G3 through G5 remain unverified. See the [roadmap](docs/roadmap.md) for the
 work needed to reach the first playable milestone at G4.
+A [Godot map GUI prototype](docs/design/godot-map-gui.md) now projects the
+actual Native scene objects and commits, undoes and exports edits through
+MapCore over MCP. It is a derived projection prototype, not the production
+Godot adapter; terrain heightfields and BRF meshes are not yet projected.
 
 The [Linux compatibility fixture](docs/design/community-godot-mcp-adapter.md#reproduce-the-linux-run)
 checks three community MCP bridges, including recovery after an unsaved
@@ -92,6 +96,30 @@ The edit marked the AI mesh stale. The MCP export report leaves G2 through G5
 NOT VERIFIED; the separate live G2 result is recorded under
 [staged Battle load](docs/design/staged-battle-load.md#live-g2-result), and
 G3 through G5 remain unverified.
+
+## Open the map in the Godot GUI prototype
+
+![Godot map GUI prototype showing the real Native scene](docs/evidence/godot-map-gui.png)
+
+Run the visible Godot map interface on a fresh private project:
+
+```bash
+bash tools/godot-map/run.sh
+```
+
+`--source /path/to/scene.sco` selects another SCO; `--sdk` and `--godot`
+override the cached toolchains. The prototype loads all 624 real Native
+objects through bounded MCP pages, colors Props, Plants and Entries, and
+supports left-click selection, right-drag orbit, wheel zoom, `F` focus,
+`Home` overview, offset moves with preview-to-commit, undo and validated
+staged export. See the [GUI design record](docs/design/godot-map-gui.md) and
+[JSON evidence](docs/evidence/godot-map-gui.json). It projects object positions
+and volumes only; it does not yet render SCO terrain heightfields or BRF meshes
+and grants no G3-G5 credit.
+
+```bash
+bash tools/godot-map/run.sh --accept --source /path/to/scn_multi_scene_1.sco
+```
 
 ## Check Battle spawn reviews offline
 

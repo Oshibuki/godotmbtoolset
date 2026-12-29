@@ -169,4 +169,12 @@ the next specification.
 - [x] Load the verified export in Warband for G2.
 - [ ] Verify that both teams spawn in Battle on the exported map for G3.
 
+## Godot map GUI prototype
+
+- [x] Project all 624 real Native scene objects into a visible Godot 3D map interface through bounded MCP pages.
+- [x] Select objects with click/keyboard controls and display stable ID, kind and native coordinates.
+- [x] Drive preview-to-commit prop moves, undo and validated staged export through MapCore over MCP.
+- [x] Capture a real rendered GUI frame and record replayable evidence with source hash and gate boundaries.
+- [ ] Project SCO terrain heightfields and BRF meshes, verify production coordinate/rotation mapping, and connect the replaceable Godot MCP adapter.
+
 > AI生成

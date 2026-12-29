@@ -1,0 +1,336 @@
+{
+  "schema_version": 1,
+  "task": "T4-GODOT-GUI",
+  "status": "PASS",
+  "command": "bash tools/godot-map/run.sh --accept --source <fixed Native scn_multi_scene_1.sco>",
+  "toolchain": {
+    "sdk": "8.0.428",
+    "godot": "4.5.1.stable.mono.official.f62fdbde1",
+    "renderer": "Godot GL Compatibility under xvfb with LIBGL_ALWAYS_SOFTWARE=1",
+    "offline_mcp_build": "bwrap --unshare-all, pinned SDK, NuGet audit disabled"
+  },
+  "source": {
+    "name": "scn_multi_scene_1.sco",
+    "sha256_before": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f",
+    "sha256_after": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f",
+    "unchanged": true,
+    "project_copy_sha256": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f"
+  },
+  "canonical_state": {
+    "owner": "MapCore project under .temp/godot-map/projects (existing Mcp.dll tools only)",
+    "mcp_protocol": "2025-06-18",
+    "mcp_tools": [
+      "commit",
+      "export",
+      "preview",
+      "read",
+      "read_delta",
+      "read_objects",
+      "undo",
+      "validate"
+    ],
+    "backend": "tools/godot-map/backend.py",
+    "godot_parses_or_writes_sco": false
+  },
+  "initial_snapshot": {
+    "revision": 0,
+    "content_hash": "218ff0e2b227c96fc8e7a718978d37be4a0e66f19af14fdec127e6118a87fe32",
+    "object_count": 624,
+    "unique_stable_ids": 624,
+    "kind_counts": {
+      "Prop": 212,
+      "Plant": 323,
+      "Entry": 89
+    },
+    "pagination": {
+      "limit": 200,
+      "page_counts": [
+        200,
+        200,
+        200,
+        24
+      ],
+      "page_offsets": [
+        0,
+        200,
+        400,
+        600
+      ],
+      "page_count": 4,
+      "complete": true
+    },
+    "validation": {
+      "ai_mesh_stale": false,
+      "unknown_bytes_at_risk": false,
+      "can_export": true
+    },
+    "source_name": "scn_multi_scene_1.sco",
+    "source_sha256": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f",
+    "sco_version": 4,
+    "terrain": {
+      "width": 101,
+      "height": 101,
+      "layers": 13
+    },
+    "ai_mesh": {
+      "vertices": 1110,
+      "edges": 2126,
+      "faces": 987
+    }
+  },
+  "flow": {
+    "no_change_error": {
+      "ok": false,
+      "code": "no_change",
+      "revision_after": 0,
+      "content_hash_unchanged": true
+    },
+    "commit": {
+      "object_id": "15661ea5-731c-4ddd-b76f-ec17b68a2075",
+      "kind": "Prop",
+      "offset": {
+        "x": 0.0,
+        "y": 5.0,
+        "z": 0.0
+      },
+      "position_before": {
+        "x": 20.689722061157227,
+        "y": 133.3084716796875,
+        "z": 15.666733741760254
+      },
+      "position_after": {
+        "x": 20.689722061157227,
+        "y": 138.3084716796875,
+        "z": 15.666733741760254
+      },
+      "preview_id": "3d76be83-a491-43c5-9f3b-2d366c2eb859",
+      "preview_candidate_hash": "c4b46fe23d1019feb230b73c3931d95dba9f27ade6a9981d298993c8b575d887",
+      "preview_validation": {
+        "ai_mesh_stale": true,
+        "unknown_bytes_at_risk": false,
+        "can_export": true
+      },
+      "flow": "preview -> commit in one MCP session",
+      "revision_after": 1,
+      "content_hash_after": "c4b46fe23d1019feb230b73c3931d95dba9f27ade6a9981d298993c8b575d887",
+      "validation_after": {
+        "ai_mesh_stale": true,
+        "unknown_bytes_at_risk": false,
+        "can_export": true
+      },
+      "reopened_mcp": {
+        "new_session_id": true,
+        "revision": 1,
+        "content_hash_matches": true,
+        "position": {
+          "x": 20.689722061157227,
+          "y": 138.3084716796875,
+          "z": 15.666733741760254
+        },
+        "ai_mesh_stale": true,
+        "can_export": true
+      }
+    },
+    "export": {
+      "revision": 1,
+      "run_id": "6fe1b033-82bd-49b0-8245-9604beff95a5",
+      "artifact": "scn_multi_scene_1.sco",
+      "staging_dir": ".temp/godot-map/projects/project.acceptb61168fb/staging-6fe1b033-82bd-49b0-8245-9604beff95a5",
+      "staged_path": ".temp/godot-map/projects/project.acceptb61168fb/staging-6fe1b033-82bd-49b0-8245-9604beff95a5/scn_multi_scene_1.sco",
+      "staged_sha256": "faa3f780a2f26ba61996193ce5e658debb1df132f267cf94163a2523ba7bdf56",
+      "disk_sha256": "faa3f780a2f26ba61996193ce5e658debb1df132f267cf94163a2523ba7bdf56",
+      "disk_hash_matches_report": true,
+      "validation_json_matches_report": true,
+      "validated": true,
+      "gates": {
+        "G1": "PASS",
+        "G2": "NOT VERIFIED",
+        "G3": "NOT VERIFIED",
+        "G4": "NOT VERIFIED",
+        "G5": "NOT VERIFIED"
+      },
+      "object_count": 624,
+      "sco_version": 4,
+      "terrain": {
+        "width": 101,
+        "height": 101,
+        "layers": 13
+      },
+      "ai_mesh": {
+        "vertices": 1110,
+        "edges": 2126,
+        "faces": 987
+      }
+    },
+    "undo": {
+      "revision_before": 1,
+      "revision_after": 2,
+      "content_hash_after": "218ff0e2b227c96fc8e7a718978d37be4a0e66f19af14fdec127e6118a87fe32",
+      "restored_initial_content_hash": true,
+      "position_restored": true,
+      "validation_after": {
+        "ai_mesh_stale": false,
+        "unknown_bytes_at_risk": false,
+        "can_export": true
+      },
+      "source_after_sha256": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f",
+      "source_unchanged": true,
+      "reopened_mcp": {
+        "new_session_id": true,
+        "revision": 2,
+        "content_hash": "218ff0e2b227c96fc8e7a718978d37be4a0e66f19af14fdec127e6118a87fe32",
+        "ai_mesh_stale": false
+      },
+      "no_undo_error": {
+        "ok": false,
+        "code": "no_undo",
+        "revision_after": 2,
+        "content_hash_unchanged": true
+      }
+    }
+  },
+  "gui": {
+    "capture_path": "docs/evidence/godot-map-gui.png",
+    "resolution": {
+      "width": 1360,
+      "height": 840
+    },
+    "sha256": "69e513169f15f0621d6813f6797ce39913731c0412cbb30eab83f791c6df0527",
+    "file_bytes": 190617,
+    "pixel_stats": {
+      "sampled_pixels": 285600,
+      "mean_rgb": [
+        25.25,
+        40.59,
+        52.18
+      ],
+      "bright_fraction": 0.0861,
+      "distinct_color_buckets_5bit": 594
+    },
+    "godot_exit_code": 0,
+    "window_size": [
+      1360,
+      840
+    ],
+    "viewport_3d_size": [
+      916,
+      726
+    ],
+    "ui_language": "English",
+    "revision": 0,
+    "content_hash": "218ff0e2b227c96fc8e7a718978d37be4a0e66f19af14fdec127e6118a87fe32",
+    "object_count": 624,
+    "kind_counts": {
+      "Prop": 212,
+      "Plant": 323,
+      "Entry": 89
+    },
+    "validation": {
+      "ai_mesh_stale": false,
+      "can_export": true,
+      "unknown_bytes_at_risk": false
+    },
+    "selected_object_id": "c6d2611f-2eeb-48f1-ba91-594be4c6c2e7",
+    "selected_kind": "Prop",
+    "selected_snapshot_index": 0,
+    "selected_native_position": {
+      "x": 20.689722061157227,
+      "y": 133.3084716796875,
+      "z": 15.666733741760254
+    },
+    "selected_screen_position": [
+      313.305755615234,
+      305.487823486328
+    ],
+    "selection_mode": "auto-select-kind Prop: first visible Prop chosen programmatically in the overview; no click was simulated",
+    "snapshot_project": ".temp/godot-map/projects/project.gui726c47eb",
+    "interaction_smoke": {
+      "how": "Real main.tscn loaded by project/ui_smoke.gd; the callbacks wired to Commit Move, Export, Undo, Quick Y +/-5 and Focus/Overview were invoked against the real backend, plus one synthetic left-click InputEventMouseButton sent to the real viewport pick handler. No backend response or screenshot pixels were mocked.",
+      "godot_exit_code": 0,
+      "revision_sequence": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "staged_path_after_smoke": ".temp/godot-map/projects/project.guismoke14db36e4/staging-fa23759f-13bf-4db2-9956-fa77982e7fc9/scn_multi_scene_1.sco",
+      "checks": {
+        "commit_can_export": true,
+        "commit_moved_by_five": true,
+        "commit_pos_y": 138.308471679688,
+        "commit_revision": 1,
+        "commit_stale": true,
+        "commit_status": "Committed move at revision 1.\nai_mesh_stale=true | can_export=true | flow: preview -> commit in one MCP session",
+        "export_gates": {
+          "G1": "PASS",
+          "G2": "NOT VERIFIED",
+          "G3": "NOT VERIFIED",
+          "G4": "NOT VERIFIED",
+          "G5": "NOT VERIFIED"
+        },
+        "export_label": "STAGED SCO (revision 1, validated=true):\n<repo>/.temp/godot-map/projects/project.guismoke14db36e4/staging-fa23759f-13bf-4db2-9956-fa77982e7fc9/scn_multi_scene_1.sco\nG1 PASS (fixed Native sample) | G2-G5 NOT VERIFIED",
+        "export_staged_path": "<repo>/.temp/godot-map/projects/project.guismoke14db36e4/staging-fa23759f-13bf-4db2-9956-fa77982e7fc9/scn_multi_scene_1.sco",
+        "export_status": "Export validated at revision 1.\nStaged SCO matches validation.json | G1 PASS (fixed Native sample) | G2-G5 NOT VERIFIED",
+        "export_validated": true,
+        "focus_moved_center": true,
+        "no_change_kept_revision": true,
+        "no_change_status": "ERROR [no_change] X, Y and Z offsets are all zero.",
+        "no_undo_kept_revision": true,
+        "no_undo_status": "ERROR [no_undo] Nothing to undo.",
+        "overview_center": true,
+        "pick_click_selected_same_prop": true,
+        "quick_minus_hash_restored": true,
+        "quick_minus_revision": 4,
+        "quick_plus_revision": 3,
+        "undo_hash_restored": true,
+        "undo_position_restored": true,
+        "undo_revision": 2,
+        "undo_stale": false,
+        "undo_status": "Undo committed. Revision 2 | restored content hash 218ff0e2b227c96f...."
+      }
+    },
+    "labels": [
+      "Projection prototype",
+      "MapCore via MCP",
+      "G2 PASS (separate) / G3-G5 NOT VERIFIED"
+    ]
+  },
+  "boundaries": {
+    "projection": "Derived 3D projection only: native X and native Y are the ground axes; native Z is height (0.1 world units per native unit). Objects are shown as points/volumes. SCO terrain heightfield and BRF meshes are NOT projected. This is not a production adapter.",
+    "canonical_state": "Existing MapCore is the only canonical state. Every edit goes through Mcp.dll tools (preview -> commit in one session; undo; export; validate run_id). Godot never parses or writes SCO.",
+    "export_scope": "The only written SCO is the staged copy inside the private project's staging-<run_id>/ directory. No MOD or game directory was touched; the source SCO was never written.",
+    "wine_and_game": "No Wine, Warband/WSE2, game process, network, package install, or game file change occurred.",
+    "gates": {
+      "export_report": {
+        "G1": "PASS",
+        "G2": "NOT VERIFIED",
+        "G3": "NOT VERIFIED",
+        "G4": "NOT VERIFIED",
+        "G5": "NOT VERIFIED"
+      },
+      "G1_scope": "Staged SCO on-disk reparse, structure, hash and manifest verification for the fixed Native sample only.",
+      "G2_context": "PASS was recorded separately earlier; this GUI prototype acceptance does not re-verify it.",
+      "G3_G4_G5": "NOT VERIFIED",
+      "gui_is_gate_evidence": false
+    },
+    "known_limits": [
+      "UI displays object markers, not SCO terrain elevation or BRF meshes; marker sizes are presentation volumes.",
+      "Only Prop objects can be moved; selecting a Plant or Entry shows details, and a move attempt returns a GUI error without changing state.",
+      "The GUI runs as a visible window for a human; --accept uses xvfb only to capture one real rendered frame.",
+      "GUI capture selection is programmatic (auto-select-kind), not a simulated mouse click."
+    ]
+  },
+  "verified": [
+    "Fresh random MapCore project imported by Mcp.dll --import from the read-only fixed Native SCO.",
+    "Complete bounded pagination: 4 pages of [200, 200, 200, 24] objects = 624; kind counts {'Prop': 212, 'Plant': 323, 'Entry': 89}.",
+    "Backend zero-offset move rejected as no_change without mutating revision or content hash.",
+    "First Prop: preview and commit in one MCP session; revision 0 -> 1; ai_mesh_stale=true; fresh MCP process read-back matches.",
+    "Export + staged validate: G1 PASS for fixed Native sample; G2-G5 NOT VERIFIED; disk SCO hash and validation.json match the report.",
+    "Undo: revision 1 -> 2; initial content hash and Prop position restored; ai_mesh_stale=false; fresh MCP process read-back matches.",
+    "Empty undo rejected as no_undo without mutating state; source SCO hash unchanged before/after.",
+    "Real Godot 4.5.1 GUI window 1360x840 rendered a real snapshot under xvfb + software GL and exited 0.",
+    "Screenshot is non-blank PNG 1360x840 with sha256 recorded; GUI loaded 624 objects and auto-selected a real Prop for details.",
+    "Real main.tscn callbacks: viewport pick, zero-offset error, Commit Move, Export, Focus/Overview, Undo, empty-undo error and Quick Y +/-5 passed against the real backend (revisions 0->1->2->3->4)."
+  ]
+}
