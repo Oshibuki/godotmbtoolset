@@ -26,6 +26,7 @@
       "read",
       "read_delta",
       "read_objects",
+      "terrain",
       "undo",
       "validate"
     ],
@@ -72,6 +73,57 @@
       "height": 101,
       "layers": 13
     },
+    "terrain_projection": {
+      "available": true,
+      "status": "available",
+      "diagnostic": null,
+      "width": 101,
+      "height": 101,
+      "total_cells": 10201,
+      "layers": 13,
+      "enabled_material_layers": [
+        "gray_stone",
+        "turf",
+        "steppe",
+        "forest",
+        "village",
+        "path"
+      ],
+      "elevation": {
+        "min": -1.0369327068328857,
+        "max": 18.92206573486328,
+        "non_zero_count": 5088
+      },
+      "material_cells": 869,
+      "leveling_cells": 11,
+      "material_weights": {
+        "2": 107281,
+        "0": 56913,
+        "7": 33285,
+        "9": 32299,
+        "10": 2040
+      },
+      "pagination": {
+        "limit": 2048,
+        "page_counts": [
+          2048,
+          2048,
+          2048,
+          2048,
+          2009
+        ],
+        "page_offsets": [
+          0,
+          2048,
+          4096,
+          6144,
+          8192
+        ],
+        "page_count": 5,
+        "complete": true
+      },
+      "cells_sha256": "3399528a61efd87547e8528956293f9688c0d7367721b827fbacc6199400dc65"
+    },
     "ai_mesh": {
       "vertices": 1110,
       "edges": 2126,
@@ -86,7 +138,7 @@
       "content_hash_unchanged": true
     },
     "commit": {
-      "object_id": "15661ea5-731c-4ddd-b76f-ec17b68a2075",
+      "object_id": "7f79f1c8-060d-4c2f-9baa-789f54d371f0",
       "kind": "Prop",
       "offset": {
         "x": 0.0,
@@ -103,7 +155,7 @@
         "y": 138.3084716796875,
         "z": 15.666733741760254
       },
-      "preview_id": "3d76be83-a491-43c5-9f3b-2d366c2eb859",
+      "preview_id": "9e5d691a-eda7-4405-ad0c-127136bb2b28",
       "preview_candidate_hash": "c4b46fe23d1019feb230b73c3931d95dba9f27ade6a9981d298993c8b575d887",
       "preview_validation": {
         "ai_mesh_stale": true,
@@ -133,10 +185,10 @@
     },
     "export": {
       "revision": 1,
-      "run_id": "6fe1b033-82bd-49b0-8245-9604beff95a5",
+      "run_id": "48253d13-5e15-4e15-b8f1-b775d8cb0722",
       "artifact": "scn_multi_scene_1.sco",
-      "staging_dir": ".temp/godot-map/projects/project.acceptb61168fb/staging-6fe1b033-82bd-49b0-8245-9604beff95a5",
-      "staged_path": ".temp/godot-map/projects/project.acceptb61168fb/staging-6fe1b033-82bd-49b0-8245-9604beff95a5/scn_multi_scene_1.sco",
+      "staging_dir": ".temp/godot-map/projects/project.accept9162e0ea/staging-48253d13-5e15-4e15-b8f1-b775d8cb0722",
+      "staged_path": ".temp/godot-map/projects/project.accept9162e0ea/staging-48253d13-5e15-4e15-b8f1-b775d8cb0722/scn_multi_scene_1.sco",
       "staged_sha256": "faa3f780a2f26ba61996193ce5e658debb1df132f267cf94163a2523ba7bdf56",
       "disk_sha256": "faa3f780a2f26ba61996193ce5e658debb1df132f267cf94163a2523ba7bdf56",
       "disk_hash_matches_report": true,
@@ -195,17 +247,18 @@
       "width": 1360,
       "height": 840
     },
-    "sha256": "69e513169f15f0621d6813f6797ce39913731c0412cbb30eab83f791c6df0527",
-    "file_bytes": 190617,
+    "sha256": "da93c3e98b79552f96246b61d6c65153d921abf5e9a943cc641e5da5567da9bf",
+    "file_bytes": 185823,
     "pixel_stats": {
       "sampled_pixels": 285600,
       "mean_rgb": [
-        25.25,
-        40.59,
-        52.18
+        23.53,
+        34.88,
+        41.7
       ],
-      "bright_fraction": 0.0861,
-      "distinct_color_buckets_5bit": 594
+      "bright_fraction": 0.0662,
+      "terrain_like_fraction": 0.0918,
+      "distinct_color_buckets_5bit": 677
     },
     "godot_exit_code": 0,
     "window_size": [
@@ -230,7 +283,7 @@
       "can_export": true,
       "unknown_bytes_at_risk": false
     },
-    "selected_object_id": "c6d2611f-2eeb-48f1-ba91-594be4c6c2e7",
+    "selected_object_id": "4289fd19-f3a2-42d2-8a51-56d534b5a5de",
     "selected_kind": "Prop",
     "selected_snapshot_index": 0,
     "selected_native_position": {
@@ -239,11 +292,58 @@
       "z": 15.666733741760254
     },
     "selected_screen_position": [
-      313.305755615234,
-      305.487823486328
+      345.670043945312,
+      280.848571777344
     ],
     "selection_mode": "auto-select-kind Prop: first visible Prop chosen programmatically in the overview; no click was simulated",
-    "snapshot_project": ".temp/godot-map/projects/project.gui726c47eb",
+    "terrain": {
+      "status": "available",
+      "available": true,
+      "diagnostic": "",
+      "dimensions": [
+        101,
+        101
+      ],
+      "mesh_present": true,
+      "vertex_count": 10201,
+      "triangle_count": 20000,
+      "page_count": 5,
+      "elevation": {
+        "max": 18.9220657348633,
+        "min": -1.03693270683289,
+        "nonzero_count": 5088
+      },
+      "enabled_material_layers": [
+        "gray_stone",
+        "turf",
+        "steppe",
+        "forest",
+        "village",
+        "path"
+      ],
+      "painted_materials": [
+        "gray_stone",
+        "turf",
+        "forest",
+        "village",
+        "path"
+      ],
+      "palette": {
+        "forest": "2f6136",
+        "gray_stone": "8d9499",
+        "path": "c9b089",
+        "steppe": "b2a46a",
+        "turf": "4f8a4a",
+        "village": "9a7b5a"
+      },
+      "mapping": {
+        "axes": "native X,Y -> Godot X,Z; elevation -> Godot Y",
+        "cell_step_native": 3.0,
+        "derivation": "Native terrain-code step=3 with active 79x78 bbox and AI/object height fit; production engine mapping not verified",
+        "world_scale_per_native_unit": 0.1
+      }
+    },
+    "snapshot_project": ".temp/godot-map/projects/project.gui16e080db",
     "interaction_smoke": {
       "how": "Real main.tscn loaded by project/ui_smoke.gd; the callbacks wired to Commit Move, Export, Undo, Quick Y +/-5 and Focus/Overview were invoked against the real backend, plus one synthetic left-click InputEventMouseButton sent to the real viewport pick handler. No backend response or screenshot pixels were mocked.",
       "godot_exit_code": 0,
@@ -254,7 +354,7 @@
         3,
         4
       ],
-      "staged_path_after_smoke": ".temp/godot-map/projects/project.guismoke14db36e4/staging-fa23759f-13bf-4db2-9956-fa77982e7fc9/scn_multi_scene_1.sco",
+      "staged_path_after_smoke": ".temp/godot-map/projects/project.guismokee47527c0/staging-caa85ed6-36c0-426f-b565-21cd3d4bf5e5/scn_multi_scene_1.sco",
       "checks": {
         "commit_can_export": true,
         "commit_moved_by_five": true,
@@ -269,8 +369,8 @@
           "G4": "NOT VERIFIED",
           "G5": "NOT VERIFIED"
         },
-        "export_label": "STAGED SCO (revision 1, validated=true):\n<repo>/.temp/godot-map/projects/project.guismoke14db36e4/staging-fa23759f-13bf-4db2-9956-fa77982e7fc9/scn_multi_scene_1.sco\nG1 PASS (fixed Native sample) | G2-G5 NOT VERIFIED",
-        "export_staged_path": "<repo>/.temp/godot-map/projects/project.guismoke14db36e4/staging-fa23759f-13bf-4db2-9956-fa77982e7fc9/scn_multi_scene_1.sco",
+        "export_label": "STAGED SCO (revision 1, validated=true):\n<repo>/.temp/godot-map/projects/project.guismokee47527c0/staging-caa85ed6-36c0-426f-b565-21cd3d4bf5e5/scn_multi_scene_1.sco\nG1 PASS (fixed Native sample) | G2-G5 NOT VERIFIED",
+        "export_staged_path": "<repo>/.temp/godot-map/projects/project.guismokee47527c0/staging-caa85ed6-36c0-426f-b565-21cd3d4bf5e5/scn_multi_scene_1.sco",
         "export_status": "Export validated at revision 1.\nStaged SCO matches validation.json | G1 PASS (fixed Native sample) | G2-G5 NOT VERIFIED",
         "export_validated": true,
         "focus_moved_center": true,
@@ -283,6 +383,23 @@
         "quick_minus_hash_restored": true,
         "quick_minus_revision": 4,
         "quick_plus_revision": 3,
+        "terrain_available": true,
+        "terrain_dimensions": [
+          101,
+          101
+        ],
+        "terrain_material_layers": [
+          "gray_stone",
+          "turf",
+          "steppe",
+          "forest",
+          "village",
+          "path"
+        ],
+        "terrain_mesh_present": true,
+        "terrain_status": "available",
+        "terrain_triangle_count": 20000,
+        "terrain_vertex_count": 10201,
         "undo_hash_restored": true,
         "undo_position_restored": true,
         "undo_revision": 2,
@@ -296,8 +413,101 @@
       "G2 PASS (separate) / G3-G5 NOT VERIFIED"
     ]
   },
+  "missing_terrain_fixture": {
+    "source": {
+      "name": "scn_castle_10_prison.sco",
+      "sha256_before": "35793cdb89c55e140ea97ef553064067897b193fa237c821575b0dd2ccbe3a9f",
+      "sha256_after": "35793cdb89c55e140ea97ef553064067897b193fa237c821575b0dd2ccbe3a9f",
+      "unchanged": true,
+      "project_copy_sha256": "35793cdb89c55e140ea97ef553064067897b193fa237c821575b0dd2ccbe3a9f"
+    },
+    "snapshot": {
+      "revision": 0,
+      "content_hash": "c0cd173084390fdc6b3ffefb08335e953f62268878af0514db0f0e08bd26dae4",
+      "object_count": 49,
+      "kind_counts": {
+        "Prop": 31,
+        "Passage": 1,
+        "Entry": 17
+      },
+      "terrain_summary": null,
+      "terrain_projection": {
+        "available": false,
+        "status": "missing",
+        "diagnostic": "Scene has no SCO terrain section; no terrain mesh is available.",
+        "width": null,
+        "height": null,
+        "layers": [],
+        "elevation": null,
+        "total": 0,
+        "cell_count": 0,
+        "pagination": {
+          "limit": 2048,
+          "pages": [
+            {
+              "offset": 0,
+              "count": 0,
+              "total": 0,
+              "has_more": false,
+              "next_offset": null
+            }
+          ]
+        }
+      },
+      "project": ".temp/godot-map/projects/project.missing03efbc24"
+    },
+    "gui": {
+      "capture_path": "docs/evidence/godot-map-gui-missing-terrain.png",
+      "resolution": {
+        "width": 1360,
+        "height": 840
+      },
+      "sha256": "1ec1df6797af4b5814334a2261047f67f0fc1795a87dbb642e57e769a8475e00",
+      "file_bytes": 157945,
+      "pixel_stats": {
+        "sampled_pixels": 285600,
+        "mean_rgb": [
+          19.42,
+          27.9,
+          36.67
+        ],
+        "bright_fraction": 0.0599,
+        "terrain_like_fraction": 0.0045,
+        "distinct_color_buckets_5bit": 713
+      },
+      "godot_exit_code": 0,
+      "window_size": [
+        1360,
+        840
+      ],
+      "viewport_3d_size": [
+        916,
+        726
+      ],
+      "revision": 0,
+      "content_hash": "c0cd173084390fdc6b3ffefb08335e953f62268878af0514db0f0e08bd26dae4",
+      "object_count": 49,
+      "terrain_status": "missing",
+      "terrain_available": false,
+      "terrain_diagnostic": "Scene has no SCO terrain section; no terrain mesh is available.",
+      "terrain_dimensions": [
+        0,
+        0
+      ],
+      "terrain_mesh_present": false,
+      "terrain_vertex_count": 0,
+      "terrain_triangle_count": 0,
+      "terrain_material_layers": [],
+      "terrain_painted_materials": [],
+      "terrain_elevation": {
+        "max": 0.0,
+        "min": 0.0,
+        "nonzero_count": 0
+      }
+    }
+  },
   "boundaries": {
-    "projection": "Derived 3D projection only: native X and native Y are the ground axes; native Z is height (0.1 world units per native unit). Objects are shown as points/volumes. SCO terrain heightfield and BRF meshes are NOT projected. This is not a production adapter.",
+    "projection": "Derived 3D projection only: native X and native Y are the ground axes; native Z is height (0.1 world units per native unit). The SCO terrain heightfield is rendered from bounded, revision-aware MCP terrain pages (101x101 cells, elevation and enabled material layers); BRF meshes remain NOT projected. The terrain cell mapping (cell index * 3.0 native units, origin 0) is derived from the scn_multi_scene_1 terrain-code step, active bbox and AI/object fit, and is not a production engine-verified coordinate/rotation mapping. This is not a production adapter.",
     "canonical_state": "Existing MapCore is the only canonical state. Every edit goes through Mcp.dll tools (preview -> commit in one session; undo; export; validate run_id). Godot never parses or writes SCO.",
     "export_scope": "The only written SCO is the staged copy inside the private project's staging-<run_id>/ directory. No MOD or game directory was touched; the source SCO was never written.",
     "wine_and_game": "No Wine, Warband/WSE2, game process, network, package install, or game file change occurred.",
@@ -315,10 +525,13 @@
       "gui_is_gate_evidence": false
     },
     "known_limits": [
-      "UI displays object markers, not SCO terrain elevation or BRF meshes; marker sizes are presentation volumes.",
+      "UI displays the SCO terrain heightfield through bounded MCP reads and object markers; BRF meshes/textures are not projected and marker sizes are presentation volumes.",
+      "Terrain surface colors use a presentation palette keyed by real enabled material layer names and weights from the SCO; unpainted cells use a neutral base color, and ground_leveling is applied as raw RGB tinting.",
+      "Terrain cell-to-native spacing/origin is derived from the fixed Native sample evidence and has not been engine-verified; true in-game ground height may include terrain-code base contribution not stored in the SCO.",
       "Only Prop objects can be moved; selecting a Plant or Entry shows details, and a move attempt returns a GUI error without changing state.",
       "The GUI runs as a visible window for a human; --accept uses xvfb only to capture one real rendered frame.",
-      "GUI capture selection is programmatic (auto-select-kind), not a simulated mouse click."
+      "GUI capture selection is programmatic (auto-select-kind), not a simulated mouse click.",
+      "The missing-terrain fixture defaults to the sibling Native interior scn_castle_10_prison.sco (override with GMBT_MISSING_SCENE); it proves explicit missing diagnostics, not every incompatible terrain shape."
     ]
   },
   "verified": [
@@ -331,6 +544,9 @@
     "Empty undo rejected as no_undo without mutating state; source SCO hash unchanged before/after.",
     "Real Godot 4.5.1 GUI window 1360x840 rendered a real snapshot under xvfb + software GL and exited 0.",
     "Screenshot is non-blank PNG 1360x840 with sha256 recorded; GUI loaded 624 objects and auto-selected a real Prop for details.",
-    "Real main.tscn callbacks: viewport pick, zero-offset error, Commit Move, Export, Focus/Overview, Undo, empty-undo error and Quick Y +/-5 passed against the real backend (revisions 0->1->2->3->4)."
+    "Real main.tscn callbacks: viewport pick, zero-offset error, Commit Move, Export, Focus/Overview, Undo, empty-undo error and Quick Y +/-5 passed against the real backend (revisions 0->1->2->3->4).",
+    "Bounded revision-aware MCP terrain pages returned the real 101x101 Native terrain: 13 layers, enabled gray_stone/turf/steppe/forest/village/path, elevation -1.03693..18.92207, 5088 non-zero cells, 869 material cells, 11 leveling cells (5 pages of 2048).",
+    "Real Godot terrain mesh has 10201 vertices, 20000 triangles and vertex colors from the real material weights + raw leveling tint; capture is non-blank and the source SCO hash is unchanged.",
+    "Missing-terrain fixture (valid SCO with no terrain section) reported status=missing with a diagnostic, rendered zero terrain vertices/triangles and no fabricated mesh; fixture SHA was unchanged."
   ]
 }

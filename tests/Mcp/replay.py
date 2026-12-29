@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 import resource
 import shutil
 import signal
@@ -67,6 +68,153 @@ def check_delta(server, since, state, expected):
     assert delta["offset"] == 0 and delta["limit"] == 100
     assert delta["deleted_object_ids"] == [] and not delta["has_more"] and delta["next_offset"] is None
     return delta
+
+
+TERRAIN_KEYS = {
+    "revision", "content_hash", "available", "status", "diagnostic", "width", "height",
+    "layers", "elevation", "total", "offset", "limit", "cells", "has_more", "next_offset"
+}
+TERRAIN_LAYERS = [
+    {"index": 0, "name": "gray_stone", "enabled": True, "kind": "material"},
+    {"index": 1, "name": "brown_stone", "enabled": False, "kind": "material"},
+    {"index": 2, "name": "turf", "enabled": True, "kind": "material"},
+    {"index": 3, "name": "steppe", "enabled": True, "kind": "material"},
+    {"index": 4, "name": "snow", "enabled": False, "kind": "material"},
+    {"index": 5, "name": "earth", "enabled": False, "kind": "material"},
+    {"index": 6, "name": "desert", "enabled": False, "kind": "material"},
+    {"index": 7, "name": "forest", "enabled": True, "kind": "material"},
+    {"index": 8, "name": "pebbles", "enabled": False, "kind": "material"},
+    {"index": 9, "name": "village", "enabled": True, "kind": "material"},
+    {"index": 10, "name": "path", "enabled": True, "kind": "material"},
+    {"index": -7793, "name": "ground_elevation", "enabled": True, "kind": "elevation"},
+    {"index": -12565, "name": "ground_leveling", "enabled": True, "kind": "leveling"},
+]
+TERRAIN_ELEVATION = {"min": -1.0369327068328857, "max": 18.92206573486328, "non_zero_count": 5088}
+TERRAIN_MATERIAL_WEIGHTS = {0: 56913, 2: 107281, 7: 33285, 9: 32299, 10: 2040}
+
+
+def check_terrain(server, scene):
+    default = server.call("terrain")
+    assert set(default) == TERRAIN_KEYS
+    assert default["revision"] == scene["revision"] == 0
+    assert default["content_hash"] == scene["content_hash"]
+    assert default["available"] is True and default["status"] == "available"
+    assert default["diagnostic"] is None
+    assert default["width"] == 101 and default["height"] == 101 and default["total"] == 10201
+    assert default["offset"] == 0 and default["limit"] == 512
+    assert len(default["cells"]) == 512 and default["has_more"] and default["next_offset"] == 512
+    assert default["layers"] == TERRAIN_LAYERS, default["layers"]
+    assert default["elevation"] == TERRAIN_ELEVATION, default["elevation"]
+    assert all(set(cell) == {"elevation", "leveling", "materials"} for cell in default["cells"])
+
+    cells = []
+    pages = []
+    offset = 0
+    first = None
+    while True:
+        arguments = {"limit": 2048, "expected_revision": 0}
+        if offset:
+            arguments["offset"] = offset
+        page = server.call("terrain", **arguments)
+        assert set(page) == TERRAIN_KEYS
+        assert page["revision"] == 0 and page["content_hash"] == scene["content_hash"]
+        assert page["available"] is True and page["status"] == "available" and page["diagnostic"] is None
+        assert page["width"] == 101 and page["height"] == 101 and page["total"] == 10201
+        assert page["layers"] == TERRAIN_LAYERS and page["elevation"] == TERRAIN_ELEVATION
+        assert page["offset"] == offset and page["limit"] == 2048
+        assert len(page["cells"]) == min(2048, 10201 - offset)
+        assert all(set(cell) == {"elevation", "leveling", "materials"} for cell in page["cells"])
+        assert all(math.isfinite(cell["elevation"]) for cell in page["cells"])
+        if first is None:
+            first = page
+        cells.extend(page["cells"])
+        pages.append({
+            "offset": page["offset"], "count": len(page["cells"]), "total": page["total"],
+            "has_more": page["has_more"], "next_offset": page["next_offset"],
+        })
+        if not page["has_more"] or page["next_offset"] is None:
+            break
+        assert page["next_offset"] > offset
+        offset = page["next_offset"]
+    assert [page["count"] for page in pages] == [2048, 2048, 2048, 2048, 2009]
+    assert [page["offset"] for page in pages] == [0, 2048, 4096, 6144, 8192]
+    assert [page["has_more"] for page in pages] == [True, True, True, True, False]
+    assert pages[-1]["next_offset"] is None and len(cells) == 10201
+    assert cells[:512] == default["cells"]
+    assert first["cells"] == cells[:2048]
+
+    assert cells[0] == {"elevation": 0.0, "leveling": 0, "materials": []}
+    assert math.isclose(cells[755]["elevation"], 18.92206573486328, rel_tol=0, abs_tol=1e-12)
+    assert math.isclose(cells[5914]["elevation"], -1.0369327068328857, rel_tol=0, abs_tol=1e-12)
+    assert cells[767]["materials"] == [{"index": 2, "weight": 86}]
+    assert cells[1758] == {"elevation": cells[1758]["elevation"], "leveling": 15658734, "materials": []}
+    assert cells[2081]["materials"] == [
+        {"index": 2, "weight": 255}, {"index": 7, "weight": 255}, {"index": 9, "weight": 255}
+    ]
+    assert sum(1 for cell in cells if cell["materials"]) == 869
+    assert sum(1 for cell in cells if cell["leveling"] != 0) == 11
+    weights = {}
+    for cell in cells:
+        for material in cell["materials"]:
+            assert material["weight"] in range(1, 256)
+            weights[material["index"]] = weights.get(material["index"], 0) + material["weight"]
+    assert weights == TERRAIN_MATERIAL_WEIGHTS
+
+    for offset in (10201, 90000, 2**63 - 1):
+        empty = server.call("terrain", expected_revision=0, limit=200, offset=offset)
+        assert empty["total"] == 10201 and empty["offset"] == offset and empty["cells"] == []
+        assert not empty["has_more"] and empty["next_offset"] is None
+    server.call("terrain", offset=1, error=-32602)
+    server.call("terrain", expected_revision=1, error="stale_revision")
+    for limit in (0, 2049, -1, 1.5, "512", None):
+        server.call("terrain", limit=limit, error=-32602)
+    for offset in (-1, 0.5, "0", None):
+        server.call("terrain", offset=offset, error=-32602)
+    server.call("terrain", kind="Prop", error=-32602)
+    server.call("terrain", unknown=True, error=-32602)
+    invalid_json(server, "terrain", '{"limit":1,"limit":2}')
+    invalid_json(server, "terrain", '{"expected_revision":0,"expected_revision":1}')
+    return pages
+
+
+def check_terrain_fixtures():
+    missing_source = Path("missing-terrain.sco")
+    missing_source.write_bytes(struct.pack("<III", 0xFFFFFD33, 2, 0))
+    with Client(Path("missing-terrain"), missing_source) as server:
+        scene = server.initialize()
+        assert scene["terrain"] is None
+        for offset in (0, 1):
+            page = server.call("terrain", expected_revision=0, offset=offset)
+            assert set(page) == TERRAIN_KEYS
+            assert page["revision"] == 0 and page["content_hash"] == scene["content_hash"]
+            assert page["available"] is False and page["status"] == "missing"
+            assert isinstance(page["diagnostic"], str) and "terrain section" in page["diagnostic"].lower()
+            assert page["width"] is None and page["height"] is None
+            assert page["layers"] == [] and page["elevation"] is None
+            assert page["total"] == 0 and page["offset"] == offset and page["limit"] == 512
+            assert page["cells"] == [] and page["has_more"] is False and page["next_offset"] is None
+        server.call("terrain", expected_revision=1, error="stale_revision")
+        server.call("terrain", limit=0, error=-32602)
+
+    name = b"turf"
+    layer = struct.pack("<iI", 0, len(name)) + name + struct.pack("<II", 1, 4)
+    payload = struct.pack("<III", 1, 2, 2) + layer
+    section = struct.pack("<II", 0xFF4AD1A6, len(payload)) + payload
+    incompatible_source = Path("incompatible-terrain.sco")
+    incompatible_source.write_bytes(struct.pack("<III", 0xFFFFFD33, 2, 0) + section)
+    with Client(Path("incompatible-terrain"), incompatible_source) as server:
+        scene = server.initialize()
+        assert scene["terrain"] == {"width": 2, "height": 2, "layers": 1}
+        page = server.call("terrain")
+        assert set(page) == TERRAIN_KEYS
+        assert page["revision"] == 0 and page["content_hash"] == scene["content_hash"]
+        assert page["available"] is False and page["status"] == "incompatible"
+        assert isinstance(page["diagnostic"], str) and "ground_elevation" in page["diagnostic"]
+        assert page["width"] == 2 and page["height"] == 2
+        assert page["layers"] == [{"index": 0, "name": "turf", "enabled": True, "kind": "material"}]
+        assert page["elevation"] is None and page["total"] == 0
+        assert page["cells"] == [] and not page["has_more"] and page["next_offset"] is None
+        server.call("terrain", expected_revision=1, error="stale_revision")
 
 
 def checked_protocol(server):
@@ -197,6 +345,8 @@ def check_read_tools(server, scene):
     invalid_json(server, "read_delta", '{"since_revision":0,"since_revision":1}')
     empty_page = server.call("read_delta", since_revision=0, offset=1, expected_revision=0)
     assert empty_page["total"] == 0 and empty_page["objects"] == [] and empty_page["next_offset"] is None
+
+    check_terrain(server, scene)
 
     assert snapshot() == before
     return objects
@@ -413,6 +563,10 @@ def main():
         assert one["validation"] == {"ai_mesh_stale": True, "unknown_bytes_at_risk": False, "can_export": True}
         assert server.call("validate", expected_revision=1) == one
         moved_prop = {**prop, "position": abandoned["position"]}
+        terrain_one = server.call("terrain", expected_revision=1, limit=1)
+        assert terrain_one["revision"] == 1 and terrain_one["content_hash"] == one["content_hash"]
+        assert terrain_one["available"] and terrain_one["total"] == 10201
+        server.call("terrain", expected_revision=0, error="stale_revision")
         read_before = snapshot()
         check_delta(server, 0, one, [moved_prop])
         check_delta(server, 1, one, [])
@@ -496,6 +650,7 @@ def main():
         assert server.verify(restored) == restored
 
     check_unknown_data(source)
+    check_terrain_fixtures()
     assert Path(SOURCE).read_bytes() == source == (PROJECT / "source.sco").read_bytes()
     entries = json.loads(JOURNAL.read_bytes())["Entries"]
     assert [entry["UndoOf"] for entry in entries] == [None, None, 2, 1]
@@ -517,9 +672,19 @@ def main():
             "objectCount": original["object_count"], "kindCounts": original["kind_counts"],
             "defaultLimit": 100, "maximumLimit": 200, "deltaDeletedObjectIds": []
         },
+        "terrainRead": {
+            "availability": "available", "width": 101, "height": 101, "totalCells": 10201,
+            "defaultLimit": 512, "maximumLimit": 2048,
+            "layers": 13, "enabledLayers": 8, "elevation": TERRAIN_ELEVATION,
+            "materialCells": 869, "levelingCells": 11,
+            "materialWeights": TERRAIN_MATERIAL_WEIGHTS,
+            "missingFixtureStatus": "missing", "incompatibleFixtureStatus": "incompatible"
+        },
         "verified": [
-            "stdio handshake and eight-tool allowlist", "side-effect-free reads and previews",
+            "stdio handshake and nine-tool allowlist", "side-effect-free reads and previews",
             "bounded summary and stable filtered object pages", "revision-keyed collapsed deltas and undo",
+            "bounded revision-keyed terrain pages with real elevation and surface layers",
+            "missing and incompatible terrain diagnostics without fabricated geometry",
             "exclusive process owner", "session and preview ownership", "stale revision rejection",
             "interrupted journal publication", "persistent LIFO undo", "unknown-byte export block",
             "fresh staging and failed write cleanup", "disk parse, structure, hash and manifest failures",

@@ -189,7 +189,7 @@ No item grants G3–G5 credit.
 
 ### P0: readable map and trustworthy core workflow
 
-- [ ] Project the SCO terrain heightfield with surface colors/materials into the derived Godot view.
+- [x] Project the SCO terrain heightfield with surface colors/materials into the derived Godot view.
 - [ ] Resolve real BRF models and textures, with explicit diagnosable placeholders when resources are missing.
 - [ ] Search and filter objects by name, stable ID, kind, Entry/Passage status and native region, with focus synchronization.
 - [ ] Add independent terrain/Prop/Plant/Entry/AI-mesh/entry-point layer toggles and a clickable top-down mini-map.

@@ -33,6 +33,8 @@ internal sealed class SceneSession(MapProject project, string directory, FileStr
                 return ReadObjects(args);
             case "read_delta":
                 return ReadDelta(args);
+            case "terrain":
+                return ReadTerrain(args);
         }
 
         var revision = args.Revision();
@@ -139,6 +141,33 @@ internal sealed class SceneSession(MapProject project, string directory, FileStr
             since_revision = since, scene.Revision, scene.ContentHash, scene.Validation,
             total = objects.Length, offset, limit, objects = page.Items,
             deleted_object_ids = Array.Empty<Guid>(), has_more = page.HasMore, next_offset = page.NextOffset
+        };
+    }
+
+    private object ReadTerrain(JsonElement args)
+    {
+        var limit = args.TerrainLimit();
+        var offset = args.Offset();
+        var expected = args.ExpectedRevision();
+        if (offset > 0 && expected is null) throw RpcError.InvalidParams();
+        var (scene, _) = ReadCommitted();
+        CheckExpected(scene, expected);
+        var terrain = project.ReadTerrain(scene.Revision);
+
+        var total = terrain.TotalCells;
+        var start = (int)Math.Min(offset, total);
+        var count = Math.Min(limit, total - start);
+        var cells = terrain.Available
+            ? terrain.Cells.Skip(start).Take(count).ToArray()
+            : Array.Empty<TerrainCell>();
+        var hasMore = start + count < total;
+        long? nextOffset = hasMore ? offset + count : null;
+        return new
+        {
+            scene.Revision, scene.ContentHash,
+            terrain.Available, terrain.Status, terrain.Diagnostic,
+            terrain.Width, terrain.Height, terrain.Layers, terrain.Elevation,
+            total, offset, limit, cells, has_more = hasMore, next_offset = nextOffset
         };
     }
 

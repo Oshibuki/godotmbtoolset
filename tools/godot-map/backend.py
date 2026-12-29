@@ -23,10 +23,11 @@ INITIALIZE = {
     "clientInfo": {"name": "godot-map-prototype", "version": "1"},
 }
 MCP_TOOLS = [
-    "commit", "export", "preview", "read", "read_delta", "read_objects", "undo", "validate",
+    "commit", "export", "preview", "read", "read_delta", "read_objects", "terrain", "undo", "validate",
 ]
 NATIVE_SOURCE_SHA = "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f"
 PAGE_LIMIT = 200
+TERRAIN_PAGE_LIMIT = 2048
 
 
 class BackendError(Exception):
@@ -204,6 +205,76 @@ class McpSession:
         return data
 
 
+
+def terrain_from_session(session, revision, content_hash):
+    """Read the bounded terrain contract in pages and verify revision/hash identity."""
+    first = session.call_tool("terrain", {
+        "limit": TERRAIN_PAGE_LIMIT, "expected_revision": revision,
+    })
+    if first["revision"] != revision or first["content_hash"] != content_hash:
+        raise BackendError("inconsistent_read", "Terrain page revision/hash does not match the summary.")
+    cells = []
+    pages = []
+    if first["available"]:
+        width = first["width"]
+        height = first["height"]
+        total = first["total"]
+        if not isinstance(width, int) or not isinstance(height, int) or width < 2 or height < 2:
+            raise BackendError("inconsistent_read", "Terrain page reported invalid dimensions.")
+        if total != width * height:
+            raise BackendError("inconsistent_read", "Terrain page total does not match its dimensions.")
+        offset = 0
+        page = first
+        while True:
+            if (page["revision"] != revision or page["content_hash"] != content_hash
+                    or page["available"] is not True or page["status"] != "available"):
+                raise BackendError("inconsistent_read", "Terrain page identity changed while reading.")
+            if (page["width"] != width or page["height"] != height or page["total"] != total
+                    or page["offset"] != offset):
+                raise BackendError("inconsistent_read", "Terrain pagination metadata is inconsistent.")
+            if page["layers"] != first["layers"] or page["elevation"] != first["elevation"]:
+                raise BackendError("inconsistent_read", "Terrain layer metadata changed between pages.")
+            cells.extend(page["cells"])
+            pages.append({
+                "offset": page["offset"], "count": len(page["cells"]), "total": page["total"],
+                "has_more": page["has_more"], "next_offset": page["next_offset"],
+            })
+            if not page["has_more"] or page["next_offset"] is None:
+                break
+            if page["next_offset"] <= offset:
+                raise BackendError("inconsistent_read", "Terrain pagination did not advance.")
+            offset = page["next_offset"]
+            page = session.call_tool("terrain", {
+                "limit": TERRAIN_PAGE_LIMIT, "offset": offset, "expected_revision": revision,
+            })
+        if len(cells) != total:
+            raise BackendError("inconsistent_read", "Paginated terrain cell count does not match the total.",
+                               collected=len(cells), reported=total)
+    else:
+        total = 0
+        if (first["total"] != 0 or first["cells"] or first["has_more"]
+                or first["next_offset"] is not None):
+            raise BackendError("inconsistent_read", "Unavailable terrain returned cell data.")
+        pages.append({
+            "offset": first["offset"], "count": 0, "total": 0,
+            "has_more": False, "next_offset": None,
+        })
+    return {
+        "revision": revision,
+        "content_hash": content_hash,
+        "available": first["available"],
+        "status": first["status"],
+        "diagnostic": first["diagnostic"],
+        "width": first["width"],
+        "height": first["height"],
+        "layers": first["layers"],
+        "elevation": first["elevation"],
+        "total": total,
+        "cells": cells,
+        "pagination": {"limit": TERRAIN_PAGE_LIMIT, "pages": pages},
+    }
+
+
 def snapshot_from_session(session, project, source_path):
     scene = session.call_tool("read")
     revision = scene["revision"]
@@ -235,6 +306,7 @@ def snapshot_from_session(session, project, source_path):
                            collected=len(objects), reported=scene["object_count"])
     if len({item["id"] for item in objects}) != len(objects):
         raise BackendError("inconsistent_read", "Paginated objects contain duplicate stable IDs.")
+    terrain_data = terrain_from_session(session, revision, content_hash)
     source_file = Path(project) / "source.sco"
     source_sha = digest_file(source_file)
     if source_path is not None:
@@ -251,6 +323,7 @@ def snapshot_from_session(session, project, source_path):
         "content_hash": content_hash,
         "sco_version": scene["sco_version"],
         "terrain": scene["terrain"],
+        "terrain_data": terrain_data,
         "ai_mesh": scene["ai_mesh"],
         "validation": scene["validation"],
         "object_count": scene["object_count"],

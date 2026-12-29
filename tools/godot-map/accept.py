@@ -29,7 +29,18 @@ EXPECTED_GATES = {
     "G1": "PASS", "G2": "NOT VERIFIED", "G3": "NOT VERIFIED",
     "G4": "NOT VERIFIED", "G5": "NOT VERIFIED",
 }
-MCP_TOOLS = ["commit", "export", "preview", "read", "read_delta", "read_objects", "undo", "validate"]
+MCP_TOOLS = ["commit", "export", "preview", "read", "read_delta", "read_objects", "terrain", "undo", "validate"]
+TERRAIN_PAGE_LIMIT = 2048
+EXPECTED_TERRAIN = {"width": 101, "height": 101, "layers": 13}
+EXPECTED_TERRAIN_TOTAL = 10201
+EXPECTED_TERRAIN_ELEVATION = {
+    "min": -1.0369327068328857, "max": 18.92206573486328, "non_zero_count": 5088,
+}
+EXPECTED_TERRAIN_PAGE_COUNTS = [2048, 2048, 2048, 2048, 2009]
+EXPECTED_TERRAIN_PAGE_OFFSETS = [0, 2048, 4096, 6144, 8192]
+EXPECTED_ENABLED_MATERIALS = ["gray_stone", "turf", "steppe", "forest", "village", "path"]
+EXPECTED_PAINTED_MATERIALS = ["gray_stone", "turf", "forest", "village", "path"]
+EXPECTED_TERRAIN_MATERIAL_WEIGHTS = {0: 56913, 2: 107281, 7: 33285, 9: 32299, 10: 2040}
 
 
 class AcceptanceError(Exception):
@@ -124,6 +135,102 @@ def find_object(objects, object_id):
     return None
 
 
+
+def check_terrain_data(snapshot, label):
+    terrain = snapshot.get("terrain")
+    require(terrain == EXPECTED_TERRAIN, f"{label}: terrain summary mismatch: {terrain}")
+    td = snapshot.get("terrain_data")
+    require(isinstance(td, dict), f"{label}: terrain_data missing")
+    require(td.get("revision") == snapshot["revision"] and td.get("content_hash") == snapshot["content_hash"],
+            f"{label}: terrain identity differs from summary")
+    require(td.get("available") is True and td.get("status") == "available" and td.get("diagnostic") is None,
+            f"{label}: terrain is not available")
+    require(td.get("width") == 101 and td.get("height") == 101 and td.get("total") == EXPECTED_TERRAIN_TOTAL,
+            f"{label}: terrain dimensions/total mismatch")
+    cells = td.get("cells", [])
+    require(len(cells) == EXPECTED_TERRAIN_TOTAL, f"{label}: terrain cell count is not {EXPECTED_TERRAIN_TOTAL}")
+    layers = td.get("layers", [])
+    require(len(layers) == 13, f"{label}: terrain layer count is not 13")
+    enabled_materials = [layer["name"] for layer in layers
+                         if layer.get("enabled") and layer.get("kind") == "material"]
+    require(enabled_materials == EXPECTED_ENABLED_MATERIALS,
+            f"{label}: enabled terrain material layers mismatch: {enabled_materials}")
+    require(td.get("elevation") == EXPECTED_TERRAIN_ELEVATION,
+            f"{label}: terrain elevation summary mismatch: {td.get('elevation')}")
+    paging = td.get("pagination", {})
+    pages = paging.get("pages", [])
+    require(paging.get("limit") == TERRAIN_PAGE_LIMIT, f"{label}: terrain page limit mismatch")
+    require([page["count"] for page in pages] == EXPECTED_TERRAIN_PAGE_COUNTS,
+            f"{label}: terrain page counts mismatch: {pages}")
+    require([page["offset"] for page in pages] == EXPECTED_TERRAIN_PAGE_OFFSETS,
+            f"{label}: terrain page offsets mismatch: {pages}")
+    require([page["has_more"] for page in pages] == [True, True, True, True, False],
+            f"{label}: terrain has_more flags mismatch")
+    require(pages[-1]["next_offset"] is None, f"{label}: last terrain page has next_offset")
+    require(sum(page["count"] for page in pages) == EXPECTED_TERRAIN_TOTAL, f"{label}: terrain page sum mismatch")
+    require(cells[0] == {"elevation": 0.0, "leveling": 0, "materials": []}, f"{label}: terrain cell 0 mismatch")
+    require(abs(cells[755]["elevation"] - 18.92206573486328) <= 1e-12, f"{label}: terrain max cell mismatch")
+    require(abs(cells[5914]["elevation"] + 1.0369327068328857) <= 1e-12, f"{label}: terrain min cell mismatch")
+    require(cells[767]["materials"] == [{"index": 2, "weight": 86}], f"{label}: terrain cell 767 materials mismatch")
+    require(cells[1758]["leveling"] == 15658734 and cells[1758]["materials"] == [],
+            f"{label}: terrain cell 1758 leveling mismatch")
+    require(cells[2081]["materials"] == [
+        {"index": 2, "weight": 255}, {"index": 7, "weight": 255}, {"index": 9, "weight": 255}
+    ], f"{label}: terrain cell 2081 materials mismatch")
+    require(sum(1 for cell in cells if cell["materials"]) == 869, f"{label}: material cell count mismatch")
+    require(sum(1 for cell in cells if cell["leveling"] != 0) == 11, f"{label}: leveling cell count mismatch")
+    weights = {}
+    for cell in cells:
+        for material in cell["materials"]:
+            weights[material["index"]] = weights.get(material["index"], 0) + material["weight"]
+    require(weights == EXPECTED_TERRAIN_MATERIAL_WEIGHTS, f"{label}: terrain material weights mismatch: {weights}")
+    painted = []
+    for layer in layers:
+        if not layer.get("enabled") or layer.get("kind") != "material":
+            continue
+        if any(material["index"] == layer["index"] for cell in cells for material in cell["materials"]):
+            painted.append(layer["name"])
+    require(painted == EXPECTED_PAINTED_MATERIALS, f"{label}: painted material layers mismatch: {painted}")
+    return td
+
+
+def terrain_cells_sha256(td):
+    canonical = json.dumps(td["cells"], separators=(",", ":"), sort_keys=True).encode("utf-8")
+    return sha256_bytes(canonical)
+
+
+def terrain_evidence(td):
+    cells = td["cells"]
+    weights = {}
+    for cell in cells:
+        for material in cell["materials"]:
+            weights[str(material["index"])] = weights.get(str(material["index"]), 0) + material["weight"]
+    pages = td["pagination"]["pages"]
+    return {
+        "available": td["available"],
+        "status": td["status"],
+        "diagnostic": td["diagnostic"],
+        "width": td["width"],
+        "height": td["height"],
+        "total_cells": td["total"],
+        "layers": len(td["layers"]),
+        "enabled_material_layers": [layer["name"] for layer in td["layers"]
+                                    if layer["enabled"] and layer["kind"] == "material"],
+        "elevation": td["elevation"],
+        "material_cells": sum(1 for cell in cells if cell["materials"]),
+        "leveling_cells": sum(1 for cell in cells if cell["leveling"] != 0),
+        "material_weights": weights,
+        "pagination": {
+            "limit": td["pagination"]["limit"],
+            "page_counts": [page["count"] for page in pages],
+            "page_offsets": [page["offset"] for page in pages],
+            "page_count": len(pages),
+            "complete": True,
+        },
+        "cells_sha256": terrain_cells_sha256(td),
+    }
+
+
 def check_snapshot_shape(snapshot, label):
     require(snapshot["object_count"] == EXPECTED_OBJECTS, f"{label}: object_count is not {EXPECTED_OBJECTS}")
     require(len(snapshot["objects"]) == EXPECTED_OBJECTS, f"{label}: paginated object list is not {EXPECTED_OBJECTS}")
@@ -138,6 +245,7 @@ def check_snapshot_shape(snapshot, label):
     require([p["has_more"] for p in pages] == [True, True, True, False], f"{label}: has_more flags wrong")
     require(pages[-1]["next_offset"] is None, f"{label}: last page still has next_offset")
     require(sum(p["count"] for p in pages) == EXPECTED_OBJECTS, f"{label}: page sum mismatch")
+    check_terrain_data(snapshot, label)
 
 
 def png_metadata_and_stats(path):
@@ -209,6 +317,7 @@ def png_metadata_and_stats(path):
 
     total = 0
     bright = 0
+    terrain_like = 0
     sums = [0, 0, 0]
     buckets = set()
     for y in range(0, height, 2):
@@ -222,11 +331,14 @@ def png_metadata_and_stats(path):
             sums[2] += blue
             if max(red, green, blue) > 100:
                 bright += 1
+            if 30 <= red <= 140 and green >= red + 4 and green >= blue + 4 and green <= 160 and blue <= 140:
+                terrain_like += 1
             buckets.add(((red >> 3) << 10) | ((green >> 3) << 5) | (blue >> 3))
     stats = {
         "sampled_pixels": total,
         "mean_rgb": [round(sums[i] / total, 2) for i in range(3)],
         "bright_fraction": round(bright / total, 4),
+        "terrain_like_fraction": round(terrain_like / total, 4),
         "distinct_color_buckets_5bit": len(buckets),
     }
     return {
@@ -280,6 +392,31 @@ def capture_gui(repo, source, sdk, godot, mcp_dll, backend, project_b, snapshot_
     require(meta.get("revision") == snapshot_b["revision"] == 0, "GUI snapshot revision mismatch")
     require(meta.get("content_hash") == snapshot_b["content_hash"], "GUI content hash mismatch")
     require(meta.get("kind_counts") == EXPECTED_KIND_COUNTS, "GUI kind counts mismatch")
+    require(meta.get("terrain_status") == "available", f"GUI terrain status is not available: {meta.get('terrain_status')}")
+    require(meta.get("terrain_available") is True, "GUI reports terrain unavailable")
+    require(meta.get("terrain_mesh_present") is True, "GUI did not build a real terrain mesh")
+    require(meta.get("terrain_dimensions") == [101, 101], f"GUI terrain dimensions mismatch: {meta.get('terrain_dimensions')}")
+    require(meta.get("terrain_vertex_count") == EXPECTED_TERRAIN_TOTAL,
+            f"GUI terrain vertex count mismatch: {meta.get('terrain_vertex_count')}")
+    require(meta.get("terrain_triangle_count") == 20000, f"GUI terrain triangle count mismatch")
+    require(meta.get("terrain_page_count") == 5, f"GUI terrain page count mismatch: {meta.get('terrain_page_count')}")
+    require(meta.get("terrain_diagnostic") == "", f"GUI available terrain has a diagnostic: {meta.get('terrain_diagnostic')}")
+    require(meta.get("terrain_material_layers") == EXPECTED_ENABLED_MATERIALS,
+            f"GUI terrain enabled material layers mismatch: {meta.get('terrain_material_layers')}")
+    require(meta.get("terrain_painted_materials") == EXPECTED_PAINTED_MATERIALS,
+            f"GUI terrain painted materials mismatch: {meta.get('terrain_painted_materials')}")
+    require(isinstance(meta.get("terrain_palette"), dict) and
+            set(meta["terrain_palette"]) == set(EXPECTED_ENABLED_MATERIALS),
+            f"GUI terrain palette mismatch: {meta.get('terrain_palette')}")
+    terrain_elevation = meta.get("terrain_elevation", {})
+    require(terrain_elevation.get("nonzero_count") == 5088, f"GUI terrain nonzero elevation mismatch: {terrain_elevation}")
+    require(abs(float(terrain_elevation.get("min", 0.0)) + 1.0369327068328857) <= 1e-6,
+            f"GUI terrain min elevation mismatch: {terrain_elevation}")
+    require(abs(float(terrain_elevation.get("max", 0.0)) - 18.92206573486328) <= 1e-6,
+            f"GUI terrain max elevation mismatch: {terrain_elevation}")
+    mapping = meta.get("terrain_mapping", {})
+    require(mapping.get("cell_step_native") == 3.0 and mapping.get("world_scale_per_native_unit") == 0.1,
+            f"GUI terrain mapping mismatch: {mapping}")
     require(meta.get("selected_kind") == "Prop", f"GUI auto-selection is not a Prop: {meta.get('selected_kind')}")
     selected = find_object(snapshot_b["objects"], meta.get("selected_id"))
     require(selected is not None and selected["kind"] == "Prop", "GUI selected object is not in the real snapshot")
@@ -295,6 +432,8 @@ def capture_gui(repo, source, sdk, godot, mcp_dll, backend, project_b, snapshot_
     stats = png["pixel_stats"]
     require(stats["distinct_color_buckets_5bit"] >= 32 and stats["bright_fraction"] >= 0.01,
             f"capture appears blank or nearly uniform: {stats}")
+    require(stats["terrain_like_fraction"] >= 0.03,
+            f"capture does not show the rendered SCO terrain surface: {stats}")
     return meta, png, [str(path) for path in already if path != evidence_png]
 
 
@@ -335,10 +474,16 @@ def smoke_gui(repo, source, sdk, godot, mcp_dll, backend, project_c, snapshot_c,
         "pick_click_selected_same_prop", "no_change_kept_revision", "commit_stale", "commit_can_export",
         "commit_moved_by_five", "export_validated", "focus_moved_center", "overview_center",
         "undo_hash_restored", "undo_position_restored", "no_undo_kept_revision",
-        "quick_minus_hash_restored",
+        "quick_minus_hash_restored", "terrain_available", "terrain_mesh_present",
     ):
         require(checks.get(key) is True, f"GUI interaction smoke check failed: {key}={checks.get(key)!r}")
     require(not checks.get("undo_stale", True), "GUI undo did not clear ai_mesh_stale")
+    require(checks.get("terrain_status") == "available", f"GUI smoke terrain status mismatch: {checks.get('terrain_status')}")
+    require(checks.get("terrain_dimensions") == [101, 101], f"GUI smoke terrain dimensions mismatch")
+    require(checks.get("terrain_vertex_count") == EXPECTED_TERRAIN_TOTAL, f"GUI smoke terrain vertex count mismatch")
+    require(checks.get("terrain_triangle_count") == 20000, f"GUI smoke terrain triangle count mismatch")
+    require(checks.get("terrain_material_layers") == EXPECTED_ENABLED_MATERIALS,
+            f"GUI smoke terrain material layers mismatch")
     require(checks.get("commit_revision") == 1, f"GUI commit revision mismatch: {checks.get('commit_revision')}")
     require(checks.get("undo_revision") == 2, f"GUI undo revision mismatch: {checks.get('undo_revision')}")
     require(checks.get("quick_plus_revision") == 3, f"GUI Y +5 revision mismatch: {checks.get('quick_plus_revision')}")
@@ -367,6 +512,71 @@ def smoke_gui(repo, source, sdk, godot, mcp_dll, backend, project_c, snapshot_c,
     }
 
 
+
+def capture_missing_gui(repo, source, sdk, godot, mcp_dll, backend, project, snapshot, evidence_png, work_dir):
+    """Render the real GUI on a valid SCO with no terrain section; assert explicit diagnosis and no mesh."""
+    snapshot_file = work_dir / f"accept-missing-{secrets.token_hex(4)}.json"
+    write_json(snapshot_file, {"ok": True, "snapshot": snapshot})
+    if evidence_png.exists():
+        evidence_png.unlink()
+    godot_project = repo / "tools/godot-map/project"
+    command = [
+        "xvfb-run", "-a", "-s", "-screen 0 1440x960x24",
+        str(godot), "--path", str(godot_project), "--audio-driver", "Dummy", "--",
+        "--project", str(project), "--snapshot", str(snapshot_file),
+        "--mcp-dll", str(mcp_dll), "--sdk", str(sdk), "--backend", str(backend),
+        "--python", sys.executable, "--source", str(source),
+        "--capture", str(evidence_png),
+    ]
+    environment = os.environ.copy()
+    environment.update({
+        "LIBGL_ALWAYS_SOFTWARE": "1",
+        "DOTNET_ROOT": str(sdk),
+        "PATH": str(sdk) + os.pathsep + environment.get("PATH", ""),
+        "DOTNET_NOLOGO": "1", "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
+    })
+    result = subprocess.run(command, text=True, capture_output=True, timeout=150, env=environment)
+    if result.returncode != 0:
+        raise AcceptanceError(
+            f"Godot missing-terrain capture exited {result.returncode}\nSTDOUT tail:\n{result.stdout[-2000:]}\n"
+            f"STDERR tail:\n{result.stderr[-3000:]}")
+    markers = [line[len("GODOT_CAPTURE_JSON="):] for line in result.stdout.splitlines()
+               if line.startswith("GODOT_CAPTURE_JSON=")]
+    require(len(markers) == 1, f"Godot missing-terrain capture marker missing or duplicated; stdout tail:\n{result.stdout[-2000:]}")
+    try:
+        meta = json.loads(markers[0])
+    except json.JSONDecodeError as error:
+        raise AcceptanceError(f"Godot missing-terrain capture marker is not valid JSON: {error}")
+    require(evidence_png.is_file(), "Godot reported success but the missing-terrain evidence PNG is missing")
+    png = png_metadata_and_stats(evidence_png)
+    require([png["width"], png["height"]] == [1360, 840],
+            f"missing-terrain capture resolution is {png['width']}x{png['height']}, expected 1360x840")
+    require(meta.get("sha256") == png["sha256"], "Godot-reported missing-terrain capture hash differs from disk hash")
+    require(meta.get("object_count") == len(snapshot["objects"]),
+            f"missing-terrain GUI loaded {meta.get('object_count')} objects, expected {len(snapshot['objects'])}")
+    require(meta.get("revision") == snapshot["revision"] == 0, "missing-terrain GUI revision mismatch")
+    require(meta.get("content_hash") == snapshot["content_hash"], "missing-terrain GUI content hash mismatch")
+    require(meta.get("terrain_status") == "missing", f"missing-terrain status is not explicit missing: {meta.get('terrain_status')}")
+    require(meta.get("terrain_available") is False, "missing-terrain GUI reports terrain available")
+    require(meta.get("terrain_mesh_present") is False, "missing-terrain GUI fabricated a terrain mesh")
+    require(meta.get("terrain_vertex_count") == 0 and meta.get("terrain_triangle_count") == 0,
+            "missing-terrain GUI has terrain geometry counts")
+    require(meta.get("terrain_dimensions") == [0, 0], f"missing-terrain GUI dimensions are not empty: {meta.get('terrain_dimensions')}")
+    diagnostic = meta.get("terrain_diagnostic", "")
+    require(isinstance(diagnostic, str) and "terrain section" in diagnostic.lower(),
+            f"missing-terrain GUI diagnostic is not explicit: {diagnostic!r}")
+    require(meta.get("terrain_material_layers") == [] and meta.get("terrain_painted_materials") == [],
+            "missing-terrain GUI invented material layers")
+    require(meta.get("terrain_elevation", {}).get("nonzero_count") == 0,
+            f"missing-terrain GUI invented elevation: {meta.get('terrain_elevation')}")
+    stats = png["pixel_stats"]
+    require(stats["distinct_color_buckets_5bit"] >= 16 and stats["bright_fraction"] >= 0.005,
+            f"missing-terrain capture appears blank or nearly uniform: {stats}")
+    require(stats["terrain_like_fraction"] <= 0.02,
+            f"missing-terrain capture appears to contain fabricated terrain geometry: {stats}")
+    return meta, png
+
+
 def main():
     args = parse_args()
     repo = Path(args.repo).resolve()
@@ -377,9 +587,10 @@ def main():
     backend = repo / "tools/godot-map/backend.py"
     evidence_png = repo / "docs/evidence/godot-map-gui.png"
     evidence_json = repo / "docs/evidence/godot-map-gui.json"
+    missing_evidence_png = repo / "docs/evidence/godot-map-gui-missing-terrain.png"
     work_dir = repo / ".temp/godot-map"
 
-    for path in (evidence_png, evidence_json):
+    for path in (evidence_png, evidence_json, missing_evidence_png):
         if path.exists():
             path.unlink()
 
@@ -389,6 +600,11 @@ def main():
             "--accept requires the fixed Native golden scn_multi_scene_1.sco (sha256 75c0e449...) for G1 PASS")
     require(backend.is_file(), "tools/godot-map/backend.py is missing")
     require(mcp_dll.is_file(), "built Mcp.dll is missing")
+    missing_source = Path(os.environ.get(
+        "GMBT_MISSING_SCENE", str(source.parent / "scn_castle_10_prison.sco"))).resolve()
+    require(missing_source.is_file(), f"missing-terrain fixture SCO not found: {missing_source}")
+    require(missing_source != source, "missing-terrain fixture must differ from the fixed Native source")
+    missing_before = sha256_file(missing_source)
 
     sdk_env = os.environ.copy()
     sdk_env.update({"DOTNET_ROOT": str(sdk), "DOTNET_NOLOGO": "1", "DOTNET_CLI_TELEMETRY_OPTOUT": "1"})
@@ -553,6 +769,43 @@ def main():
     source_after = sha256_file(source)
     require(source_after == source_before, "source SCO hash changed during acceptance")
 
+    # 5c) Real missing-terrain fixture: valid SCO with no terrain section renders an explicit diagnostic, no mesh.
+    project_d = new_project(projects, "missing")
+    missing_init = run_backend(repo, backend, missing_source, sdk, mcp_dll, project_d, "init")
+    missing_snap = missing_init["snapshot"]
+    missing_td = missing_snap.get("terrain_data")
+    require(missing_snap.get("terrain") is None, "missing-terrain snapshot summary is not null")
+    require(isinstance(missing_td, dict), "missing-terrain snapshot has no terrain_data")
+    require(missing_td.get("revision") == missing_snap["revision"] == 0 and
+            missing_td.get("content_hash") == missing_snap["content_hash"],
+            "missing-terrain identity mismatch")
+    require(missing_td.get("available") is False and missing_td.get("status") == "missing",
+            f"missing-terrain status is not missing: {missing_td.get('status')}")
+    require(isinstance(missing_td.get("diagnostic"), str) and "terrain section" in missing_td["diagnostic"].lower(),
+            f"missing-terrain diagnostic is not explicit: {missing_td.get('diagnostic')!r}")
+    require(missing_td.get("width") is None and missing_td.get("height") is None,
+            "missing-terrain snapshot invented dimensions")
+    require(missing_td.get("layers") == [] and missing_td.get("elevation") is None,
+            "missing-terrain snapshot invented layers/elevation")
+    require(missing_td.get("total") == 0 and missing_td.get("cells") == [],
+            "missing-terrain snapshot invented cells")
+    missing_pages = missing_td.get("pagination", {}).get("pages", [])
+    require(len(missing_pages) == 1 and missing_pages[0]["count"] == 0 and
+            missing_pages[0]["has_more"] is False and missing_pages[0]["next_offset"] is None,
+            f"missing-terrain pagination mismatch: {missing_pages}")
+    require(len(missing_snap["objects"]) == missing_snap["object_count"] and
+            sum(missing_snap["kind_counts"].values()) == missing_snap["object_count"],
+            "missing-terrain object pagination mismatch")
+    require(missing_snap["source"]["sha256"] == missing_before,
+            "missing-terrain source hash mismatch after import")
+    missing_meta, missing_png = capture_missing_gui(
+        repo, missing_source, sdk, godot, mcp_dll, backend, project_d, missing_snap,
+        missing_evidence_png, run_dir)
+    missing_after = sha256_file(missing_source)
+    require(missing_after == missing_before, "missing-terrain fixture SCO hash changed during acceptance")
+    require(sha256_file(project_d / "source.sco") == missing_before,
+            "missing-terrain project source copy differs from fixture SCO")
+
     # 6) Persist evidence only after every check above has passed.
     evidence = {
         "schema_version": 1,
@@ -597,6 +850,7 @@ def main():
             "source_sha256": snap0["source"]["sha256"],
             "sco_version": snap0["sco_version"],
             "terrain": snap0["terrain"],
+            "terrain_projection": terrain_evidence(snap0["terrain_data"]),
             "ai_mesh": snap0["ai_mesh"],
         },
         "flow": {
@@ -691,6 +945,21 @@ def main():
             "selected_native_position": normalize_position(selected_snapshot_object["position"]),
             "selected_screen_position": meta["selected_screen_position"],
             "selection_mode": "auto-select-kind Prop: first visible Prop chosen programmatically in the overview; no click was simulated",
+            "terrain": {
+                "status": meta["terrain_status"],
+                "available": meta["terrain_available"],
+                "diagnostic": meta["terrain_diagnostic"],
+                "dimensions": meta["terrain_dimensions"],
+                "mesh_present": meta["terrain_mesh_present"],
+                "vertex_count": meta["terrain_vertex_count"],
+                "triangle_count": meta["terrain_triangle_count"],
+                "page_count": meta["terrain_page_count"],
+                "elevation": meta["terrain_elevation"],
+                "enabled_material_layers": meta["terrain_material_layers"],
+                "painted_materials": meta["terrain_painted_materials"],
+                "palette": meta["terrain_palette"],
+                "mapping": meta["terrain_mapping"],
+            },
             "snapshot_project": str(project_b.relative_to(repo)),
             "interaction_smoke": smoke_checks,
             "labels": [
@@ -699,11 +968,67 @@ def main():
                 "G2 PASS (separate) / G3-G5 NOT VERIFIED",
             ],
         },
+        "missing_terrain_fixture": {
+            "source": {
+                "name": missing_source.name,
+                "sha256_before": missing_before,
+                "sha256_after": missing_after,
+                "unchanged": missing_after == missing_before,
+                "project_copy_sha256": sha256_file(project_d / "source.sco"),
+            },
+            "snapshot": {
+                "revision": missing_snap["revision"],
+                "content_hash": missing_snap["content_hash"],
+                "object_count": missing_snap["object_count"],
+                "kind_counts": missing_snap["kind_counts"],
+                "terrain_summary": missing_snap["terrain"],
+                "terrain_projection": {
+                    "available": missing_td["available"],
+                    "status": missing_td["status"],
+                    "diagnostic": missing_td["diagnostic"],
+                    "width": missing_td["width"],
+                    "height": missing_td["height"],
+                    "layers": missing_td["layers"],
+                    "elevation": missing_td["elevation"],
+                    "total": missing_td["total"],
+                    "cell_count": len(missing_td["cells"]),
+                    "pagination": missing_td["pagination"],
+                },
+                "project": str(project_d.relative_to(repo)),
+            },
+            "gui": {
+                "capture_path": str(missing_evidence_png.relative_to(repo)),
+                "resolution": {"width": missing_png["width"], "height": missing_png["height"]},
+                "sha256": missing_png["sha256"],
+                "file_bytes": missing_png["file_bytes"],
+                "pixel_stats": missing_png["pixel_stats"],
+                "godot_exit_code": 0,
+                "window_size": missing_meta["window_size"],
+                "viewport_3d_size": missing_meta["viewport_size"],
+                "revision": missing_meta["revision"],
+                "content_hash": missing_meta["content_hash"],
+                "object_count": missing_meta["object_count"],
+                "terrain_status": missing_meta["terrain_status"],
+                "terrain_available": missing_meta["terrain_available"],
+                "terrain_diagnostic": missing_meta["terrain_diagnostic"],
+                "terrain_dimensions": missing_meta["terrain_dimensions"],
+                "terrain_mesh_present": missing_meta["terrain_mesh_present"],
+                "terrain_vertex_count": missing_meta["terrain_vertex_count"],
+                "terrain_triangle_count": missing_meta["terrain_triangle_count"],
+                "terrain_material_layers": missing_meta["terrain_material_layers"],
+                "terrain_painted_materials": missing_meta["terrain_painted_materials"],
+                "terrain_elevation": missing_meta["terrain_elevation"],
+            },
+        },
         "boundaries": {
             "projection": (
                 "Derived 3D projection only: native X and native Y are the ground axes; native Z is height "
-                "(0.1 world units per native unit). Objects are shown as points/volumes. SCO terrain heightfield "
-                "and BRF meshes are NOT projected. This is not a production adapter."
+                "(0.1 world units per native unit). The SCO terrain heightfield is rendered from bounded, "
+                "revision-aware MCP terrain pages (101x101 cells, elevation and enabled material layers); "
+                "BRF meshes remain NOT projected. The terrain cell mapping (cell index * 3.0 native units, "
+                "origin 0) is derived from the scn_multi_scene_1 terrain-code step, active bbox and AI/object "
+                "fit, and is not a production engine-verified coordinate/rotation mapping. This is not a "
+                "production adapter."
             ),
             "canonical_state": (
                 "Existing MapCore is the only canonical state. Every edit goes through Mcp.dll tools "
@@ -722,10 +1047,13 @@ def main():
                 "gui_is_gate_evidence": False,
             },
             "known_limits": [
-                "UI displays object markers, not SCO terrain elevation or BRF meshes; marker sizes are presentation volumes.",
+                "UI displays the SCO terrain heightfield through bounded MCP reads and object markers; BRF meshes/textures are not projected and marker sizes are presentation volumes.",
+                "Terrain surface colors use a presentation palette keyed by real enabled material layer names and weights from the SCO; unpainted cells use a neutral base color, and ground_leveling is applied as raw RGB tinting.",
+                "Terrain cell-to-native spacing/origin is derived from the fixed Native sample evidence and has not been engine-verified; true in-game ground height may include terrain-code base contribution not stored in the SCO.",
                 "Only Prop objects can be moved; selecting a Plant or Entry shows details, and a move attempt returns a GUI error without changing state.",
                 "The GUI runs as a visible window for a human; --accept uses xvfb only to capture one real rendered frame.",
                 "GUI capture selection is programmatic (auto-select-kind), not a simulated mouse click.",
+                "The missing-terrain fixture defaults to the sibling Native interior scn_castle_10_prison.sco (override with GMBT_MISSING_SCENE); it proves explicit missing diagnostics, not every incompatible terrain shape.",
             ],
         },
         "verified": [
@@ -739,6 +1067,9 @@ def main():
             "Real Godot 4.5.1 GUI window 1360x840 rendered a real snapshot under xvfb + software GL and exited 0.",
             "Screenshot is non-blank PNG 1360x840 with sha256 recorded; GUI loaded 624 objects and auto-selected a real Prop for details.",
             "Real main.tscn callbacks: viewport pick, zero-offset error, Commit Move, Export, Focus/Overview, Undo, empty-undo error and Quick Y +/-5 passed against the real backend (revisions 0->1->2->3->4).",
+            "Bounded revision-aware MCP terrain pages returned the real 101x101 Native terrain: 13 layers, enabled gray_stone/turf/steppe/forest/village/path, elevation -1.03693..18.92207, 5088 non-zero cells, 869 material cells, 11 leveling cells (5 pages of 2048).",
+            "Real Godot terrain mesh has 10201 vertices, 20000 triangles and vertex colors from the real material weights + raw leveling tint; capture is non-blank and the source SCO hash is unchanged.",
+            "Missing-terrain fixture (valid SCO with no terrain section) reported status=missing with a diagnostic, rendered zero terrain vertices/triangles and no fabricated mesh; fixture SHA was unchanged.",
         ],
     }
     write_json(evidence_json, evidence)
@@ -757,6 +1088,21 @@ def main():
         "staged_path": staged_path_relative,
         "selected_prop": meta["selected_id"],
         "gui_interaction_smoke": "PASS (callbacks real backend; revisions 0->1->2->3->4)",
+        "terrain": {
+            "status": meta["terrain_status"],
+            "dimensions": meta["terrain_dimensions"],
+            "mesh_vertices": meta["terrain_vertex_count"],
+            "mesh_triangles": meta["terrain_triangle_count"],
+            "elevation": meta["terrain_elevation"],
+            "enabled_material_layers": meta["terrain_material_layers"],
+        },
+        "missing_terrain_fixture": {
+            "source": missing_source.name,
+            "status": missing_meta["terrain_status"],
+            "mesh_present": missing_meta["terrain_mesh_present"],
+            "capture_png": str(missing_evidence_png),
+            "capture_sha256": missing_png["sha256"],
+        },
     }
     print(json.dumps(summary, indent=2))
 

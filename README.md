@@ -13,9 +13,10 @@ client for [G2](docs/design/staged-battle-load.md#live-g2-result).
 G3 through G5 remain unverified. See the [roadmap](docs/roadmap.md) for the
 work needed to reach the first playable milestone at G4.
 A [Godot map GUI prototype](docs/design/godot-map-gui.md) now projects the
-actual Native scene objects and commits, undoes and exports edits through
-MapCore over MCP. It is a derived projection prototype, not the production
-Godot adapter; terrain heightfields and BRF meshes are not yet projected.
+actual Native scene objects and SCO terrain heightfield, and commits, undoes
+and exports edits through MapCore over MCP. It is a derived projection
+prototype, not the production Godot adapter; BRF meshes, textures and the
+production coordinate/rotation mapping are not yet verified.
 
 The [Linux compatibility fixture](docs/design/community-godot-mcp-adapter.md#reproduce-the-linux-run)
 checks three community MCP bridges, including recovery after an unsaved
@@ -112,10 +113,13 @@ override the cached toolchains. The prototype loads all 624 real Native
 objects through bounded MCP pages, colors Props, Plants and Entries, and
 supports left-click selection, right-drag orbit, wheel zoom, `F` focus,
 `Home` overview, offset moves with preview-to-commit, undo and validated
-staged export. See the [GUI design record](docs/design/godot-map-gui.md) and
-[JSON evidence](docs/evidence/godot-map-gui.json). It projects object positions
-and volumes only; it does not yet render SCO terrain heightfields or BRF meshes
-and grants no G3-G5 credit.
+staged export. The 3D view also renders the SCO terrain heightfield through
+bounded, revision-aware MCP terrain pages, and shows an explicit diagnostic
+when a scene has no compatible terrain section. See the
+[GUI design record](docs/design/godot-map-gui.md) and
+[JSON evidence](docs/evidence/godot-map-gui.json). Object markers are
+presentation volumes, BRF meshes are not projected, the terrain cell mapping is
+a documented prototype derivation, and the GUI grants no G3-G5 credit.
 
 ```bash
 bash tools/godot-map/run.sh --accept --source /path/to/scn_multi_scene_1.sco

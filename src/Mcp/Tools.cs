@@ -14,6 +14,8 @@ internal static class Tools
             ["limit", "offset", "expected_revision", "kind", "region", "object_ids"]),
         new("read_delta", "Read current-state object upserts folded from commits after a revision.",
             ["since_revision"], ["limit", "offset", "expected_revision"]),
+        new("terrain", "Read a bounded, revision-keyed page of SCO terrain elevation and surface layers.",
+            [], ["expected_revision", "limit", "offset"]),
         new("preview", "Preview one absolute prop move. Replaces this session's previous preview.",
             ["session_id", "expected_revision", "object_id", "position"], []),
         new("commit", "Commit this session's current preview.",
@@ -36,14 +38,15 @@ internal static class Tools
             inputSchema = new
             {
                 type = "object", additionalProperties = false, required = tool.Required,
-                properties = tool.Required.Concat(tool.Optional).ToDictionary(key => key, Schema)
+                properties = tool.Required.Concat(tool.Optional).ToDictionary(key => key, key => Schema(tool.Name, key))
             }
         })
     };
 
-    private static object Schema(string key) => key switch
+    private static object Schema(string tool, string key) => key switch
     {
         "expected_revision" or "since_revision" => new { type = "integer", minimum = 0 },
+        "limit" when tool == "terrain" => new { type = "integer", minimum = 1, maximum = 2048, @default = 512 },
         "limit" => new { type = "integer", minimum = 1, maximum = 200, @default = 100 },
         "offset" => new { type = "integer", minimum = 0, @default = 0 },
         "kind" => new { type = "string", @enum = Enum.GetNames<ObjectKind>() },
@@ -108,6 +111,9 @@ internal static class Tools
 
     public static int Limit(this JsonElement args) =>
         args.TryGetProperty("limit", out var field) ? checked((int)Integer(field, 1, 200)) : 100;
+
+    public static int TerrainLimit(this JsonElement args) =>
+        args.TryGetProperty("limit", out var field) ? checked((int)Integer(field, 1, 2048)) : 512;
 
     public static long Offset(this JsonElement args) =>
         args.TryGetProperty("offset", out var field) ? Integer(field, 0, long.MaxValue) : 0;

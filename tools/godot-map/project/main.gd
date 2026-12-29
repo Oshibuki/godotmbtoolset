@@ -2,10 +2,30 @@ extends Control
 
 # Projection prototype for the real MapCore Native scene. MapCore (reached through the
 # MCP stdio server) is the only canonical state; this UI is a derived, disposable view.
-# Native X,Y -> Godot X,Z (ground); Native Z -> Godot Y (height). No SCO terrain
-# heightfield and no BRB/BRF mesh projection is attempted here.
+# Native X,Y -> Godot X,Z (ground); Native Z / SCO elevation -> Godot Y (height).
+# The SCO terrain heightfield is loaded through the bounded MCP terrain contract;
+# no SCO bytes are parsed here and no BRF mesh projection is attempted.
 
 const NATIVE_SCALE := 0.1
+# Prototype terrain cell-to-native mapping derived from scn_multi_scene_1:
+# terrain-code step 3, active 79x78 bbox, and AI/object height correlation.
+# It is documented evidence, not an engine-verified production mapping.
+const TERRAIN_CELL_NATIVE_STEP := 3.0
+const TERRAIN_BASE_COLOR := Color("#5d6b55")
+const TERRAIN_FALLBACK_COLOR := Color("#9a8f7a")
+const TERRAIN_PALETTE := {
+	"gray_stone": Color("#8d9499"),
+	"brown_stone": Color("#8a6a4f"),
+	"turf": Color("#4f8a4a"),
+	"steppe": Color("#b2a46a"),
+	"snow": Color("#e6edf5"),
+	"earth": Color("#7a5c3e"),
+	"desert": Color("#cbb37e"),
+	"forest": Color("#2f6136"),
+	"pebbles": Color("#9c9388"),
+	"village": Color("#9a7b5a"),
+	"path": Color("#c9b089"),
+}
 const PROP_BOX := Vector3(0.56, 1.05, 0.56)
 const PLANT_BOX := Vector3(0.42, 0.36, 0.42)
 const ENTRY_HEIGHT := 1.65
@@ -50,9 +70,31 @@ var validation: Dictionary = {}
 var source_name := ""
 var source_sha := ""
 
+var terrain_data: Dictionary = {}
+var terrain_available := false
+var terrain_status := "unknown"
+var terrain_diagnostic := ""
+var terrain_width := 0
+var terrain_height := 0
+var terrain_layers: Array = []
+var terrain_elevation: Dictionary = {}
+var terrain_cells: Array = []
+var terrain_material_layers: Array = []
+var terrain_painted_materials: Array = []
+var terrain_palette: Dictionary = {}
+var terrain_vertex_count := 0
+var terrain_triangle_count := 0
+var terrain_min_elevation := 0.0
+var terrain_max_elevation := 0.0
+var terrain_mesh_bounds_min := Vector3.ZERO
+var terrain_mesh_bounds_max := Vector3.ZERO
+
 var viewport_wrap: SubViewportContainer
 var subviewport: SubViewport
 var world_root: Node3D
+var terrain_root: Node3D
+var terrain_mesh_instance: MeshInstance3D
+var terrain_mesh_present := false
 var object_root: Node3D
 var ground_node: MeshInstance3D
 var grid_node: MeshInstance3D
@@ -80,6 +122,8 @@ var objects_chip: Label
 var ai_chip: Label
 var source_label: Label
 var objects_label: Label
+var terrain_label: Label
+var terrain_legend_label: Label
 var revision_label: Label
 var hash_label: Label
 var validation_label: Label
@@ -384,8 +428,10 @@ func _build_viewport(body: HBoxContainer) -> void:
 	_add_legend_item(kind_row, ENTRY_COLOR, "Entry (cyan beacons)")
 
 	legend_col.add_child(_label(
-		"Native X,Y -> ground axes  |  Native Z -> height (0.1 world units per native unit)  |  object points/volumes only",
+		"Native X,Y -> ground axes  |  Native Z -> height (0.1 world units per native unit)  |  SCO terrain + object volumes",
 		11, C_MUTED))
+	terrain_legend_label = _wrap_label("Terrain: waiting for bounded MCP terrain read...", 11, C_MUTED)
+	legend_col.add_child(terrain_legend_label)
 	legend_col.add_child(_label(
 		"Left-click select  |  Right-drag orbit  |  Wheel zoom  |  F focus selected  |  Home overview",
 		11, C_TEXT))
@@ -451,7 +497,7 @@ func _build_banner(parent: VBoxContainer) -> void:
 	head.add_child(_label("PROJECTION PROTOTYPE", 11, C_ORANGE))
 	head.add_child(_label("|  not a production adapter", 11, Color("#c9a27d")))
 	col.add_child(_wrap_label(
-		"Native X,Y = ground axes; Z = height. Object points/volumes only. SCO terrain heightfield and BRF meshes are NOT projected.",
+		"Native X,Y = ground axes; Z = height. SCO terrain heightfield is projected from bounded MCP reads; object points/volumes only; BRF meshes are NOT projected.",
 		11, Color("#ddcfc0")))
 
 
@@ -463,6 +509,7 @@ func _build_scene_section(parent: VBoxContainer) -> void:
 
 	source_label = _info_row(grid, "SOURCE", "--")
 	objects_label = _info_row(grid, "OBJECTS", "--")
+	terrain_label = _info_row(grid, "TERRAIN", "--")
 	revision_label = _info_row(grid, "REVISION", "--")
 	hash_label = _info_row(grid, "CONTENT HASH", "--")
 	validation_label = _info_row(grid, "VALIDATION", "--")
@@ -669,6 +716,8 @@ func _apply_snapshot(snap: Dictionary, reset_view: bool) -> void:
 	else:
 		selected_object = {}
 
+	_apply_terrain(snap)
+	_refresh_terrain()
 	_refresh_static_geometry()
 	_rebuild_objects()
 	_update_highlight()
@@ -683,9 +732,16 @@ func _apply_snapshot(snap: Dictionary, reset_view: bool) -> void:
 		orbit_distance = _fit_distance(orbit_center, orbit_yaw, orbit_pitch)
 		_update_camera()
 
+	var terrain_note := terrain_status
+	if terrain_available:
+		terrain_note = "terrain %dx%d (%d vertices, %d pages)" % [
+			terrain_width, terrain_height, terrain_vertex_count, _terrain_page_count()]
+	else:
+		terrain_note = "terrain %s: %s" % [terrain_status, terrain_diagnostic]
 	_set_status(
-		"Ready | loaded %d objects via MCP in %d bounded pages." % [object_count, _page_count()],
-		C_GREEN)
+		"Ready | loaded %d objects via MCP in %d bounded pages | %s." % [
+			object_count, _page_count(), terrain_note],
+		C_GREEN if terrain_available else C_ORANGE)
 
 
 func _page_count() -> int:
@@ -813,6 +869,9 @@ func _build_world_scene() -> void:
 	_build_ground_and_grid()
 	_build_selection_ring()
 
+	terrain_root = Node3D.new()
+	world_root.add_child(terrain_root)
+
 	object_root = Node3D.new()
 	world_root.add_child(object_root)
 
@@ -921,8 +980,262 @@ func _marker_center(data: Dictionary) -> Vector3:
 	return _obj_base(data) + Vector3(0.0, _marker_height(kind) * 0.5, 0.0)
 
 
+
+func _apply_terrain(snap: Dictionary) -> void:
+	var raw: Variant = snap.get("terrain_data", {})
+	if typeof(raw) != TYPE_DICTIONARY or (raw as Dictionary).is_empty():
+		terrain_data = {}
+		terrain_available = false
+		terrain_status = "unavailable"
+		terrain_diagnostic = "Snapshot has no bounded terrain data."
+		terrain_width = 0
+		terrain_height = 0
+		terrain_layers = []
+		terrain_elevation = {}
+		terrain_cells = []
+		return
+	var data: Dictionary = raw
+	terrain_data = data
+	terrain_available = bool(data.get("available", false))
+	terrain_status = str(data.get("status", "available" if terrain_available else "unknown"))
+	var diag_value: Variant = data.get("diagnostic", null)
+	terrain_diagnostic = str(diag_value) if diag_value != null else ""
+	var width_value: Variant = data.get("width", null)
+	var height_value: Variant = data.get("height", null)
+	terrain_width = int(width_value) if width_value != null else 0
+	terrain_height = int(height_value) if height_value != null else 0
+	var layers_value: Variant = data.get("layers", [])
+	terrain_layers = layers_value if typeof(layers_value) == TYPE_ARRAY else []
+	var elevation_value: Variant = data.get("elevation", null)
+	terrain_elevation = elevation_value if typeof(elevation_value) == TYPE_DICTIONARY else {}
+	var cells_value: Variant = data.get("cells", [])
+	terrain_cells = cells_value if typeof(cells_value) == TYPE_ARRAY else []
+	if terrain_available:
+		var valid := terrain_width >= 2 and terrain_height >= 2
+		if valid and terrain_cells.size() != terrain_width * terrain_height:
+			valid = false
+		if valid and terrain_elevation.is_empty():
+			valid = false
+		if valid and typeof(cells_value) != TYPE_ARRAY:
+			valid = false
+		if not valid:
+			terrain_available = false
+			terrain_status = "incompatible"
+			if terrain_diagnostic == "":
+				terrain_diagnostic = "Terrain payload is incomplete or its dimensions are incompatible."
+	elif terrain_status == "":
+		terrain_status = "unavailable"
+		terrain_diagnostic = "Terrain is unavailable."
+
+
+func _terrain_page_count() -> int:
+	var paging: Variant = terrain_data.get("pagination", {})
+	if typeof(paging) == TYPE_DICTIONARY:
+		var pages: Variant = paging.get("pages", [])
+		if typeof(pages) == TYPE_ARRAY:
+			return pages.size()
+	return 0
+
+
+func _update_terrain_ui() -> void:
+	if terrain_label == null or terrain_legend_label == null:
+		return
+	if terrain_available:
+		terrain_label.text = "%dx%d | elevation %.2f..%.2f | %d enabled material layers" % [
+			terrain_width, terrain_height, terrain_min_elevation, terrain_max_elevation,
+			terrain_material_layers.size()]
+		terrain_label.add_theme_color_override("font_color", C_GREEN)
+		terrain_legend_label.text = "Terrain: SCO heightfield %dx%d (%d vertices, %d triangles) from %d bounded MCP pages | %d enabled material layers" % [
+			terrain_width, terrain_height, terrain_vertex_count, terrain_triangle_count,
+			_terrain_page_count(), terrain_material_layers.size()]
+		terrain_legend_label.add_theme_color_override("font_color", C_TEXT)
+	else:
+		var diag := terrain_diagnostic if terrain_diagnostic != "" else "no diagnostic detail"
+		terrain_label.text = "%s: %s" % [terrain_status, diag]
+		terrain_label.add_theme_color_override("font_color", C_RED)
+		terrain_legend_label.text = "TERRAIN %s: %s — no terrain mesh rendered." % [
+			terrain_status.to_upper(), diag]
+		terrain_legend_label.add_theme_color_override("font_color", C_RED)
+
+
+func _refresh_terrain() -> void:
+	for child in terrain_root.get_children():
+		terrain_root.remove_child(child)
+		child.queue_free()
+	terrain_mesh_instance = null
+	terrain_mesh_present = false
+	terrain_vertex_count = 0
+	terrain_triangle_count = 0
+	terrain_min_elevation = 0.0
+	terrain_max_elevation = 0.0
+	terrain_material_layers = []
+	terrain_painted_materials = []
+	terrain_palette = {}
+	terrain_mesh_bounds_min = Vector3.ZERO
+	terrain_mesh_bounds_max = Vector3.ZERO
+	if terrain_available:
+		_rebuild_terrain_mesh()
+	_update_terrain_ui()
+
+
+func _rebuild_terrain_mesh() -> void:
+	var width := terrain_width
+	var height := terrain_height
+	var count := width * height
+	var layer_names := {}
+	var material_colors := {}
+	for layer_value in terrain_layers:
+		if typeof(layer_value) != TYPE_DICTIONARY:
+			continue
+		var layer: Dictionary = layer_value
+		var layer_index := int(layer.get("index", 0))
+		var layer_name := str(layer.get("name", ""))
+		layer_names[layer_index] = layer_name
+		var layer_enabled := bool(layer.get("enabled", false))
+		var layer_kind := str(layer.get("kind", "material"))
+		if layer_enabled and layer_kind == "material":
+			terrain_material_layers.append(layer_name)
+			var palette_color: Color = TERRAIN_PALETTE.get(layer_name, TERRAIN_FALLBACK_COLOR)
+			material_colors[layer_index] = palette_color
+			terrain_palette[layer_name] = palette_color.to_html(false)
+
+	var painted := {}
+	var elevations := PackedFloat32Array()
+	elevations.resize(count)
+	var colors := PackedColorArray()
+	colors.resize(count)
+	var vertices := PackedVector3Array()
+	vertices.resize(count)
+	var normals := PackedVector3Array()
+	normals.resize(count)
+	var min_elevation := INF
+	var max_elevation := -INF
+	var index := 0
+	for row in range(height):
+		for col in range(width):
+			var cell_value: Variant = terrain_cells[index]
+			if typeof(cell_value) != TYPE_DICTIONARY:
+				terrain_available = false
+				terrain_status = "incompatible"
+				terrain_diagnostic = "Terrain cell payload is not an object."
+				return
+			var cell: Dictionary = cell_value
+			var elevation := float(cell.get("elevation", 0.0))
+			if not is_finite(elevation):
+				terrain_available = false
+				terrain_status = "incompatible"
+				terrain_diagnostic = "Terrain cell elevation is not finite."
+				return
+			var leveling := int(cell.get("leveling", 0))
+			var materials_value: Variant = cell.get("materials", [])
+			var accum := Color(0.0, 0.0, 0.0, 1.0)
+			var total_weight := 0.0
+			if typeof(materials_value) == TYPE_ARRAY:
+				for material_value in materials_value:
+					if typeof(material_value) != TYPE_DICTIONARY:
+						continue
+					var material: Dictionary = material_value
+					var material_index := int(material.get("index", 0))
+					var weight := int(material.get("weight", 0))
+					if weight <= 0:
+						continue
+					var layer_color: Color = material_colors.get(material_index, TERRAIN_FALLBACK_COLOR)
+					accum.r += layer_color.r * float(weight)
+					accum.g += layer_color.g * float(weight)
+					accum.b += layer_color.b * float(weight)
+					total_weight += float(weight)
+					painted[str(layer_names.get(material_index, "unknown_%d" % material_index))] = true
+			var color := TERRAIN_BASE_COLOR
+			if total_weight > 0.0:
+				color = Color(accum.r / total_weight, accum.g / total_weight, accum.b / total_weight, 1.0)
+			if leveling != 0:
+				var tint_r := float((leveling >> 16) & 0xFF) / 255.0
+				var tint_g := float((leveling >> 8) & 0xFF) / 255.0
+				var tint_b := float(leveling & 0xFF) / 255.0
+				if tint_r > 0.0 or tint_g > 0.0 or tint_b > 0.0:
+					color = Color(color.r * tint_r, color.g * tint_g, color.b * tint_b, 1.0)
+			elevations[index] = elevation
+			colors[index] = color
+			vertices[index] = Vector3(
+				float(col) * TERRAIN_CELL_NATIVE_STEP * NATIVE_SCALE,
+				elevation * NATIVE_SCALE,
+				float(row) * TERRAIN_CELL_NATIVE_STEP * NATIVE_SCALE)
+			min_elevation = minf(min_elevation, elevation)
+			max_elevation = maxf(max_elevation, elevation)
+			index += 1
+
+	var cell_world := TERRAIN_CELL_NATIVE_STEP * NATIVE_SCALE
+	for row in range(height):
+		for col in range(width):
+			index = row * width + col
+			var left_col := maxi(col - 1, 0)
+			var right_col := mini(col + 1, width - 1)
+			var up_row := maxi(row - 1, 0)
+			var down_row := mini(row + 1, height - 1)
+			var dx := cell_world * float(right_col - left_col)
+			var dz := cell_world * float(down_row - up_row)
+			var slope_x := 0.0
+			var slope_z := 0.0
+			if dx > 0.0:
+				slope_x = (elevations[row * width + right_col] - elevations[row * width + left_col]) * NATIVE_SCALE / dx
+			if dz > 0.0:
+				slope_z = (elevations[down_row * width + col] - elevations[up_row * width + col]) * NATIVE_SCALE / dz
+			normals[index] = Vector3(-slope_x, 1.0, -slope_z).normalized()
+
+	var indices := PackedInt32Array()
+	indices.resize((width - 1) * (height - 1) * 6)
+	var cursor := 0
+	for row in range(height - 1):
+		for col in range(width - 1):
+			var a := row * width + col
+			var b := a + 1
+			var c := a + width
+			var d := c + 1
+			indices[cursor] = a
+			indices[cursor + 1] = c
+			indices[cursor + 2] = b
+			cursor += 3
+			indices[cursor] = b
+			indices[cursor + 1] = c
+			indices[cursor + 2] = d
+			cursor += 3
+
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.albedo_color = Color.WHITE
+	material.roughness = 0.9
+	material.metallic = 0.0
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	terrain_mesh_instance = MeshInstance3D.new()
+	terrain_mesh_instance.name = "Terrain"
+	terrain_mesh_instance.mesh = mesh
+	terrain_mesh_instance.material_override = material
+	terrain_root.add_child(terrain_mesh_instance)
+	terrain_mesh_present = true
+	terrain_vertex_count = count
+	terrain_triangle_count = (width - 1) * (height - 1) * 2
+	terrain_min_elevation = min_elevation
+	terrain_max_elevation = max_elevation
+	for layer_name in terrain_material_layers:
+		if painted.has(str(layer_name)):
+			terrain_painted_materials.append(str(layer_name))
+	terrain_mesh_bounds_min = Vector3(0.0, min_elevation * NATIVE_SCALE, 0.0)
+	terrain_mesh_bounds_max = Vector3(
+		float(width - 1) * TERRAIN_CELL_NATIVE_STEP * NATIVE_SCALE,
+		max_elevation * NATIVE_SCALE,
+		float(height - 1) * TERRAIN_CELL_NATIVE_STEP * NATIVE_SCALE)
+
+
 func _refresh_static_geometry() -> void:
-	if objects.is_empty():
+	if objects.is_empty() and not terrain_available:
 		overview_min = Vector3(-5, -0.5, -5)
 		overview_max = Vector3(5, 3, 5)
 	else:
@@ -941,12 +1254,21 @@ func _refresh_static_geometry() -> void:
 			max_z = maxf(max_z, base.z + 0.35)
 			min_y = minf(min_y, base.y - 0.08)
 			max_y = maxf(max_y, base.y + height + 0.18)
+		if terrain_available:
+			min_x = minf(min_x, terrain_mesh_bounds_min.x - 0.35)
+			max_x = maxf(max_x, terrain_mesh_bounds_max.x + 0.35)
+			min_z = minf(min_z, terrain_mesh_bounds_min.z - 0.35)
+			max_z = maxf(max_z, terrain_mesh_bounds_max.z + 0.35)
+			min_y = minf(min_y, terrain_mesh_bounds_min.y - 0.08)
+			max_y = maxf(max_y, terrain_mesh_bounds_max.y + 0.18)
 		overview_min = Vector3(min_x, min_y, min_z)
 		overview_max = Vector3(max_x, max_y, max_z)
 
 	overview_center = (overview_min + overview_max) * 0.5
 	ground_y = overview_min.y - 0.42
 	ground_node.position = Vector3(overview_center.x, ground_y - 0.04, overview_center.z)
+	ground_node.visible = false
+	grid_node.visible = false
 	_rebuild_grid()
 	_rebuild_axes()
 
@@ -1400,6 +1722,28 @@ func _capture_and_quit(path: String) -> void:
 		"content_hash": content_hash,
 		"kind_counts": kind_counts,
 		"validation": validation,
+		"terrain_status": terrain_status,
+		"terrain_available": terrain_available,
+		"terrain_diagnostic": terrain_diagnostic,
+		"terrain_dimensions": [terrain_width, terrain_height],
+		"terrain_mesh_present": terrain_mesh_present,
+		"terrain_vertex_count": terrain_vertex_count,
+		"terrain_triangle_count": terrain_triangle_count,
+		"terrain_page_count": _terrain_page_count(),
+		"terrain_elevation": {
+			"min": terrain_min_elevation,
+			"max": terrain_max_elevation,
+			"nonzero_count": int(terrain_elevation.get("non_zero_count", 0)),
+		},
+		"terrain_material_layers": terrain_material_layers,
+		"terrain_painted_materials": terrain_painted_materials,
+		"terrain_palette": terrain_palette,
+		"terrain_mapping": {
+			"cell_step_native": TERRAIN_CELL_NATIVE_STEP,
+			"world_scale_per_native_unit": NATIVE_SCALE,
+			"axes": "native X,Y -> Godot X,Z; elevation -> Godot Y",
+			"derivation": "Native terrain-code step=3 with active 79x78 bbox and AI/object height fit; production engine mapping not verified",
+		},
 		"selected_id": selected_id,
 		"selected_kind": str(selected_object.get("kind", "")),
 		"selected_native_position": selected_object.get("position", {}),

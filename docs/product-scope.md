@@ -104,9 +104,10 @@ current G1 evidence to that milestone at G4.
 - The [Godot map GUI prototype](design/godot-map-gui.md) renders the real
   Native scene from bounded MCP pages and drives select, preview-to-commit,
   undo and validated export through MapCore. Its
-  [screenshot and replay](evidence/godot-map-gui.json) cover 624 objects and
-  revisions 0 to 2. It projects object markers without terrain heightfields or
-  BRF meshes and does not replace the production Godot adapter.
+  [screenshot and replay](evidence/godot-map-gui.json) cover 624 objects, the
+  bounded SCO terrain heightfield projection and revisions 0 to 2. Object
+  markers and derived terrain presentation remain prototype projection; BRF
+  meshes are not projected and it does not replace the production Godot adapter.
 - An edited revision 1 Native export ([run `a73e04d4…`](evidence/g2-staged-battle-load.json))
   passed G1 and loaded in an isolated no-steam WSE2 client for G2. The launcher
   mounted the verified staged bytes read-only before launch and recorded the
