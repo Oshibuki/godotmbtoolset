@@ -164,6 +164,7 @@ the next specification.
 - [x] Verify session ownership, stale revisions, interrupted publication, and LIFO undo over stdio.
 - [x] Reparse the revision 1 Native export and check its structure, content, and file hash for G1.
 - [x] Reject changed files, invalid manifests, and runs from another project or revision.
+- [ ] Replace the full-object `read` dump with bounded read tools (limit, region, kind, or stable-ID filters) and revision-keyed incremental deltas, per the [tool contract](docs/design/mcp-export.md#tool-contract).
 - [ ] Verify the staged export that Warband will load and carry its identity into the runtime record.
 - [ ] Load the verified export in Warband for G2.
 - [ ] Verify that both teams spawn in Battle on the exported map for G3.

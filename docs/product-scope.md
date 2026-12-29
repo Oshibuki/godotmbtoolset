@@ -133,6 +133,12 @@ accepted as Godot engine facts until verified.
 
 - MCP transport uses stdio and JSON-RPC 2.0 for the agent-facing server.
 - Reads have no scene side effects.
+- Read-only MCP tools return bounded results. A read must cap, filter, or
+  summarize its output (for example by limit, region, kind, or stable object
+  ID) instead of dumping a whole scene object list into the agent context.
+- Clients synchronize incrementally: after the first bounded summary, updates
+  travel as deltas keyed by scene revision and stable object IDs, not as
+  repeated full reads.
 - Mutations use transactions, expected scene revisions, savepoints, durable
   journals, and LIFO undo.
 - Layout plans are deterministic JSON artifacts. Export is a separate step.

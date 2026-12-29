@@ -67,6 +67,7 @@ write directly to a MOD or to a Godot projection.
 | 8 | Nature-layer estimation | `flora_kinds.txt` sampling by biome, density, seed | Read-only preview layer in C# | Estimated grass/shrub/tree/rock never enter SCO object numbering, placement anchors, navmesh, or collision; report `flora_source` and `flora_issue` | Source/priority and determinism tests |
 | 9 | Concurrent draft and confirmed write-back | Draft ID + version, conflict detection, lock, reread, backup, confirmation token | Reuse this project's revision, journal, savepoint, and staged export | Token binds target path, source revision, target code, and content hash; staged export remains the only publish path; no direct MOD mutation | Extend existing interruption, conflict, and tamper-negative fixtures |
 | 10 | Screenshot-based localization | Raw PNG with selection point, camera, revision | Extension to the existing evidence group schema | PNG metadata is an untrusted hint; must be cross-checked against scene revision, object IDs, and `inspect`/`probe` before any edit | Replay with stale revision, missing IDs, and compressed/re-encoded PNG |
+| 11 | Bounded queries and incremental draft sync | `inspect --limit`, `probe --points` (cap 4096), ≤1000 expanded ops per batch; draft ID + `version` incremental requests; PNG carries metadata, not full state | Output contract of the MCP read tool layer and its clients | Read tools cap, filter, or summarize output; clients sync deltas keyed to scene revision and stable object IDs; a whole-scene object dump never re-enters the agent context | Response-size cap tests plus a stale-revision delta replay |
 
 ## 4. Sequencing
 
@@ -96,6 +97,10 @@ Riskiest unknown first, each phase independently landable and falsifiable:
    demonstrates a blocking CPU hotspot; if that occurs, introduce a local
    native compute module behind the existing core contract rather than
    replacing the core.
+7. Read-only MCP tools return bounded results and clients synchronize
+   incrementally by scene revision and stable object IDs; replacing the
+   orchestration paradigm is never the fix for context bloat — the tool
+   output contract is.
 
 ## 6. Open verification items
 

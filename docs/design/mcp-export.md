@@ -47,6 +47,15 @@ the same JSON in `structuredContent` and in the text content. Check `isError`
 before reading the payload. Input schemas reject unknown fields, duplicate
 fields, and paths. Tool arguments never choose the project, source, or destination.
 
+Read-only tools return bounded results. Output must be capped, filtered, or
+summarized (by limit, region, kind, or stable object ID); a whole-scene object
+list must not re-enter the agent context. Clients synchronize incrementally
+against the scene revision: after the first bounded summary, later state
+travels as deltas keyed by scene revision and stable object IDs. The current
+`read` tool's full object list is a known exception carried over from issue
+#12; any new or extended read capability must follow the bounded contract
+instead of widening that dump.
+
 | Tool | Required arguments | Result |
 | --- | --- | --- |
 | `read` | None | Session ID, revision, content hash, SCO version, terrain, AI mesh, validation, and objects with stable IDs, kinds, and native positions. |
