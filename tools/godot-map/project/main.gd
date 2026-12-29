@@ -98,6 +98,7 @@ var terrain_root: Node3D
 var terrain_mesh_instance: MeshInstance3D
 var terrain_mesh_present := false
 var object_root: Node3D
+var entry_points_root: Node3D
 var ground_node: MeshInstance3D
 var grid_node: MeshInstance3D
 var axes_root: Node3D
@@ -183,6 +184,18 @@ var export_label: Label
 var spin_x: SpinBox
 var spin_y: SpinBox
 var spin_z: SpinBox
+
+# Layer toggles (presentation-only) and the top-down mini-map overlay.
+var layer_checks: Dictionary = {}
+var layer_state: Dictionary = {
+	"terrain": true, "props": true, "plants": true, "entries": true,
+	"ai_mesh": true, "entry_points": true,
+}
+var minimap: Control = null
+var ai_mesh_summary: Dictionary = {}
+var ai_mesh_available := false
+var ai_mesh_diagnostic := ""
+var minimap_dirty := true
 
 
 func _ready() -> void:
@@ -487,6 +500,33 @@ func _build_viewport(body: HBoxContainer) -> void:
 		11, C_TEXT))
 	_ignore_mouse_recursive(overlay)
 
+	_build_minimap(stack)
+
+
+func _build_minimap(stack: Control) -> void:
+	var panel := _panel(Color(0.035, 0.06, 0.09, 0.92), C_BORDER, 8, 2)
+	panel.anchor_left = 1.0
+	panel.anchor_right = 1.0
+	panel.anchor_top = 1.0
+	panel.anchor_bottom = 1.0
+	panel.offset_left = -202
+	panel.offset_right = -8
+	panel.offset_top = -202
+	panel.offset_bottom = -8
+	stack.add_child(panel)
+	var host := MarginContainer.new()
+	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	host.add_theme_constant_override("margin_left", 4)
+	host.add_theme_constant_override("margin_right", 4)
+	host.add_theme_constant_override("margin_top", 4)
+	host.add_theme_constant_override("margin_bottom", 4)
+	panel.add_child(host)
+	minimap = Control.new()
+	var script := load("res://minimap.gd")
+	minimap.set_script(script)
+	host.add_child(minimap)
+	minimap.jump_requested.connect(_on_minimap_jump)
+
 
 func _add_legend_item(parent: HBoxContainer, color: Color, text: String) -> void:
 	var row := HBoxContainer.new()
@@ -527,6 +567,7 @@ func _build_side_panel(body: HBoxContainer) -> void:
 	margin.add_child(col)
 
 	_build_banner(col)
+	_build_layer_toggles(col)
 	_build_scene_section(col)
 	_build_search_section(col)
 	_build_selection_section(col)
@@ -550,6 +591,39 @@ func _build_banner(parent: VBoxContainer) -> void:
 	col.add_child(_wrap_label(
 		"Native X,Y = ground axes; Z = height. SCO terrain heightfield and real BRF meshes/textures are projected from bounded MCP reads; unresolved resources use explicit diagnostic placeholders.",
 		11, Color("#ddcfc0")))
+
+
+func _build_layer_toggles(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("LAYERS  (presentation-only toggles)", C_CYAN))
+	var card := _panel(C_PANEL_2, Color("#2a425a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	card.add_child(col)
+	var toggles: Array = [
+		["terrain", "Terrain heightfield"],
+		["props", "Props (BRF/placeholder)"],
+		["plants", "Plants"],
+		["entries", "Entries"],
+		["ai_mesh", "AI mesh"],
+		["entry_points", "Entry points"],
+	]
+	for entry in toggles:
+		var key: String = str(entry[0])
+		var label: String = str(entry[1])
+		var checkbox := CheckBox.new()
+		checkbox.text = label
+		checkbox.button_pressed = bool(layer_state.get(key, true))
+		checkbox.toggled.connect(_on_layer_toggled.bind(key))
+		col.add_child(checkbox)
+		layer_checks[key] = checkbox
+	_apply_layer_visibility()
+
+
+func _on_layer_toggled(pressed: bool, key: String) -> void:
+	layer_state[key] = pressed
+	_apply_layer_visibility()
 
 
 func _build_scene_section(parent: VBoxContainer) -> void:
@@ -848,6 +922,7 @@ func _apply_snapshot(snap: Dictionary, reset_view: bool) -> void:
 	object_count = int(snap.get("object_count", objects.size()))
 	kind_counts = snap.get("kind_counts", {})
 	validation = snap.get("validation", {})
+	ai_mesh_summary = snap.get("ai_mesh", {}) if typeof(snap.get("ai_mesh", {})) == TYPE_DICTIONARY else {}
 	var source: Variant = snap.get("source", {})
 	if typeof(source) == TYPE_DICTIONARY:
 		var source_dict: Dictionary = source
@@ -866,6 +941,7 @@ func _apply_snapshot(snap: Dictionary, reset_view: bool) -> void:
 	_apply_resources(snap)
 	_refresh_static_geometry()
 	_rebuild_objects()
+	_apply_layer_visibility()
 	_update_highlight()
 	_refresh_project_info()
 	_refresh_selection_panel()
@@ -1175,6 +1251,9 @@ func _build_world_scene() -> void:
 
 	object_root = Node3D.new()
 	world_root.add_child(object_root)
+
+	entry_points_root = Node3D.new()
+	world_root.add_child(entry_points_root)
 
 	axes_root = Node3D.new()
 	world_root.add_child(axes_root)
@@ -1944,6 +2023,25 @@ func _rebuild_objects() -> void:
 		object_kinds[object_id] = kind
 		object_base_transforms[object_id] = node.transform
 
+	# Entry-point beacon overlay (presentation-only, independent of the Entry objects layer).
+	for child in entry_points_root.get_children():
+		entry_points_root.remove_child(child)
+		child.queue_free()
+	for item in objects:
+		if str(item.get("kind", "")) != "Entry":
+			continue
+		var beacon := MeshInstance3D.new()
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.05
+		cone.bottom_radius = 0.16
+		cone.height = 2.4
+		cone.radial_segments = 6
+		beacon.mesh = cone
+		beacon.material_override = _unshaded_material(Color("#37d7e6"))
+		beacon.position = _obj_base(item) + Vector3(0.0, 1.2, 0.0)
+		beacon.set_meta("object_id", str(item.get("id", "")))
+		entry_points_root.add_child(beacon)
+
 
 func _update_highlight() -> void:
 	for object_id in object_nodes.keys():
@@ -2012,6 +2110,122 @@ func _update_camera() -> void:
 	var direction := _orbit_dir(orbit_yaw, orbit_pitch)
 	camera.position = orbit_center + direction * orbit_distance
 	camera.look_at(orbit_center, Vector3.UP)
+	minimap_dirty = true
+
+
+func _apply_layer_visibility() -> void:
+	if terrain_root != null:
+		terrain_root.visible = bool(layer_state.get("terrain", true))
+	for object_id in object_nodes.keys():
+		var node: MeshInstance3D = object_nodes[object_id]
+		var kind := str(object_kinds.get(object_id, ""))
+		var visible := true
+		match kind:
+			"Prop":
+				visible = bool(layer_state.get("props", true))
+			"Plant":
+				visible = bool(layer_state.get("plants", true))
+			"Entry":
+				visible = bool(layer_state.get("entries", true))
+		node.visible = visible
+	if entry_points_root != null:
+		entry_points_root.visible = bool(layer_state.get("entry_points", true))
+	# AI mesh is advisory summary-only (no geometry in the committed state); surface it honestly.
+	ai_mesh_available = not ai_mesh_summary.is_empty()
+	ai_mesh_diagnostic = "" if ai_mesh_available else "AI mesh summary is not present in this snapshot."
+
+
+func _on_minimap_jump(native_x: float, native_y: float) -> void:
+	orbit_center = Vector3(native_x * NATIVE_SCALE, orbit_center.y, native_y * NATIVE_SCALE)
+	orbit_distance = clampf(orbit_distance, 6.0, 60.0)
+	_update_camera()
+	_set_status("Mini-map jump: native (%.1f, %.1f) | revision %d | view-only, no canonical mutation." % [
+		native_x, native_y, revision], C_MUTED)
+
+
+func _camera_footprint_native() -> Array:
+	# Project the camera frustum onto the ground plane (y = ground_y) and return
+	# the four ground-plane corners in native X/Y for the mini-map overlay.
+	var ground_world_y := ground_y
+	var corners := []
+	var fov := deg_to_rad(camera.fov)
+	var aspect := _camera_aspect()
+	for sign_x in [-1.0, 1.0]:
+		for sign_y in [-1.0, 1.0]:
+			var dir: Vector3 = _orbit_dir(orbit_yaw, orbit_pitch)
+			var right: Vector3 = dir.cross(Vector3.UP).normalized()
+			var up: Vector3 = right.cross(dir).normalized()
+			var tan_h := tan(fov * 0.5) * aspect
+			var tan_v := tan(fov * 0.5)
+			var ray_dir: Vector3 = (dir + right * (sign_x * tan_h) + up * (sign_y * tan_v)).normalized()
+			var origin: Vector3 = camera.position
+			if absf(ray_dir.y) < 1e-6:
+				corners.append([origin.x / NATIVE_SCALE, origin.z / NATIVE_SCALE])
+				continue
+			var t: float = (ground_world_y - origin.y) / ray_dir.y
+			if t < 0.0:
+				corners.append([origin.x / NATIVE_SCALE, origin.z / NATIVE_SCALE])
+				continue
+			var hit: Vector3 = origin + ray_dir * t
+			corners.append([hit.x / NATIVE_SCALE, hit.z / NATIVE_SCALE])
+	return corners
+
+
+func _minimap_bounds_native() -> Vector2:
+	var min_x := 0.0
+	var min_y := 0.0
+	var max_x := 1.0
+	var max_y := 1.0
+	if terrain_available:
+		min_x = terrain_mesh_bounds_min.x / NATIVE_SCALE
+		max_x = terrain_mesh_bounds_max.x / NATIVE_SCALE
+		min_y = terrain_mesh_bounds_min.z / NATIVE_SCALE
+		max_y = terrain_mesh_bounds_max.z / NATIVE_SCALE
+	else:
+		min_x = overview_min.x / NATIVE_SCALE
+		max_x = overview_max.x / NATIVE_SCALE
+		min_y = overview_min.z / NATIVE_SCALE
+		max_y = overview_max.z / NATIVE_SCALE
+	for item in objects:
+		var base := _obj_base(item)
+		min_x = minf(min_x, base.x / NATIVE_SCALE)
+		max_x = maxf(max_x, base.x / NATIVE_SCALE)
+		min_y = minf(min_y, base.z / NATIVE_SCALE)
+		max_y = maxf(max_y, base.z / NATIVE_SCALE)
+	var pad := 2.0
+	return Vector2(min_x - pad, min_y - pad)
+
+
+func _refresh_minimap() -> void:
+	if minimap == null:
+		return
+	var bounds := _minimap_bounds_native()
+	var max_x := overview_max.x / NATIVE_SCALE
+	var max_y := overview_max.z / NATIVE_SCALE
+	if terrain_available and terrain_mesh_bounds_max.x > terrain_mesh_bounds_min.x:
+		max_x = terrain_mesh_bounds_max.x / NATIVE_SCALE
+	if terrain_available and terrain_mesh_bounds_max.z > terrain_mesh_bounds_min.z:
+		max_y = terrain_mesh_bounds_max.z / NATIVE_SCALE
+	max_x = maxf(max_x, bounds.x + 1.0)
+	max_y = maxf(max_y, bounds.y + 1.0)
+	var max_bounds := Vector2(max_x, max_y)
+	var dots := []
+	for item in objects:
+		var base := _obj_base(item)
+		dots.append({
+			"x": base.x / NATIVE_SCALE, "y": base.z / NATIVE_SCALE,
+			"kind": str(item.get("kind", "")), "name": str(item.get("name", "")),
+		})
+	var footprint := _camera_footprint_native()
+	var minimap_script: Variant = minimap.get_script()
+	if minimap_script != null:
+		minimap.call("set_scene", NATIVE_SCALE, bounds, max_bounds, dots, footprint)
+
+
+func _process(_delta: float) -> void:
+	if minimap != null and minimap_dirty:
+		minimap_dirty = false
+		_refresh_minimap()
 
 
 func _overview() -> void:
