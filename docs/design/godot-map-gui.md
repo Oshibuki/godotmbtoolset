@@ -53,6 +53,7 @@ projected. Marker sizes are presentation volumes, not game geometry.
 bash tools/godot-map/run.sh
 bash tools/godot-map/run.sh --source /path/to/scn_multi_scene_1.sco
 bash tools/godot-map/run.sh --accept --source /path/to/scn_multi_scene_1.sco
+bash tools/godot-map/manual-test-wizard.sh
 ```
 
 Defaults use the cached fixed .NET SDK 8.0.428, Godot 4.5.1 Mono and the local
@@ -74,6 +75,14 @@ A real `main.tscn` callback smoke run also exercises viewport picking,
 Commit Move, Export, Undo, Focus, Overview, zero-change and empty-undo errors,
 and quick Y +5/-5 moves against the real backend. The GUI capture is
 1360x840 and records its image hash in the evidence JSON.
+
+For a guided manual check, `manual-test-wizard.sh` launches its own fresh
+Godot window and has eight stages: real overview counts, Prop selection and
+camera controls, commit Y +5, undo, validated export, rejected Plant move, and
+final recording. Each stage combines a human visual confirmation with an
+independent fresh-MCP snapshot check of revision, content hash, positions and
+staged files. It writes `.temp/godot-map/manual-acceptance-<timestamp>.json`
+and never records unrecognized changes as a pass.
 
 ## Boundaries
 

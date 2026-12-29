@@ -121,6 +121,18 @@ and grants no G3-G5 credit.
 bash tools/godot-map/run.sh --accept --source /path/to/scn_multi_scene_1.sco
 ```
 
+For a guided human acceptance, run the wizard:
+
+```bash
+bash tools/godot-map/manual-test-wizard.sh
+```
+
+It opens a fresh Godot window and walks through the visual overview, Prop
+selection and camera controls, a real `Y +5` preview-to-commit, Undo, validated
+staged Export and the rejected Plant move error path. At each stage it confirms
+what you see and independently reads MapCore state through a fresh MCP session.
+The final report is written to `.temp/godot-map/manual-acceptance-<timestamp>.json`.
+
 ## THROWAWAY headless MVP prototype
 
 With Python 3, Bubblewrap, the cached .NET 8.0.428 SDK, and an existing SCO,
