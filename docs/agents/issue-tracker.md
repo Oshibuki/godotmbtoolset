@@ -1,8 +1,7 @@
 # Issue tracker: GitHub
 
 Issues and specifications for this repository live in GitHub Issues. Use the
-connected issue tracker or the GitHub HTTPS API. The project forbids the
-GitHub CLI (`gh`), including indirect calls.
+GitHub CLI (`gh`), connected issue tracker, or GitHub HTTPS API.
 
 Before the first write in a session, verify that the target owner and repository
 match the Git remote named `origin`. Keep credentials and remote URLs with

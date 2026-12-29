@@ -16,6 +16,14 @@ control=0
 wined3d=0
 software=0
 debug_log=0
+project=
+project_hash=
+export_run=
+mcp_dll=
+dotnet=dotnet
+game_override=
+run_override=
+check_export=0
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --scene-revision) scene_revision=${2:?missing revision}; shift 2 ;;
@@ -26,12 +34,59 @@ while [ "$#" -gt 0 ]; do
         --wined3d) wined3d=1; shift ;;
         --software) software=1; shift ;;
         --debug-log) debug_log=1; shift ;;
+        --project) project=${2:?missing project}; shift 2 ;;
+        --project-sha256) project_hash=${2:?missing project hash}; shift 2 ;;
+        --export-run) export_run=${2:?missing export run}; shift 2 ;;
+        --mcp-dll) mcp_dll=${2:?missing MCP dll}; shift 2 ;;
+        --dotnet) dotnet=${2:?missing dotnet}; shift 2 ;;
+        --game-dir) game_override=${2:?missing game directory}; shift 2 ;;
+        --run-directory) run_override=${2:?missing run directory}; shift 2 ;;
+        --check-export-only) check_export=1; shift ;;
         *) echo "Unknown option: $1" >&2; exit 2 ;;
     esac
 done
 host_home=$HOME
 steam_root="$host_home/.local/share/Steam"
 game_dir="$steam_root/steamapps/common/MountBlade Warband"
+if [ -n "$game_override" ]; then
+    if [ "$check_export" != 1 ]; then
+        echo '--game-dir requires --check-export-only' >&2; exit 2
+    fi
+    game_dir=$game_override
+fi
+staged_args=()
+if [ -n "$project$project_hash$export_run$mcp_dll" ] || [ "$check_export" = 1 ]; then
+    if [ "$profile" != wse2 ] || [ -z "$project" ] || [ -z "$project_hash" ] || \
+        [ -z "$export_run" ] || [ -z "$mcp_dll" ] || [ -z "$scene_revision" ]; then
+        echo 'Staged export requires wse2, project, project hash, export run, revision and MCP dll' >&2; exit 2
+    fi
+    staged_args=(--project "$project" --project-sha256 "$project_hash" --export-run "$export_run"
+        --scene-revision "$scene_revision" --mcp-dll "$mcp_dll" --dotnet "$dotnet")
+fi
+umask 077
+cache="$host_home/.cache/godotmbtoolset/spike-451"
+if [ -n "$run_override" ]; then
+    mkdir "$run_override"
+    run=$(cd "$run_override" && pwd)
+else
+    mkdir -p "$cache"
+    run=$(mktemp -d "$cache/wine-no-steam-$profile.XXXXXXXX")
+fi
+mkdir -p "$run/work" "$run/evidence"
+scene_path="$game_dir/Modules/Native/SceneObj/scn_multi_scene_1.sco"
+mount_args=()
+if [ "${#staged_args[@]}" -gt 0 ]; then
+    python3 -B "$src/staged_battle.py" select "${staged_args[@]}" --output "$run/work"
+    mount_args=(--ro-bind "$run/work/scene.sco" "$scene_path"
+        --ro-bind "$run/work/selection.json" /selection.json
+        --ro-bind "$src/staged_battle.py" /staged_battle.py)
+fi
+if [ "$check_export" = 1 ]; then
+    exec bwrap --unshare-all --new-session --die-with-parent --clearenv \
+        --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+        --proc /proc --dev /dev --tmpfs /tmp --ro-bind "$game_dir" "$game_dir" \
+        "${mount_args[@]}" /usr/bin/python3 -B /staged_battle.py check-mount /selection.json "$scene_path"
+fi
 wrapper="$host_home/.local/bin/warband-no-steam.sh"
 runtime="$steam_root/steamapps/common/SteamLinuxRuntime_sniper"
 proton="$steam_root/steamapps/common/Proton 8.0"
@@ -42,10 +97,6 @@ for path in "$wrapper" "$game_dir" "$runtime" "$proton" "$compatdata"; do
         exit 1
     fi
 done
-cache="$host_home/.cache/godotmbtoolset/spike-451"
-umask 077
-mkdir -p "$cache"
-run=$(mktemp -d "$cache/wine-no-steam-$profile.XXXXXXXX")
 echo "$run"
 mkdir -p "$run"/{home/.local/share,home/.local/bin,home/.xdg,evidence,work/Logs,rt,compatdata}
 touch "$run/work/rgl_log.txt" "$run/work/Logs/.keep"
@@ -100,6 +151,7 @@ timeout -k 5 "$((timeout_s + 60))" bwrap --unshare-all --hostname battle --new-s
     --bind "$run/work/mb_warband_wse2.dxvk-cache" "$game_dir/mb_warband_wse2.dxvk-cache" \
     --bind "$run/work/mb_warband.dxvk-cache" "$game_dir/mb_warband.dxvk-cache" \
     --ro-bind "$src/wine_no_steam.py" /driver.py \
+    "${mount_args[@]}" \
     "${env_args[@]}" \
     --chdir /work \
     /usr/bin/xvfb-run -a -s '-screen 0 1024x768x24 -nolisten tcp' /usr/bin/python3 -B /driver.py "${driver_args[@]}" \

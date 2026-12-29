@@ -4,8 +4,8 @@ set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 work=${GMBT_CACHE:-"$HOME/.cache/godotmbtoolset/spike-451"}
 scene=${GMBT_SCENE:-"$HOME/.steam/steam/steamapps/common/MountBlade Warband/Modules/Native/SceneObj/scn_multi_scene_1.sco"}
-if (( $# > 1 )) || [[ ${1:-} != "" && $1 != "--evidence" && $1 != "--stdio" ]]; then
-  echo "Usage: bash tests/Mcp/run.sh [--evidence|--stdio]" >&2
+if (( $# > 1 )) || [[ ${1:-} != "" && $1 != "--evidence" && $1 != "--stdio" && $1 != "--staged-battle" ]]; then
+  echo "Usage: bash tests/Mcp/run.sh [--evidence|--stdio|--staged-battle]" >&2
   exit 2
 fi
 if [[ ! -x "$work/sdk/dotnet" || ! -f "$scene" ]]; then
@@ -25,6 +25,7 @@ sandbox() {
     --ro-bind "$repo/src/Export" /repo/src/Export --ro-bind "$repo/src/Mcp" /repo/src/Mcp \
     --ro-bind "$repo/tools/sco/sco_format.cs" /repo/tools/sco/sco_format.cs \
     --ro-bind "$repo/tests/Mcp" /repo/tests/Mcp \
+    --ro-bind "$repo/tools/compatibility" /repo/tools/compatibility \
     --setenv PATH /deps/sdk:/usr/bin --setenv HOME /tmp/home --setenv LANG C.UTF-8 \
     --setenv DOTNET_ROOT /deps/sdk --setenv DOTNET_NOLOGO 1 --setenv DOTNET_CLI_TELEMETRY_OPTOUT 1 \
     --setenv NUGET_PACKAGES /tmp/nuget --chdir /tmp \
@@ -38,6 +39,9 @@ sandbox() {
           exit 1
         }
       dll=/tmp/artifacts/bin/Mcp/release/Mcp.dll
+      if [[ "$1" == "--staged-battle" ]]; then
+        exec python3 -B /repo/tests/Mcp/staged_battle.py "$dll" /input/scene.sco
+      fi
       if [[ "$1" == "--stdio" ]]; then
         exec dotnet "$dll" --headless project --import /input/scene.sco
       fi
@@ -45,8 +49,8 @@ sandbox() {
     ' run "$1" 3<<<"test:x:$(id -u):$(id -g)::/tmp/home:/bin/bash"
 }
 
-if [[ ${1:-} == "--stdio" ]]; then
-  sandbox --stdio
+if [[ ${1:-} == "--stdio" || ${1:-} == "--staged-battle" ]]; then
+  sandbox "$1"
   exit
 fi
 evidence=$(sandbox test)

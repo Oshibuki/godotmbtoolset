@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "specification": 17,
+  "ticket": 20,
+  "date": "2026-12-29",
+  "gate": "G2_warband_map_load",
+  "result": "PASS",
+  "export": {
+    "project_sha256": "d2d9c8042ae7896d64748bd5ddad2bbf5a29fd1b65e35a3885403a076417fe39",
+    "run_id": "a73e04d4-363a-4997-b0f6-1581e29c50da",
+    "revision": 1,
+    "source_sha256": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f",
+    "staged_sha256": "5c90844724662ba4627ae6c8310eafc6d4f7c6d65a360539b6cbc0d671db72c6",
+    "artifact": "scn_multi_scene_1.sco",
+    "validation": {
+      "ai_mesh_stale": true,
+      "unknown_bytes_at_risk": false,
+      "can_export": true
+    },
+    "g1": "PASS"
+  },
+  "edit": {
+    "object_id": "b2085735-18c8-4e1a-a40e-4e07afcf47da",
+    "mission_object_index": 1,
+    "prop": "spr_destroy_castle_b",
+    "original_position": {"x": 84.75746154785156, "y": 207.21658325195312, "z": 18.09955596923828},
+    "moved_position": {"x": 84.75746154785156, "y": 213.21658325195312, "z": 18.09955596923828},
+    "displacement": {"x": 0.0, "y": 6.0, "z": 0.0},
+    "placement": "castle ruin away from the nearest entry point and main travel routes"
+  },
+  "run": {
+    "profile": "wse2",
+    "capture_kind": "live",
+    "run_id": "eec6558c-2d9b-4aa2-8103-515a764887d6",
+    "replay_status": "READY FOR REVIEW",
+    "manifest_sha256": "ad2c21825885aa0e51859a5a674f5e3fec1cef4ab366e7b6f59dc87504c023b8",
+    "actions_sha256": "02b3402a26be5e3f71be925f1a6f153c15450fc716ba75694ad378f91b6b86b4",
+    "engine_sha256": "fad6b5ff81395a196d6d3f5c523ffacb1801af0b0d25134ce721d58f4d6c330f",
+    "load_views_sha256": "7bd6ad8546431d1f1bf6a2305702065448f499a425e8206cd2536a3233fb5faa",
+    "map_lines": ["10:29:42 - Starting map multi_scene_1 in mode multiplayer_bt"],
+    "map": "multi_scene_1",
+    "mode": "multiplayer_bt",
+    "view": {
+      "shot": "shot_08-map-after.png",
+      "elapsed": 84.04,
+      "sha256": "d2aa7c481ed26bc8f7736316eb7d407cfaa55bbdf8d7b4a0a8a029eb7a5ef578"
+    },
+    "baseline_view_sha256": "79df976ef6a785fb747715680c9eae8c0bfaf8c565c0d5fd5c24d1c9d7936620",
+    "process_observed": true,
+    "window_observed": true,
+    "udp_7240": ["00000000:1C48"]
+  },
+  "mount": {
+    "checked_before_launch": true,
+    "mounted_sha256": "5c90844724662ba4627ae6c8310eafc6d4f7c6d65a360539b6cbc0d671db72c6",
+    "read_only": true,
+    "interfaces": ["lo"]
+  },
+  "runtime": {
+    "wine": "wine-8.0",
+    "wrapper_sha256": "19233227427828e8b3b56df3611ed537b3518a0b2efc9853d00ff62e435de076",
+    "executable_sha256": "dc9e4dd406714655dd2a82b7bf83196bd3d1c93b4036b4ef9945a481185d935c",
+    "proton_sha256": "bcdb5f5d7de094975a879a509c9f35921d20bc2351fb7ffa742dc67d84455dd3",
+    "runtime_sha256": "4f24792cf0342f416a5d37087c2b448a41d25fb6412c02db5e109b2f0b9a3c1f",
+    "no_steam": true,
+    "dlls": {
+      "steam_api.dll": "cae4372bceda997d6c73cebc1c14eb27d39b74a7999d8f28384bdfd8d746a79c",
+      "steam_api64.dll": "70d9826a402d3a78b0c07e9f7ea7c6832468a1113013f31ea570fccaa5445ea9",
+      "steam_api_wse2.dll": "cae4372bceda997d6c73cebc1c14eb27d39b74a7999d8f28384bdfd8d746a79c"
+    }
+  },
+  "isolation": {
+    "network": "loopback-only",
+    "game_dir": "read-only-bind",
+    "steam_root": "read-only-bind",
+    "runtime_tree": "private-hardlink-copy",
+    "compatdata": "private-copy",
+    "game_dir_writable": false,
+    "renderer": "wined3d",
+    "software_rendering": true,
+    "xvfb": "1024x768x24 -nolisten tcp"
+  },
+  "observer_review": {
+    "observation": "The tall stone castle ruin pillar visible behind the faction dialog shifted to the right relative to the stock baseline capture under the same action plan, consistent with the +6 m Y move of spr_destroy_castle_b. No other structure moved.",
+    "comparison": "stock baseline view and edited view came from separate runs; the accepted view is tied to run eec6558c-2d9b-4aa2-8103-515a764887d6 through load_views.json and the manifest file hashes",
+    "stale_ai_mesh_warning": "preserved in the export validation report; G4 route and collision checks remain pending"
+  },
+  "gates": {
+    "G1_reparse_exported_files": "PASS",
+    "G2_warband_map_load": "PASS",
+    "G3_battle_and_both_teams": "NOT VERIFIED",
+    "G4_dedicated_server": "NOT VERIFIED",
+    "G5_native_or_wse2_battle": "NOT VERIFIED"
+  },
+  "boundary": "Live G2 for one staged no-steam WSE2 export under Proton 8.0 with wined3d software rendering. G3 requires both-team spawn evidence, G4 requires dedicated-server playtesting, and G5 requires the original Steam DLLs. Evidence PNGs and the private run directory remain in the operator cache; only hashes are recorded here."
+}

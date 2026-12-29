@@ -2,9 +2,8 @@
 
 ## GitHub access
 
-Never run the GitHub CLI (`gh`) in this project, directly or through scripts,
-aliases, subprocesses, or fallback commands. This includes version checks.
-Use the available GitHub integration or the HTTPS API for GitHub operations.
+The GitHub CLI (`gh`) is allowed for GitHub operations in this project.
+Use `gh`, the available GitHub integration, or the HTTPS API.
 Use Git for local version control.
 
 ## Agent skills
