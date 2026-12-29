@@ -81,22 +81,37 @@ Battle launch path to complete.
 The 1024×768 WSE2 action file assumes the original host defaults. It disables
 public listing, selects Ruins and Battle, and sets 32 slots with 15 Swadian
 bots and 16 Vaegir bots. Check the host screenshot before interpreting a run.
-The script attempts Swadia, the first troop, and default equipment. It captures
-the field and holds Tab for the roster.
+It selects Swadia, enters Battle through the class and equipment screens, and
+collects `spawn_candidate` frames at spawn, during a forward walk and during a
+look sweep.
+
+WSE2's threaded renderer drops synthetic X11 clicks under Xvfb. The capture
+driver disables those threads only in the sandbox's private `compatdata` copy,
+after `bwrap` has bound it; the overridden keys are recorded in the manifest
+under `private_config.wse2_rgl_overrides`. The host prefix and read-only game
+directory stay unchanged.
 
 ```bash
 bash tools/compatibility/wine_no_steam.sh wse2 \
-  --timeout 240 --shot-interval 0 --wined3d --software \
+  --timeout 260 --shot-interval 0 --wined3d --software \
   --actions tools/compatibility/battle_spawn.json
 ```
 
-Four diagnostic runs ended without proof of either spawn. The last run
-confirmed the slot and bot settings, Battle start, UDP 7240, and the faction
-menu. After KWin started inside Xvfb, the game had focus but the captures
-were black. The engine recorded no spawn lines. The action file omits KWin.
-The troop and equipment clicks remain unverified. The last diagnostic
-manifest has SHA-256
+Earlier stock-scene diagnostic runs confirmed host settings, Battle start,
+UDP 7240 and the faction menu, but synthetic clicks did not leave the menu.
+They produced no spawn proof. Their last diagnostic manifest has SHA-256
 `7e5c8e96d4b52a0adb5240687c7df1ee00eaab99aaafa1416d554607783f70c4`.
+
+For the 2026-12-29 staged-export live run
+`22a56bed-1325-4545-b741-be392087e85b`, the private thread overrides made the
+planned clicks work and the run entered `Starting map multi_scene_1 in mode
+multiplayer_bt` on export run `797f6f61-7c9d-4919-aaee-b6440944e199`,
+revision 1. A human observer identified the player on team 1 as Swadia from
+the troop's distinctive clothing and equipment. Enemy bots on team 2 were too
+far away to see in the candidate world frames. No team 2 actor was identified,
+so no review JSON was written and strict replay was not run for G3. The
+[diagnostic record](../evidence/g3-battle-spawn-diagnostic.json) records the
+partial observation and leaves G3 NOT VERIFIED.
 
 ### Replay a reviewed capture
 
