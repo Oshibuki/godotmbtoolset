@@ -38,6 +38,7 @@ internal static class Tools
         new("commit", "Commit this session's current preview.",
             ["session_id", "expected_revision", "preview_id"], []),
         new("undo", "Undo the latest remaining commit.", ["session_id", "expected_revision"], []),
+        new("redo", "Redo the latest undone commit as a new monotonic commit.", ["session_id", "expected_revision"], []),
         new("validate", "Check export safety or reparse a staged run at this revision.",
             ["expected_revision"], ["run_id"]),
         new("export", "Validate and stage the committed revision in a new private directory.",

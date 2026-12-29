@@ -272,5 +272,19 @@ func _run() -> void:
 		_fail("drag commit did not advance revision 5 with a new hash")
 		return
 
+	# Redo after an undo re-applies the undone commit as a new monotonic commit.
+	main._on_undo_pressed()
+	await _wait(2)
+	checks["redo_pre_undo_revision"] = main.revision
+	if main.revision != 6:
+		_fail("undo before redo did not reach revision 6")
+		return
+	main._on_redo_pressed()
+	await _wait(2)
+	checks["redo_final_revision"] = main.revision
+	if main.revision != 7:
+		_fail("redo did not advance to revision 7")
+		return
+
 	print("UI_SMOKE_PASS=" + JSON.stringify(checks))
 	quit(0)

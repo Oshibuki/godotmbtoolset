@@ -1174,7 +1174,7 @@ def main():
     missing_resource_meta, missing_resource_png_stats = capture_missing_resource_gui(
         repo, source, sdk, godot, mcp_dll, backend, project_b, snapshot_b, missing_resource_png, run_dir)
 
-    # 5b) Real GUI callback/pick/drag smoke on its own fresh project (revisions 0 -> 1 -> 2 -> 3 -> 4 -> 5).
+    # 5b) Real GUI callback/pick/drag/redo smoke on its own fresh project (revisions 0 -> 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7).
     project_c = new_project(projects, "guismoke")
     snapshot_c = run_backend(repo, backend, source, sdk, mcp_dll, project_c, "init")["snapshot"]
     check_snapshot_shape(snapshot_c, "GUI smoke snapshot")
@@ -1536,7 +1536,7 @@ def main():
             "Empty undo rejected as no_undo without mutating state; source SCO hash unchanged before/after.",
             "Real Godot 4.5.1 GUI window 1360x840 rendered a real snapshot under xvfb + software GL and exited 0.",
             "Screenshot is non-blank PNG 1360x840 with sha256 recorded; GUI loaded 624 objects and auto-selected a real Prop for details.",
-            "Real main.tscn callbacks: viewport pick, zero-offset error, Commit Move, ground-plane Prop drag (preview-only ghost, cancel no-mutation, commit revision 5), Export, Focus/Overview, Undo, empty-undo error and Quick Y +/-5 passed against the real backend (revisions 0->1->2->3->4->5).",
+            "Real main.tscn callbacks: viewport pick, zero-offset error, Commit Move, ground-plane Prop drag (preview-only ghost, cancel no-mutation, commit revision 5), Export, Focus/Overview, Undo, Redo (re-applies undone commit at revision 3), empty-undo error and Quick Y +/-5 passed against the real backend (revisions 0->1->2->3->4->5, then undo->redo to 6->7).",
             "Bounded revision-aware MCP terrain pages returned the real 101x101 Native terrain: 13 layers, enabled gray_stone/turf/steppe/forest/village/path, elevation -1.03693..18.92207, 5088 non-zero cells, 869 material cells, 11 leveling cells (5 pages of 2048).",
             "Real Godot terrain mesh has 10201 vertices, 20000 triangles and vertex colors from the real material weights + raw leveling tint; capture is non-blank and the source SCO hash is unchanged.",
             "Missing-terrain fixture (valid SCO with no terrain section) reported status=missing with a diagnostic, rendered zero terrain vertices/triangles and no fabricated mesh; fixture SHA was unchanged.",
@@ -1560,7 +1560,7 @@ def main():
         "g2_note": "G2 PASS recorded separately; G3-G5 NOT VERIFIED; GUI is not gate evidence.",
         "staged_path": staged_path_relative,
         "selected_prop": meta["selected_id"],
-        "gui_interaction_smoke": "PASS (callbacks real backend; revisions 0->1->2->3->4->5)",
+        "gui_interaction_smoke": "PASS (callbacks real backend; revisions 0->1->2->3->4->5, undo->redo to 6->7)",
         "terrain": {
             "status": meta["terrain_status"],
             "dimensions": meta["terrain_dimensions"],

@@ -27,7 +27,7 @@ INITIALIZE = {
 }
 MCP_TOOLS = [
     "catalog", "commit", "decode_terrain", "export", "history", "inspect", "mesh", "preview",
-    "probe", "read", "read_delta", "read_objects", "resources", "risk_report",
+    "probe", "read", "read_delta", "read_objects", "redo", "resources", "risk_report",
     "terrain", "undo", "validate",
 ]
 NATIVE_SOURCE_SHA = "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f"
@@ -758,6 +758,34 @@ def command_undo(options, project, source):
         }
 
 
+def command_redo(options, project, source):
+    with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
+        session.initialize()
+        scene = session.call_tool("read")
+        owner = scene["session_id"]
+        revision = scene["revision"]
+        try:
+            redone = session.call_tool("redo", {
+                "session_id": owner, "expected_revision": revision,
+            })
+        except ToolError as error:
+            if error.detail.get("mcp_code") == "invalid_operation":
+                raise BackendError("no_redo", "Nothing to redo.", tool="redo", mcp_code="invalid_operation")
+            raise
+        snapshot = snapshot_from_session(session, project, source)
+        return {
+            "snapshot": snapshot,
+            "result": {
+                "revision_before": revision,
+                "revision_after": snapshot["revision"],
+                "content_hash_before": scene["content_hash"],
+                "content_hash_after": snapshot["content_hash"],
+                "redone": redone,
+                "mcp_session": owner,
+            },
+        }
+
+
 def command_export(options, project, source):
     with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
         session.initialize()
@@ -836,6 +864,7 @@ def build_parser():
     preview_move.add_argument("--y", type=float, required=True, help="Native Y target")
     preview_move.add_argument("--z", type=float, required=True, help="Native Z target")
     commands.add_parser("undo", help="Undo the latest remaining commit through MCP")
+    commands.add_parser("redo", help="Redo the latest undone commit through MCP")
     commands.add_parser("export", help="Export and validate the staged SCO through MCP")
     return parser
 
@@ -850,6 +879,7 @@ def main():
         "commit-move": command_commit_move,
         "preview-move": command_preview_move,
         "undo": command_undo,
+        "redo": command_redo,
         "export": command_export,
     }
     try:

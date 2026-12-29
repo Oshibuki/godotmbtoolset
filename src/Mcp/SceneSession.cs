@@ -76,6 +76,8 @@ if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project);
                 return Close(pending.Transaction.Commit());
             case "undo":
                 return Close(project.Undo(revision));
+            case "redo":
+                return Close(project.Redo(revision));
             case "export":
                 return exporter.Publish(revision);
             default:

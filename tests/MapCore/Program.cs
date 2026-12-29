@@ -236,6 +236,18 @@ Console.WriteLine(JsonSerializer.Serialize(new
     acceptanceGates = "G1-G5 NOT VERIFIED"
 }, new JsonSerializerOptions { WriteIndented = true }));
 
+// Redo re-applies the head undo's target commit as a new monotonic commit (ADR 0007).
+var five = MapProject.Open("primary").Redo(4);
+Check(five.Revision == 5 && five.ContentHash == one.ContentHash);
+Check(five.Objects.Single(o => o.Id == first.Id).Position == Shift(first, 0.125));
+Throws<InvalidOperationException>(() => MapProject.Open("primary").Redo(5));  // head is now a commit, nothing to redo.
+var six = MapProject.Open("primary").Undo(5);
+Check(six.Revision == 6 && six.ContentHash == four.ContentHash);
+var seven = MapProject.Open("primary").Redo(6);
+Check(seven.Revision == 7 && seven.ContentHash == one.ContentHash);
+var sevenHistory = MapProject.Open("primary").ReadHistory(7);
+Check(sevenHistory.Length == 7 && sevenHistory[^1].Revision == 7 && sevenHistory[^1].UndoOf is null);
+
 static void CheckWriterRace(string input, string expectedHash)
 {
     var a = MapProject.Import("race", input);

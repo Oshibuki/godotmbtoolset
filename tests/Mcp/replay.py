@@ -1401,6 +1401,18 @@ def main():
     assert Path(SOURCE).read_bytes() == source == (PROJECT / "source.sco").read_bytes()
     entries = json.loads(JOURNAL.read_bytes())["Entries"]
     assert [entry["UndoOf"] for entry in entries] == [None, None, 2, 1]
+
+    # Redo re-applies the head undo's target commit as a new monotonic commit (ADR 0007).
+    with Client(PROJECT) as server:
+        server.initialize()
+        redone = server.write("redo", 4)
+        assert redone["revision"] == 5 and redone["content_hash"] == one["content_hash"]
+        assert server.call("read_objects", object_ids=[prop["id"]], expected_revision=5)["objects"][0]["position"] == moved_prop["position"]
+        server.write("redo", 5, error="invalid_operation")  # head is now a commit, nothing to redo.
+        reverted = server.write("undo", 5)
+        assert reverted["revision"] == 6 and reverted["content_hash"] == four["content_hash"]
+        redone2 = server.write("redo", 6)
+        assert redone2["revision"] == 7 and redone2["content_hash"] == one["content_hash"]
     print(json.dumps({
         "schemaVersion": 1,
         "issue": 12,

@@ -96,6 +96,25 @@ public sealed class MapProject
         return Publish(state, top.Before, [], top.Revision);
     }
 
+    public SceneSnapshot Redo(long expectedRevision)
+    {
+        using var writer = store.LockWriter();
+        var state = Load(expectedRevision);
+        var entries = state.Journal.Entries;
+        if (entries.IsEmpty || entries[^1].UndoOf is not long target)
+            throw new InvalidOperationException("Nothing to redo.");
+        // Walk the UndoOf chain to the nearest original commit (undo entries store no moves).
+        var commit = target;
+        while (entries.FirstOrDefault(e => e.Revision == commit) is { } current && current.UndoOf is { } deeper)
+            commit = deeper;
+        var undone = entries.FirstOrDefault(e => e.Revision == commit)
+            ?? throw new InvalidOperationException("Redo target is missing from the journal.");
+        var moves = undone.Moves;
+        if (moves.IsEmpty) throw new InvalidOperationException("Redo target has no moves to re-apply.");
+        var candidate = Model.Apply(state.Scene, moves);
+        return Publish(state, candidate, moves, null);
+    }
+
     internal SceneSnapshot Preview(SceneTransaction tx, PropMove move)
     {
         Check(tx);

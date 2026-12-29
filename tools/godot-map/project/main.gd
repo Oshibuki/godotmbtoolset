@@ -188,6 +188,15 @@ var preflight_findings: ItemList
 var preflight_summary: Label
 var change_list: ItemList
 var change_summary: Label
+var history_list: ItemList
+var history_summary: Label
+var status_label: Label
+var export_label: Label
+var spin_x: SpinBox
+var spin_y: SpinBox
+var spin_z: SpinBox
+
+# Ground-plane Prop drag state (presentation-only until commit).
 var snap_select: OptionButton
 var pending_drag_label: Label
 var drag_root: Node3D
@@ -199,11 +208,6 @@ var drag_pending_native := Vector2.ZERO
 var pending_preview_hash := ""
 var pending_preview_valid := false
 var pending_preview_checked := false
-var status_label: Label
-var export_label: Label
-var spin_x: SpinBox
-var spin_y: SpinBox
-var spin_z: SpinBox
 
 # Layer toggles (presentation-only) and the top-down mini-map overlay.
 var layer_checks: Dictionary = {}
@@ -591,6 +595,7 @@ func _build_side_panel(body: HBoxContainer) -> void:
 	_build_scene_section(col)
 	_build_preflight_section(col)
 	_build_change_list_section(col)
+	_build_history_section(col)
 	_build_search_section(col)
 	_build_selection_section(col)
 	_build_edit_section(col)
@@ -709,6 +714,57 @@ func _build_change_list_section(parent: VBoxContainer) -> void:
 	col.add_child(change_list)
 
 
+func _build_history_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("HISTORY  (revisions, view/jump)", C_ACCENT))
+	var card := _panel(Color("#0b1622"), Color("#22364b"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	history_summary = _wrap_label("History: loading...", 11, C_MUTED, true)
+	col.add_child(history_summary)
+	history_list = ItemList.new()
+	history_list.custom_minimum_size = Vector2(0, 96)
+	history_list.select_mode = ItemList.SELECT_SINGLE
+	history_list.item_selected.connect(_on_history_selected)
+	col.add_child(history_list)
+
+
+func _on_history_selected(index: int) -> void:
+	if history_list == null:
+		return
+	var revision := int(history_list.get_item_metadata(index))
+	var entry := _history_entry_for(revision)
+	if entry.is_empty():
+		return
+	var moves_value: Variant = entry.get("moves", [])
+	var moves: Array = moves_value if typeof(moves_value) == TYPE_ARRAY else []
+	if moves.is_empty():
+		_set_status("History jump: revision %d | no position changes (inspection only, no canonical mutation)." % revision, C_MUTED)
+		return
+	var first_move: Dictionary = moves[0]
+	var object_id := str(first_move.get("object_id", ""))
+	if object_id != "":
+		_select_object(object_id)
+	_focus_selected()
+	_set_status("History jump: revision %d | inspection view only, no canonical mutation (revision %d, hash %s)." % [
+		revision, revision, _short_hash()], C_MUTED)
+
+
+func _history_entry_for(revision: int) -> Dictionary:
+	var history_value: Variant = snapshot.get("history", {})
+	if typeof(history_value) != TYPE_DICTIONARY:
+		return {}
+	var entries_value: Variant = (history_value as Dictionary).get("entries", [])
+	if typeof(entries_value) != TYPE_ARRAY:
+		return {}
+	for entry_value in entries_value:
+		if typeof(entry_value) == TYPE_DICTIONARY and int((entry_value as Dictionary).get("revision", -1)) == revision:
+			return entry_value
+	return {}
+
+
 func _on_change_list_selected(index: int) -> void:
 	if change_list == null:
 		return
@@ -776,6 +832,43 @@ func _refresh_change_list() -> void:
 	change_summary.text = "Change list: revision %d | %d moved stable ID(s) | click a row to focus the object" % [
 		revision, moves.size()]
 	change_summary.add_theme_color_override("font_color", C_GREEN)
+
+
+func _refresh_history() -> void:
+	if history_list == null or history_summary == null:
+		return
+	history_list.clear()
+	var history_value: Variant = snapshot.get("history", {})
+	var entries: Array = []
+	if typeof(history_value) == TYPE_DICTIONARY:
+		entries = (history_value as Dictionary).get("entries", [])
+	if entries.is_empty():
+		history_summary.text = "History: no journal entries yet (revision %d, clean state)." % revision
+		history_summary.add_theme_color_override("font_color", C_MUTED)
+		return
+	for entry_value in entries:
+		if typeof(entry_value) != TYPE_DICTIONARY:
+			continue
+		var entry: Dictionary = entry_value
+		var rev := int(entry.get("revision", 0))
+		var undo_of: Variant = entry.get("undo_of", null)
+		var moves_value: Variant = entry.get("moves", [])
+		var move_count := 0
+		if typeof(moves_value) == TYPE_ARRAY:
+			move_count = (moves_value as Array).size()
+		var label := "rev %d" % rev
+		if undo_of != null:
+			label += "  (undo of rev %d)" % int(undo_of)
+		elif move_count > 0:
+			label += "  | %d move(s)" % move_count
+		else:
+			label += "  | no moves"
+		if rev == revision:
+			label += "  <- current"
+		var index := history_list.add_item(label)
+		history_list.set_item_metadata(index, rev)
+	history_summary.text = "History: %d revision(s) | click to inspect/jump (view-only)" % entries.size()
+	history_summary.add_theme_color_override("font_color", C_ACCENT)
 
 
 func _info_row(parent: VBoxContainer, caption: String, value: String) -> Label:
@@ -997,6 +1090,10 @@ func _build_edit_section(parent: VBoxContainer) -> void:
 	undo_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	undo_button.pressed.connect(_on_undo_pressed)
 	actions.add_child(undo_button)
+	var redo_button := _button("Redo", Color("#3a2a12"), Color("#5a4322"), C_TEXT, Color("#6d5326"))
+	redo_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	redo_button.pressed.connect(_on_redo_pressed)
+	actions.add_child(redo_button)
 	var export_button := _button("Export", Color("#1f6b45"), Color("#288c59"), Color.WHITE, Color("#3aa870"))
 	export_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	export_button.pressed.connect(_on_export_pressed)
@@ -1187,6 +1284,7 @@ func _refresh_project_info() -> void:
 	_refresh_resource_label()
 	_refresh_preflight()
 	_refresh_change_list()
+	_refresh_history()
 	rev_chip.text = "REV %d" % revision
 	objects_chip.text = "%d OBJECTS" % object_count
 	ai_chip.text = "AI STALE" if stale else "AI FRESH"
@@ -2897,9 +2995,10 @@ func _after_backend_response(response: Dictionary, action: String) -> void:
 			"Committed move at revision %d.\nai_mesh_stale=%s | can_export=%s | flow: preview -> commit in one MCP session" % [
 				revision, _bool_text(stale_now), _bool_text(validation.get("can_export", false))],
 			C_GREEN)
-	elif action == "undo":
+	elif action == "undo" or action == "redo":
 		_set_status(
-			"Undo committed. Revision %d | restored content hash %s." % [revision, _short_hash()],
+			"%s committed. Revision %d | restored content hash %s." % [
+				"Redo" if action == "redo" else "Undo", revision, _short_hash()],
 			C_GREEN)
 	elif action == "export":
 		last_export = result_dict
@@ -2944,6 +3043,12 @@ func _on_undo_pressed() -> void:
 	_set_status("Undo: requesting MapCore undo via MCP...", C_MUTED)
 	var response := _run_backend(["undo"])
 	_after_backend_response(response, "undo")
+
+
+func _on_redo_pressed() -> void:
+	_set_status("Redo: requesting MapCore redo via MCP...", C_MUTED)
+	var response := _run_backend(["redo"])
+	_after_backend_response(response, "redo")
 
 
 func _on_export_pressed() -> void:
