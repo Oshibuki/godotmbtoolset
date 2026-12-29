@@ -286,5 +286,23 @@ func _run() -> void:
 		_fail("redo did not advance to revision 7")
 		return
 
+	# Export center: list-runs and revalidate-run go through the real backend.
+	main._on_export_pressed()
+	await _wait(2)
+	checks["export_center_runs_listed"] = main._staged_runs.size() >= 1 and main.export_center_list.item_count >= 1
+	if not checks["export_center_runs_listed"]:
+		_fail("export center did not list the staged run")
+		return
+	checks["export_center_run_revision"] = int((main._staged_runs[0] as Dictionary).get("revision", -1))
+	if checks["export_center_run_revision"] != 7:
+		_fail("export center listed the wrong staged revision")
+		return
+	main.export_center_list.select(0)
+	main._on_export_center_revalidate_pressed()
+	await _wait(2)
+	checks["export_center_revalidate_status"] = main.status_label.text.contains("matches=true")
+	if not checks["export_center_revalidate_status"]:
+		_fail("revalidate did not confirm the staged run matches")
+
 	print("UI_SMOKE_PASS=" + JSON.stringify(checks))
 	quit(0)

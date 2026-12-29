@@ -190,6 +190,9 @@ var change_list: ItemList
 var change_summary: Label
 var history_list: ItemList
 var history_summary: Label
+var export_center_list: ItemList
+var export_center_summary: Label
+var _staged_runs: Array = []
 var status_label: Label
 var export_label: Label
 var spin_x: SpinBox
@@ -600,6 +603,7 @@ func _build_side_panel(body: HBoxContainer) -> void:
 	_build_selection_section(col)
 	_build_edit_section(col)
 	_build_status_section(col)
+	_build_export_center_section(col)
 
 
 func _build_banner(parent: VBoxContainer) -> void:
@@ -1155,6 +1159,35 @@ func _build_status_section(parent: VBoxContainer) -> void:
 	parent.add_child(export_label)
 
 
+func _build_export_center_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("EXPORT CENTER  (staged runs, read-only)", C_GREEN))
+	var card := _panel(Color("#0b1622"), Color("#28443a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	col.add_child(row)
+	var refresh_button := _button("Refresh runs", Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
+	refresh_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	refresh_button.pressed.connect(_on_export_center_refresh_pressed)
+	row.add_child(refresh_button)
+	var revalidate_button := _button("Revalidate selected", Color("#3a2a12"), Color("#5a4322"), C_TEXT, Color("#6d5326"))
+	revalidate_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	revalidate_button.pressed.connect(_on_export_center_revalidate_pressed)
+	row.add_child(revalidate_button)
+	export_center_summary = _wrap_label("Export center: no staged runs listed yet.", 11, C_MUTED, true)
+	col.add_child(export_center_summary)
+	export_center_list = ItemList.new()
+	export_center_list.custom_minimum_size = Vector2(0, 96)
+	export_center_list.select_mode = ItemList.SELECT_SINGLE
+	export_center_list.item_selected.connect(_on_export_center_selected)
+	col.add_child(export_center_list)
+	_staged_runs = []
+
+
 # ---------------------------------------------------------------------------
 # Snapshot ingestion
 
@@ -1499,6 +1532,72 @@ func _refresh_export_label() -> void:
 		export_label.text = "STAGED SCO (revision %d) is STALE for current revision %d:\n%s\nValidated=%s for revision %d | G1 PASS (fixed Native sample) | G2-G5 NOT VERIFIED" % [
 			export_rev, revision, staged_path, _bool_text(validated), export_rev]
 		export_label.add_theme_color_override("font_color", C_ORANGE)
+
+
+func _on_export_center_refresh_pressed() -> void:
+	_set_status("Export center: listing staged runs...", C_MUTED)
+	var response := _run_backend(["list-runs"])
+	if response.get("ok", false) != true:
+		_set_status(_friendly_error(response), C_RED)
+		return
+	_staged_runs = response.get("runs", []) if typeof(response.get("runs", [])) == TYPE_ARRAY else []
+	_refresh_export_center()
+
+
+func _refresh_export_center() -> void:
+	if export_center_list == null or export_center_summary == null:
+		return
+	export_center_list.clear()
+	if _staged_runs.is_empty():
+		export_center_summary.text = "Export center: no staged runs yet. Export creates a private staged run."
+		export_center_summary.add_theme_color_override("font_color", C_MUTED)
+		return
+	for run_value in _staged_runs:
+		if typeof(run_value) != TYPE_DICTIONARY:
+			continue
+		var run: Dictionary = run_value
+		var run_id := str(run.get("run_id", ""))
+		var rev := int(run.get("revision", -1))
+		var validated := bool((run.get("validation", {}) as Dictionary).get("can_export", false))
+		var label := "rev %d  |  %s  |  %s" % [
+			rev, run.get("artifact", ""), run_id.substr(0, 8)]
+		var index := export_center_list.add_item(label)
+		export_center_list.set_item_metadata(index, run_id)
+	export_center_summary.text = "Export center: %d staged run(s) | click to focus | Revalidate checks on-disk bytes" % _staged_runs.size()
+	export_center_summary.add_theme_color_override("font_color", C_GREEN)
+
+
+func _on_export_center_selected(index: int) -> void:
+	if export_center_list == null:
+		return
+	var run_id := str(export_center_list.get_item_metadata(index))
+	for run_value in _staged_runs:
+		if typeof(run_value) == TYPE_DICTIONARY and str((run_value as Dictionary).get("run_id", "")) == run_id:
+			var staged_path := str((run_value as Dictionary).get("staged_path", ""))
+			_set_status("Staged run %s | revision %s | staged path:\n%s\nG1 PASS (fixed Native sample) | G2-G5 NOT VERIFIED" % [
+				run_id, (run_value as Dictionary).get("revision", "?"), staged_path], C_MUTED)
+			return
+
+
+func _on_export_center_revalidate_pressed() -> void:
+	if export_center_list == null:
+		return
+	var selected := export_center_list.get_selected_items()
+	if selected.is_empty():
+		_set_status("Select a staged run to revalidate.", C_ORANGE)
+		return
+	var run_id := str(export_center_list.get_item_metadata(selected[0]))
+	_set_status("Revalidating staged run %s via MCP..." % run_id, C_MUTED)
+	var response := _run_backend(["revalidate-run", "--run-id", run_id])
+	if response.get("ok", false) != true:
+		_set_status(_friendly_error(response), C_RED)
+		return
+	var result: Dictionary = response.get("result", {}) if typeof(response.get("result", {})) == TYPE_DICTIONARY else {}
+	var matches := bool(result.get("matches", false))
+	_set_status(
+		"Revalidate run %s: matches=%s | on-disk sha %s..." % [
+			run_id, _bool_text(matches), str(result.get("on_disk_sha256", "")).substr(0, 12)],
+		C_GREEN if matches else C_RED)
 
 
 func _set_status(text: String, color: Color) -> void:
@@ -3003,6 +3102,7 @@ func _after_backend_response(response: Dictionary, action: String) -> void:
 	elif action == "export":
 		last_export = result_dict
 		_refresh_export_label()
+		_on_export_center_refresh_pressed()
 		_set_status(
 			"Export validated at revision %d.\nStaged SCO matches validation.json | G1 PASS (fixed Native sample) | G2-G5 NOT VERIFIED" % revision,
 			C_GREEN)

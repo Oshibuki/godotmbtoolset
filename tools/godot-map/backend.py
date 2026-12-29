@@ -786,6 +786,78 @@ def command_redo(options, project, source):
         }
 
 
+def command_list_runs(options, project, source):
+    """Read-only listing of this private project's published staged runs.
+
+    Only staging-* directories are listed; hidden pending directories and any
+    path outside the project are excluded. Each entry reports the recorded
+    revision/hash/validation/gates and the on-disk staged path honestly.
+    """
+    project_root = Path(project).resolve()
+    runs = []
+    for staging in sorted(project_root.glob("staging-*")):
+        if not staging.is_dir() or staging.is_symlink():
+            continue
+        manifest_path = staging / "validation.json"
+        if not manifest_path.is_file() or manifest_path.is_symlink():
+            continue
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        artifact = str(manifest.get("artifact", ""))
+        staged = staging / artifact
+        runs.append({
+            "run_id": str(manifest.get("run_id", staging.name)),
+            "revision": manifest.get("revision"),
+            "content_hash": manifest.get("content_hash", ""),
+            "artifact": artifact,
+            "staged_sha256": manifest.get("staged_sha256", ""),
+            "validation": manifest.get("validation", {}),
+            "gates": manifest.get("gates", {}),
+            "staged_path": str(staged) if staged.is_file() else "",
+            "staging_dir": str(staging),
+            "manifest_present": True,
+        })
+    return {"runs": runs, "project": str(project_root)}
+
+
+def command_revalidate_run(options, project, source):
+    """Revalidate an existing staged run through the real MCP validate tool."""
+    run_id = options.run_id
+    project_root = Path(project).resolve()
+    staging = project_root / ("staging-" + str(uuid.UUID(run_id)))
+    if staging.parent != project_root or not staging.is_dir():
+        raise BackendError("run_missing", "The staged run does not exist in this project.")
+    staged = staging / "validation.json"
+    if not staged.is_file():
+        raise BackendError("manifest_missing", "The staged validation manifest is missing.")
+    try:
+        manifest = json.loads(staged.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        raise BackendError("manifest_invalid", "The staged validation manifest is unreadable.")
+    with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
+        session.initialize()
+        scene = session.call_tool("read")
+        revision = scene["revision"]
+        verified = session.call_tool("validate", {
+            "expected_revision": revision, "run_id": run_id,
+        })
+    on_disk_sha = digest_file(staging / str(manifest.get("artifact", "")))
+    matches = (
+        verified == manifest and on_disk_sha == manifest.get("staged_sha256", "")
+        and verified.get("run_id") == run_id and verified.get("revision") == manifest.get("revision")
+    )
+    return {
+        "run_id": run_id,
+        "validated": verified == manifest,
+        "matches": matches,
+        "on_disk_sha256": on_disk_sha,
+        "manifest_sha256": manifest.get("staged_sha256", ""),
+        "report": verified,
+    }
+
+
 def command_export(options, project, source):
     with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
         session.initialize()
@@ -866,6 +938,9 @@ def build_parser():
     commands.add_parser("undo", help="Undo the latest remaining commit through MCP")
     commands.add_parser("redo", help="Redo the latest undone commit through MCP")
     commands.add_parser("export", help="Export and validate the staged SCO through MCP")
+    list_runs = commands.add_parser("list-runs", help="List this private project's published staged runs (read-only)")
+    revalidate = commands.add_parser("revalidate-run", help="Revalidate an existing staged run through MCP")
+    revalidate.add_argument("--run-id", required=True, help="Staged run UUID")
     return parser
 
 
@@ -881,6 +956,8 @@ def main():
         "undo": command_undo,
         "redo": command_redo,
         "export": command_export,
+        "list-runs": command_list_runs,
+        "revalidate-run": command_revalidate_run,
     }
     try:
         body = handlers[options.command](options, project, source)
