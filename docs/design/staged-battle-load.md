@@ -48,3 +48,29 @@ not a visually selected live acceptance prop. No game is launched.
 Offline checks leave G2 through G5 NOT VERIFIED. G2 still needs one authorized
 run with the pre-launch mount check, matching Battle log and an in-game view
 showing the chosen edited prop at its expected position.
+
+## Load evidence replay
+
+For #19, staged captures record a fresh run UUID, capture kind, validated
+export report, read-only mount result checked before launch, Proton and
+runtime identity hashes, and the no-steam DLL identities. Planned screenshots
+with `"load_candidate": true` are written into a hashed `load_views.json`
+with that run UUID, capture time and image digest.
+
+Ordinary replay adds `staged_load` for staged captures. It checks the export
+and mount identity, expected Native Battle map and mode, captured action plan,
+and candidate image provenance after the successful Battle log wait. A view
+from another run is invalid. The export report must retain G1 PASS, and
+executed action times must not go backwards. Missing observations produce `INCOMPLETE`.
+The capture kind must be `live` or `synthetic`; missing or unknown kinds are rejected.
+Complete records produce `READY FOR REVIEW`, with G2 still `NOT VERIFIED`.
+An observer must inspect the view for the chosen prop and expected position;
+the presence of a post-start image does not establish its visual contents.
+
+```bash
+timeout 60s python3 -B -m unittest discover -s tools/compatibility -p test_staged_battle.py
+python3 -B tools/compatibility/wine_no_steam.py "$RUN_DIRECTORY" wse2
+```
+
+The synthetic fixture asserts identity, mount, map, mode and cross-run view
+rejections. It supplies no live evidence and cannot satisfy G2.

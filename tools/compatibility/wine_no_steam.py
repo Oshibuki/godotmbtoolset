@@ -11,6 +11,7 @@ import socket
 import subprocess
 import sys
 import time
+import uuid
 from hashlib import sha256
 from pathlib import Path
 
@@ -345,6 +346,14 @@ def capture(
                 'PROTON_USE_WINED3D', 'LIBGL_ALWAYS_SOFTWARE')):
             raise ValueError('staged Battle requires WSE2 with wined3d software rendering')
         run['staged_export'] = check_mount(Path('/selection.json'), GAME_DIR / SCENE)
+        run['staged_export']['checked_before_launch'] = True
+        run['run_id'] = str(uuid.uuid4())
+        run['capture_kind'] = 'live'
+        run['runtime_identity'] = {
+            'proton_sha256': proton_version, 'runtime_sha256': runtime_versions,
+            'dlls': {name: digest(GAME_DIR / name) for name in ('steam_api.dll', 'steamclient.dll')},
+            'no_steam': True,
+        }
         if run['staged_export']['export']['revision'] != scene_revision:
             raise ValueError('mounted export revision mismatch')
     start = time.monotonic()
@@ -507,6 +516,14 @@ def capture(
     run["wine"] = wine_label(engine)
     run["executed_actions"] = executed
     run["probe"] = summarize_probe(profile, processes, udp, engine, windows)
+    if 'staged_export' in run:
+        (out / 'load_views.json').write_text(json.dumps({
+            'run_id': run['run_id'],
+            'views': [{'shot': event['result'], 'elapsed': event['elapsed'],
+                       'sha256': digest(out / event['result'])}
+                      for event in executed if event['step'].get('load_candidate') is True
+                      and 'shot' in event['step'] and (out / event['result']).is_file()],
+        }))
     run["files"] = {
         file.name: digest(file)
         for file in sorted(out.iterdir())
@@ -705,7 +722,7 @@ def verify(directory, profile, revision=None, review_path=None):
             raise ValueError(f"probe mismatch: {key}")
     if revision is not None:
         probe["reviewed_spawns"] = verify_spawn_review(out, run, revision, review_path)
-    return {
+    result = {
         "profile": profile,
         "launcher_exit": run["launcher_exit"],
         "process_observed": bool(processes),
@@ -718,6 +735,11 @@ def verify(directory, profile, revision=None, review_path=None):
         "gates": unverified_gates(),
         "probe": probe,
     }
+    if 'staged_export' in run:
+        from staged_battle import replay_load
+
+        result['staged_load'] = replay_load(out, run)
+    return result
 
 
 if __name__ == "__main__":
