@@ -8,15 +8,14 @@ namespace GodotMBToolset.Mcp;
 internal static class ReadTools
 {
     public static bool Handles(string name) =>
-        name is "read" or "inspect" or "catalog" or "decode_terrain" or "probe" or "risk_report";
+        name is "inspect" or "catalog" or "decode_terrain" or "probe" or "risk_report";
 
-    public static object Dispatch(string name, JsonElement args, MapProject project, Guid owner)
+    public static object Dispatch(string name, JsonElement args, MapProject project)
     {
         var expected = args.OptionalRevision();
         var scene = expected is long revision ? project.Read(revision) : project.Read();
         return name switch
         {
-            "read" => Read(scene, owner),
             "inspect" => Inspect(scene, args),
             "catalog" => Catalog(scene),
             "decode_terrain" => DecodeTerrain(scene, args),
@@ -25,13 +24,6 @@ internal static class ReadTools
             _ => throw RpcError.InvalidParams()
         };
     }
-
-    private static object Read(SceneSnapshot scene, Guid owner) => new
-    {
-        session_id = owner, scene.Revision, scene.ContentHash, scene.ScoVersion,
-        scene.Terrain, scene.AiMesh, scene.Validation,
-        objects = scene.Objects.Select(o => new { o.Id, kind = o.Kind.ToString(), o.Position })
-    };
 
     private static object Inspect(SceneSnapshot scene, JsonElement args)
     {

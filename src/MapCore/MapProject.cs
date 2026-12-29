@@ -25,6 +25,11 @@ public sealed class MapProject
     public SceneSnapshot Read(long expectedRevision) => Load(expectedRevision).Scene;
     public SceneGeometry Geometry => Model.Geometry;
     public ImmutableArray<JournalEntry> ReadJournal() => Load().Journal.Entries;
+    public TerrainModel ReadTerrain(long? expectedRevision = null)
+    {
+        _ = Load(expectedRevision);
+        return Model.Terrain;
+    }
     public SceneValidation Validate(long expectedRevision) => Load(expectedRevision).Scene.Validation;
     public byte[] Serialize(long expectedRevision) => Model.Serialize(Load(expectedRevision).Scene);
 

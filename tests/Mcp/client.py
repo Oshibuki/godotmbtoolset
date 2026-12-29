@@ -84,8 +84,8 @@ class Client:
         self.send("notifications/initialized", {})
         tools = self.rpc("tools/list")["tools"]
         assert sorted(t["name"] for t in tools) == [
-            "catalog", "commit", "decode_terrain", "export", "inspect", "preview", "probe", "read",
-            "risk_report", "undo", "validate"
+            "catalog", "commit", "decode_terrain", "export", "inspect", "mesh", "preview", "probe",
+            "read", "read_delta", "read_objects", "resources", "risk_report", "terrain", "undo", "validate"
         ]
         for tool in tools:
             schema = tool["inputSchema"]
@@ -118,8 +118,8 @@ class Client:
         uuid.UUID(self.owner)
         return scene
 
-    def call(self, name, *, error=None, **args):
-        params = {"name": name, "arguments": args}
+    def call(self, tool_name, *, error=None, **args):
+        params = {"name": tool_name, "arguments": args}
         if isinstance(error, int):
             return self.rpc("tools/call", params, error=error)
         result = self.rpc("tools/call", params)
@@ -128,7 +128,7 @@ class Client:
         assert result["content"][0]["type"] == "text"
         assert json.loads(result["content"][0]["text"]) == data
         if error is not None:
-            assert data["code"] == error and "gates" not in data, (name, error, data["code"])
+            assert data["code"] == error and "gates" not in data, (tool_name, error, data["code"])
         return data
 
     def write(self, name, revision, **args):

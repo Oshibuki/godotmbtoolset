@@ -109,9 +109,9 @@ the next specification.
 ### Phase C
 - [ ] Verify Wine can start the native executable in a private prefix and capture a real process window.
 - [x] Verify the WSE2 launcher or WSE2 executable in a private prefix and record the selected path.
-- [ ] Verify the standard launcher's prefix environment and Wine executable in an offline test.
+- [x] Verify the standard launcher's prefix environment and Wine executable in an offline test.
 - [ ] Start the isolated 32-bit and x64 WSE2 dedicated servers and record each bind, module, and log state.
-- [ ] Drive a Battle client through module selection, scene load, and both-team spawn evidence.
+- [x] Drive a Battle client through module selection, scene load, and both-team spawn evidence.
 - [x] Run synthetic positive and tamper-negative replay checks for the four standard Wine profiles.
 - [ ] Replay a real positive capture in the standard Wine format and verify its expected inputs.
 
@@ -126,14 +126,15 @@ the next specification.
 - [x] Reach `Starting map multi_scene_1 in mode multiplayer_bt` and observe UDP 7240 binding under wined3d software rendering.
 - [x] Replay the manifest from the host and keep all G1-G5 gates NOT VERIFIED.
 - [x] Update the design record, README, and evidence summary with the probe boundary.
-- [ ] Verify the Native client, both dedicated profiles, and in-world observations of both teams.
+- [x] Record in-world observations of both teams on the no-steam WSE2 client for G3.
+- [ ] Verify the Native client and both dedicated-server profiles.
 
 ## Battle spawn reviews
 
 - [x] Require a matching game process and reject recorded launch errors in strict replay.
 - [x] Check planned actions, Battle start, screenshot times, and duplicate observations.
 - [x] Verify both replay modes with synthetic evidence and require empty output on rejection.
-- [ ] Collect in-world observations of both teams on one captured scene revision.
+- [x] Collect in-world observations of both teams on one captured scene revision.
 
 ## SCO golden-sample byte layout
 
@@ -164,9 +165,10 @@ the next specification.
 - [x] Verify session ownership, stale revisions, interrupted publication, and LIFO undo over stdio.
 - [x] Reparse the revision 1 Native export and check its structure, content, and file hash for G1.
 - [x] Reject changed files, invalid manifests, and runs from another project or revision.
-- [ ] Verify the staged export that Warband will load and carry its identity into the runtime record.
-- [ ] Load the verified export in Warband for G2.
-- [ ] Verify that both teams spawn in Battle on the exported map for G3.
+- [x] Replace the full-object `read` dump with bounded read tools (limit, region, kind, or stable-ID filters) and revision-keyed incremental deltas, per the [tool contract](docs/design/mcp-export.md#tool-contract).
+- [x] Verify the staged export that Warband will load and carry its identity into the runtime record.
+- [x] Load the verified export in Warband for G2.
+- [x] Verify that both teams spawn in Battle on the exported map for G3.
 
 ## S1 read-only spatial capabilities
 
@@ -176,3 +178,66 @@ the next specification.
 - [x] Emit an offline advisory Risk finding report (#27).
 - [x] Replay the read-only tool set over all 20 Native scenes with tamper-negative evidence (#28).
 - [x] Record the 20-scene read-only replay baseline with tamper-negative evidence (docs/evidence/sco-native-multiplayer-read-replay.json).
+
+## Godot map GUI prototype
+
+- [x] Project all 624 real Native scene objects into a visible Godot 3D map interface through bounded MCP pages.
+- [x] Select objects with click/keyboard controls and display stable ID, kind and native coordinates.
+- [x] Drive preview-to-commit prop moves, undo and validated staged export through MapCore over MCP.
+- [x] Capture a real rendered GUI frame and record replayable evidence with source hash and gate boundaries.
+- [x] Project the SCO terrain heightfield and BRF models/diffuse textures (integrated on `main` via merge `7febe0b`).
+- [ ] Verify production coordinate/rotation mapping and connect the replaceable Godot MCP adapter.
+
+## Godot editor usability backlog (P0–P2)
+
+Specification: [Godot map editor usability backlog](docs/specs/godot-gui-usability-backlog.md) · [Issue #29](https://github.com/Oshibuki/godotmbtoolset/issues/29).
+This is a prioritized feature pool, not an implementation claim. Check an item
+only after its slice is implemented, verified through the real MapCore/MCP seam
+and documented. P0 makes the map readable and the main edit loop convenient;
+P1 adds advanced authoring, history, AI assistance and evidence access; P2
+extends into production editor, broader domain capabilities and platform work.
+No item grants G3–G5 credit.
+
+### P0: readable map and trustworthy core workflow
+
+- [x] Project the SCO terrain heightfield with surface colors/materials into the derived Godot view (`b0f52bf`).
+- [x] Resolve real BRF models and textures, with explicit diagnosable placeholders when resources are missing (`5fe29e8`).
+- [x] Search and filter objects by name, stable ID, kind, Entry/Passage status and native region, with focus synchronization.
+- [ ] Add independent terrain/Prop/Plant/Entry/AI-mesh/entry-point layer toggles and a clickable top-down mini-map.
+- [ ] Add ground-plane Prop drag with 0.5/1/5-unit snapping and preview-only state until commit.
+- [ ] Show pending-change and revision change diffs with origin ghost, movement arrow, displacement and moved-ID list.
+- [ ] Add Undo/Redo-style history navigation and a revision history panel, with a separate domain decision for redo/jump semantics.
+- [ ] Add an export center with staged runs, paths, validation/manifest viewer, revalidate action and gate status.
+- [ ] Add SCO import picker, recent private projects, saved-edit/savepoint resume and owner-lock conflict guidance.
+- [ ] Add a preflight panel for export eligibility, AI-mesh stale, unknown-byte risk and clickable issue localization.
+
+### P1: advanced authoring, AI workflow and evidence access
+
+- [ ] Expand the object inspector to show name, rotation, scale, native position and Entry/Passage fields via bounded revision-aware reads.
+- [ ] Add camera presets/bookmarks for overview, top-down, Team A/B and entry points.
+- [ ] Add screenshot export with optional HUD hiding and revision/camera metadata.
+- [ ] Add additive/marquee multi-select and batch transform preview/confirmation.
+- [ ] Add object duplicate/delete and line/array placement through MapCore transactions.
+- [ ] Add a savepoint browser for restore, rollback and discard.
+- [ ] Add a command palette and complete keyboard shortcuts for selection, focus, layers, undo, export and save.
+- [ ] Add Chinese UI, error messages and shortcut/workflow help while preserving domain terms.
+- [ ] Add an AI sidebar that turns natural language into a bounded operation plan, visual diff, explicit approve/edit/reject review, committed history trace and rejection without mutation.
+- [ ] Add an export-entry launch into the existing isolated Warband test flow and inspect G2 evidence without auto-promoting G3/G4.
+- [ ] Add a G1–G5 evidence dashboard with status, evidence links, unresolved reasons and human checklist items.
+- [ ] Translate domain errors into actionable guidance and provide built-in onboarding/help.
+
+### P2: production editor, domain depth and platform
+
+- [ ] Build the production Godot Editor plugin with docked projection, inspector and export panel.
+- [ ] Add compatible-grid terrain elevation/material brush workflows with preview, validation and rollback.
+- [ ] Add Entry/Passage and AI mesh editing overlays with canonical/advisory distinctions.
+- [ ] Add connectivity/route findings, spatial risk findings and estimated nature layer advisories.
+- [ ] Add deterministic layout-plan generation for spawns, routes and cover with preview and reviewed batch application.
+- [ ] Add revision/export/stock-vs-edited comparison views.
+- [ ] Add portable Windows packaging, runtime/cache handling and cross-platform path compatibility.
+- [ ] Add a test/performance panel for object counts, frame timing, MCP round-trip timing and acceptance status.
+- [ ] Add a local HTTP/WebSocket adapter layer exposing the same bounded domain tools to other local clients.
+
+> AI生成
+
+> AI生成

@@ -1,0 +1,804 @@
+#!/usr/bin/env python3
+"""One-command bridge from the Godot map prototype to the canonical MapCore MCP server.
+
+Every command opens a fresh stdio MCP session against the real Mcp.dll and uses only its
+public tools. The source SCO is read once by `--import`; SCO/BRF parsing and serialization
+stay inside MapCore. Read-only module DDS diffuse textures are converted by the backend
+to derived PNG cache files outside the canonical project. Output is one JSON object per
+invocation.
+"""
+
+import argparse
+import hashlib
+import json
+import math
+import os
+import select
+import subprocess
+import sys
+import tempfile
+import uuid
+from pathlib import Path
+
+INITIALIZE = {
+    "protocolVersion": "2025-06-18",
+    "capabilities": {},
+    "clientInfo": {"name": "godot-map-prototype", "version": "1"},
+}
+MCP_TOOLS = [
+    "commit", "export", "mesh", "preview", "read", "read_delta", "read_objects",
+    "resources", "terrain", "undo", "validate",
+]
+NATIVE_SOURCE_SHA = "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f"
+PAGE_LIMIT = 200
+TERRAIN_PAGE_LIMIT = 2048
+
+
+class BackendError(Exception):
+    def __init__(self, code, message, **detail):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.detail = detail
+
+    def payload(self):
+        error = {"code": self.code, "message": self.message}
+        if self.detail:
+            error["detail"] = self.detail
+        return error
+
+
+class ToolError(BackendError):
+    pass
+
+
+def digest_file(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for chunk in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def tool_message(raw, tool):
+    messages = {
+        "not_owner": "The MCP session no longer owns this project.",
+        "unknown_preview": "The MCP session did not recognise the preview.",
+        "stale_preview": "The preview is stale; reload the snapshot and try again.",
+        "stale_revision": "The project revision changed before the operation completed.",
+        "unknown_object": "The selected object does not exist in this project.",
+        "invalid_position": "The requested position is not a valid finite coordinate.",
+        "export_blocked": "Export blocked: validation.can_export is false (unknown bytes at risk).",
+        "staged_parse_failed": "The staged SCO failed the on-disk reparse check.",
+        "io_error": "The MCP server could not read or write project files.",
+        "invalid_data": "The project or staged export failed data validation.",
+        "inconsistent_read": "The project was inconsistent while reading; retry.",
+        "unknown_mesh_group": "The requested BRF mesh group does not exist in the source module resources.",
+        "mesh_exceeds_bounds": "The BRF mesh exceeds the bounded geometry read limits.",
+        "mesh_invalid": "The BRF mesh could not be decoded from the module resources.",
+        "module_unavailable": "The source module resources are unavailable for BRF lookup.",
+    }
+    if raw == "invalid_operation":
+        if tool == "undo":
+            return "Nothing to undo."
+        if tool in ("preview", "commit"):
+            return "MapCore rejected the move (only Prop objects can be moved)."
+        return "MapCore rejected the operation."
+    return messages.get(raw, "The MCP server rejected the operation.")
+
+
+class McpSession:
+    """Owns one Mcp.dll process and one MCP session for the duration of a command."""
+
+    def __init__(self, mcp_dll, project, sdk, import_source=None, module_root=None):
+        self.mcp_dll = Path(mcp_dll).resolve()
+        self.sdk = Path(sdk).resolve()
+        dotnet = self.sdk / "dotnet"
+        if not self.mcp_dll.is_file():
+            raise BackendError("missing_mcp_dll", "Mcp.dll was not built; run through tools/godot-map/run.sh.")
+        if not dotnet.is_file():
+            raise BackendError("missing_sdk", "The configured .NET SDK does not contain a dotnet executable.")
+        command = [str(dotnet), str(self.mcp_dll), "--headless", str(project), ]
+        if import_source is not None:
+            command += ["--import", str(Path(import_source).resolve())]
+        if module_root is not None:
+            command += ["--module-root", str(Path(module_root).resolve())]
+        environment = os.environ.copy()
+        environment.update({
+            "DOTNET_ROOT": str(self.sdk),
+            "DOTNET_NOLOGO": "1",
+            "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
+        })
+        self.process = subprocess.Popen(
+            command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, encoding="utf-8", bufsize=1, cwd=str(self.mcp_dll.parent), env=environment,
+        )
+        self.number = 0
+        self.tools = []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, traceback):
+        self.close(kill=exc_type is not None)
+
+    def close(self, kill=False):
+        if self.process.poll() is None:
+            if kill:
+                self.process.kill()
+            else:
+                try:
+                    self.process.stdin.close()
+                except OSError:
+                    pass
+                try:
+                    self.process.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    self.process.kill()
+        for stream in (self.process.stdin, self.process.stdout, self.process.stderr):
+            try:
+                stream.close()
+            except OSError:
+                pass
+
+    def stderr_text(self):
+        try:
+            if self.process.poll() is None:
+                self.process.wait(timeout=5)
+            return self.process.stderr.read().strip()
+        except Exception:
+            return ""
+
+    def send_notification(self, method, params):
+        message = {"jsonrpc": "2.0", "method": method, "params": params}
+        try:
+            self.process.stdin.write(json.dumps(message, allow_nan=False) + "\n")
+            self.process.stdin.flush()
+        except (BrokenPipeError, OSError) as error:
+            raise BackendError("mcp_transport_failed", "Could not write to the MCP server.",
+                               cause=type(error).__name__)
+
+    def rpc(self, method, params, timeout=30):
+        self.number += 1
+        request_id = self.number
+        message = {"jsonrpc": "2.0", "id": request_id, "method": method, "params": params}
+        try:
+            self.process.stdin.write(json.dumps(message, allow_nan=False) + "\n")
+            self.process.stdin.flush()
+        except (BrokenPipeError, OSError) as error:
+            raise BackendError("mcp_transport_failed", "Could not write to the MCP server.",
+                               cause=type(error).__name__)
+        ready, _, _ = select.select([self.process.stdout], [], [], timeout)
+        if not ready:
+            raise BackendError("mcp_timeout", "The MCP server did not answer in time.", method=method)
+        line = self.process.stdout.readline()
+        if not line:
+            stderr = self.stderr_text()
+            raise BackendError("mcp_exit", "The MCP server closed stdout.", method=method,
+                               stderr=stderr[-400:])
+        try:
+            response = json.loads(line)
+        except json.JSONDecodeError:
+            raise BackendError("mcp_protocol_error", "The MCP server returned non-JSON output.", method=method)
+        if response.get("id") != request_id or response.get("jsonrpc") != "2.0":
+            raise BackendError("mcp_protocol_error", "The MCP server returned a mismatched response.",
+                               method=method)
+        if "error" in response:
+            error = response["error"]
+            raise BackendError("mcp_rpc_error", str(error.get("message", "MCP RPC error")),
+                               method=method, rpc_code=error.get("code"))
+        return response["result"]
+
+    def initialize(self):
+        try:
+            result = self.rpc("initialize", INITIALIZE)
+        except BackendError as error:
+            if error.code == "mcp_exit":
+                error.message = "MCP import/start failed for this project and source."
+            raise
+        if result.get("protocolVersion") != INITIALIZE["protocolVersion"]:
+            raise BackendError("mcp_protocol_error", "Unexpected MCP protocol version.")
+        self.send_notification("notifications/initialized", {})
+        listed = self.rpc("tools/list", {})
+        self.tools = sorted(tool["name"] for tool in listed.get("tools", []))
+        if self.tools != MCP_TOOLS:
+            raise BackendError("mcp_protocol_error", "Unexpected MCP tool allowlist.", tools=self.tools)
+        return self.call_tool("read")
+
+    def call_tool(self, name, arguments=None):
+        arguments = arguments or {}
+        result = self.rpc("tools/call", {"name": name, "arguments": arguments})
+        data = result["structuredContent"]
+        if result["isError"]:
+            raw = str(data.get("code", "tool_error"))
+            raise ToolError(raw, tool_message(raw, name), tool=name, mcp_code=raw, detail=data)
+        return data
+
+
+
+def terrain_from_session(session, revision, content_hash):
+    """Read the bounded terrain contract in pages and verify revision/hash identity."""
+    first = session.call_tool("terrain", {
+        "limit": TERRAIN_PAGE_LIMIT, "expected_revision": revision,
+    })
+    if first["revision"] != revision or first["content_hash"] != content_hash:
+        raise BackendError("inconsistent_read", "Terrain page revision/hash does not match the summary.")
+    cells = []
+    pages = []
+    if first["available"]:
+        width = first["width"]
+        height = first["height"]
+        total = first["total"]
+        if not isinstance(width, int) or not isinstance(height, int) or width < 2 or height < 2:
+            raise BackendError("inconsistent_read", "Terrain page reported invalid dimensions.")
+        if total != width * height:
+            raise BackendError("inconsistent_read", "Terrain page total does not match its dimensions.")
+        offset = 0
+        page = first
+        while True:
+            if (page["revision"] != revision or page["content_hash"] != content_hash
+                    or page["available"] is not True or page["status"] != "available"):
+                raise BackendError("inconsistent_read", "Terrain page identity changed while reading.")
+            if (page["width"] != width or page["height"] != height or page["total"] != total
+                    or page["offset"] != offset):
+                raise BackendError("inconsistent_read", "Terrain pagination metadata is inconsistent.")
+            if page["layers"] != first["layers"] or page["elevation"] != first["elevation"]:
+                raise BackendError("inconsistent_read", "Terrain layer metadata changed between pages.")
+            cells.extend(page["cells"])
+            pages.append({
+                "offset": page["offset"], "count": len(page["cells"]), "total": page["total"],
+                "has_more": page["has_more"], "next_offset": page["next_offset"],
+            })
+            if not page["has_more"] or page["next_offset"] is None:
+                break
+            if page["next_offset"] <= offset:
+                raise BackendError("inconsistent_read", "Terrain pagination did not advance.")
+            offset = page["next_offset"]
+            page = session.call_tool("terrain", {
+                "limit": TERRAIN_PAGE_LIMIT, "offset": offset, "expected_revision": revision,
+            })
+        if len(cells) != total:
+            raise BackendError("inconsistent_read", "Paginated terrain cell count does not match the total.",
+                               collected=len(cells), reported=total)
+    else:
+        total = 0
+        if (first["total"] != 0 or first["cells"] or first["has_more"]
+                or first["next_offset"] is not None):
+            raise BackendError("inconsistent_read", "Unavailable terrain returned cell data.")
+        pages.append({
+            "offset": first["offset"], "count": 0, "total": 0,
+            "has_more": False, "next_offset": None,
+        })
+    return {
+        "revision": revision,
+        "content_hash": content_hash,
+        "available": first["available"],
+        "status": first["status"],
+        "diagnostic": first["diagnostic"],
+        "width": first["width"],
+        "height": first["height"],
+        "layers": first["layers"],
+        "elevation": first["elevation"],
+        "total": total,
+        "cells": cells,
+        "pagination": {"limit": TERRAIN_PAGE_LIMIT, "pages": pages},
+    }
+
+
+def module_root_for(source):
+    if source is None:
+        return None
+    try:
+        scene_dir = Path(source).resolve().parent
+        if scene_dir.name.lower() != "sceneobj":
+            return None
+        module = scene_dir.parent
+        if not (module / "module.ini").is_file():
+            return None
+        return str(module)
+    except OSError:
+        return None
+
+
+def texture_cache_dir(project):
+    key = hashlib.sha256(str(Path(project).resolve()).encode("utf-8")).hexdigest()[:16]
+    return Path(tempfile.gettempdir()) / "godotmbtoolset-textures" / key
+
+
+def convert_dds_to_png(source_path, png_path):
+    from PIL import Image
+
+    temp = png_path.with_name(png_path.name + f".tmp-{os.getpid()}")
+    try:
+        with Image.open(source_path) as image:
+            image.load()
+            rgba = image.convert("RGBA")
+            rgba.save(temp, format="PNG")
+        os.replace(temp, png_path)
+    finally:
+        try:
+            temp.unlink()
+        except OSError:
+            pass
+
+
+def module_signature(source_path):
+    module = module_root_for(source_path)
+    if module is None:
+        return None
+    try:
+        module_path = Path(module).resolve()
+        parent = module_path.parent
+        game = parent.parent if parent.name == "Modules" else module_path
+        entries = []
+        for path in (module_path / "module.ini", module_path / "scene_props.txt"):
+            if path.is_file():
+                stat = path.stat()
+                entries.append([path.relative_to(game).as_posix(), stat.st_size, stat.st_mtime_ns])
+        for directory in (module_path / "Resource", game / "CommonRes"):
+            if directory.is_dir():
+                for path in sorted(directory.glob("*.brf")):
+                    stat = path.stat()
+                    entries.append([path.relative_to(game).as_posix(), stat.st_size, stat.st_mtime_ns])
+        for directory in (module_path / "Textures", game / "Textures", game / "TexturesHD"):
+            if directory.is_dir():
+                entries.append([directory.relative_to(game).as_posix() + "/", -1, directory.stat().st_mtime_ns])
+        return hashlib.sha256(json.dumps(entries, separators=(",", ":")).encode("utf-8")).hexdigest()
+    except OSError:
+        return None
+
+
+def enrich_resource_objects(objects, resolutions):
+    enriched = []
+    groups = []
+    for obj in objects:
+        item = resolutions.get(obj["id"])
+        if not isinstance(item, dict):
+            return None, None
+        if item.get("status") == "resolved" and not item.get("mesh_group"):
+            return None, None
+        merged = dict(obj)
+        merged["name"] = item["name"]
+        merged["entry_no"] = item.get("entry_no", 0)
+        merged["menu_entry_no"] = item.get("menu_entry_no", 0)
+        merged["rotation"] = item["rotation"]
+        merged["scale"] = item["scale"]
+        merged["resource"] = {
+            key: item.get(key) for key in
+            ("status", "mesh_group", "submesh_count", "diagnostic_code", "diagnostic")
+        }
+        group = item.get("mesh_group")
+        if item["status"] == "resolved" and isinstance(group, str) and group not in groups:
+            groups.append(group)
+        enriched.append(merged)
+    return enriched, groups
+
+
+def resources_from_session(session, project, source_path, revision, content_hash, objects):
+    cache_dir = texture_cache_dir(project)
+    cache_path = cache_dir / "resource-cache.json"
+    cache_key = None
+    if source_path is not None:
+        signature = module_signature(source_path)
+        source_file = Path(project) / "source.sco"
+        if signature is not None and source_file.is_file():
+            cache_key = "resource-cache-v2:" + digest_file(source_file) + ":" + signature
+            if cache_path.is_file():
+                try:
+                    cached = json.loads(cache_path.read_text())
+                    cached_models = cached.get("models")
+                    cached_resolutions = cached.get("resolutions")
+                    cached_module = cached.get("module")
+                    if (cached.get("key") == cache_key and isinstance(cached_models, dict)
+                            and isinstance(cached_resolutions, dict) and isinstance(cached_module, dict)):
+                        if all(Path(sub["texture"]["png_path"]).is_file()
+                               for model in cached_models.values() for sub in model["submeshes"]
+                               if isinstance(sub.get("texture"), dict)
+                               and sub["texture"].get("status") == "resolved"):
+                            enriched, groups = enrich_resource_objects(objects, cached_resolutions)
+                            if enriched is not None and set(groups) == set(cached_models):
+                                return cached_module, enriched, cached_models
+                except (OSError, ValueError, KeyError, TypeError):
+                    pass
+    resolutions = {}
+    module = None
+    for start in range(0, len(objects), PAGE_LIMIT):
+        page = session.call_tool("resources", {
+            "object_ids": [item["id"] for item in objects[start:start + PAGE_LIMIT]],
+            "expected_revision": revision,
+        })
+        if page["revision"] != revision or page["content_hash"] != content_hash:
+            raise BackendError("inconsistent_read", "Resource page revision/hash does not match the summary.")
+        if module is None:
+            module = {key: page.get(key) for key in (
+                "module_status", "module_diagnostic_code", "module_diagnostic",
+                "module_files_scanned", "module_files_skipped", "mesh_group_count", "material_count",
+            )}
+        for item in page["objects"]:
+            if item["id"] in resolutions:
+                raise BackendError("inconsistent_read", "Resource page repeated an object ID.")
+            resolutions[item["id"]] = item
+    if len(resolutions) != len(objects):
+        raise BackendError("inconsistent_read", "Resource resolution count does not match the object count.",
+                           collected=len(resolutions), expected=len(objects))
+    enriched, groups = enrich_resource_objects(objects, resolutions)
+    if enriched is None or groups is None:
+        raise BackendError("inconsistent_read", "Resource resolution metadata is incomplete.")
+    models = {}
+    cache_ready = False
+    for group in groups:
+        model = session.call_tool("mesh", {"group": group, "expected_revision": revision})
+        if model["revision"] != revision or model["content_hash"] != content_hash:
+            raise BackendError("inconsistent_read", "Mesh page revision/hash does not match the summary.")
+        submeshes = []
+        for mesh in model["meshes"]:
+            raw_texture = mesh.get("texture")
+            texture = None
+            if raw_texture is not None:
+                status = raw_texture.get("status")
+                if status == "resolved":
+                    source_path = Path(raw_texture.get("path", ""))
+                    if not source_path.is_file():
+                        raise BackendError("resource_unavailable", "A resolved DDS texture is missing from the module resources.")
+                    source_sha = digest_file(source_path)
+                    png_name = source_sha + ".png"
+                    png_path = cache_dir / png_name
+                    if not cache_ready:
+                        cache_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+                        cache_ready = True
+                    if not png_path.is_file():
+                        try:
+                            convert_dds_to_png(source_path, png_path)
+                        except Exception as error:
+                            raise BackendError("texture_decode_failed", "The resolved DDS texture could not be converted.",
+                                               cause=type(error).__name__)
+                    texture = {
+                        "status": "resolved",
+                        "name": raw_texture.get("name"),
+                        "source_relative": raw_texture.get("relative_path"),
+                        "source_sha256": source_sha,
+                        "png_path": str(png_path),
+                        "png_sha256": digest_file(png_path),
+                    }
+                elif status == "none":
+                    texture = {"status": "none", "name": raw_texture.get("name", "")}
+                else:
+                    raise BackendError("resource_unavailable", "A mesh references an unavailable texture.")
+            submeshes.append({
+                "name": mesh["name"], "material": mesh["material"],
+                "brf_file": mesh.get("brf_file"), "brf_sha256": mesh.get("brf_sha256"),
+                "texture": texture,
+                "vertex_count": mesh["vertex_count"],
+                "triangle_count": mesh["triangle_count"],
+                "position_count": mesh["position_count"],
+                "positions": mesh["positions"],
+                "vertex_position_indices": mesh["vertex_position_indices"],
+                "normals": mesh["normals"], "uvs": mesh["uvs"], "colors": mesh["colors"],
+                "triangles": mesh["triangles"], "diagnostic": mesh.get("diagnostic"),
+            })
+        models[group] = {"group": group, "mesh_count": model["mesh_count"], "submeshes": submeshes}
+    if module is None:
+        module = {
+            "module_status": "unavailable", "module_diagnostic_code": "module_unavailable",
+            "module_diagnostic": "No scene objects were available for resource lookup.",
+            "module_files_scanned": 0, "module_files_skipped": 0,
+            "mesh_group_count": 0, "material_count": 0,
+        }
+    if cache_key is not None:
+        try:
+            cache_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+            cached_resolutions = {
+                item["id"]: {
+                    key: item.get(key) for key in
+                    ("name", "entry_no", "menu_entry_no", "rotation", "scale", "status", "mesh_group",
+                     "submesh_count", "diagnostic_code", "diagnostic")
+                }
+                for item in resolutions.values()
+            }
+            temporary = cache_path.with_name(cache_path.name + f".tmp-{os.getpid()}")
+            temporary.write_text(json.dumps({
+                "key": cache_key, "module": module, "resolutions": cached_resolutions, "models": models,
+            }, separators=(",", ":")))
+            os.replace(temporary, cache_path)
+        except OSError:
+            pass
+    return module, enriched, models
+
+
+def snapshot_from_session(session, project, source_path):
+    scene = session.call_tool("read")
+    revision = scene["revision"]
+    content_hash = scene["content_hash"]
+    objects = []
+    pages = []
+    offset = 0
+    while True:
+        arguments = {"limit": PAGE_LIMIT, "expected_revision": revision}
+        if offset:
+            arguments["offset"] = offset
+        page = session.call_tool("read_objects", arguments)
+        if page["revision"] != revision or page["content_hash"] != content_hash:
+            raise BackendError("inconsistent_read", "Object page revision/hash does not match the summary.")
+        if page["total"] != scene["object_count"]:
+            raise BackendError("inconsistent_read", "Object page total does not match the summary.")
+        objects.extend(page["objects"])
+        pages.append({
+            "offset": page["offset"], "count": len(page["objects"]), "total": page["total"],
+            "has_more": page["has_more"], "next_offset": page["next_offset"],
+        })
+        if not page["has_more"] or page["next_offset"] is None:
+            break
+        if page["next_offset"] <= offset:
+            raise BackendError("inconsistent_read", "Object pagination did not advance.")
+        offset = page["next_offset"]
+    if len(objects) != scene["object_count"]:
+        raise BackendError("inconsistent_read", "Paginated object count does not match the summary.",
+                           collected=len(objects), reported=scene["object_count"])
+    if len({item["id"] for item in objects}) != len(objects):
+        raise BackendError("inconsistent_read", "Paginated objects contain duplicate stable IDs.")
+    terrain_data = terrain_from_session(session, revision, content_hash)
+    module_meta, objects, models = resources_from_session(session, project, source_path, revision, content_hash, objects)
+    source_file = Path(project) / "source.sco"
+    source_sha = digest_file(source_file)
+    if source_path is not None:
+        name = Path(source_path).name
+    elif source_sha == NATIVE_SOURCE_SHA:
+        name = "scn_multi_scene_1.sco"
+    else:
+        name = "source.sco"
+    return {
+        "project": str(Path(project).resolve()),
+        "source": {"name": name, "sha256": source_sha},
+        "session_id": scene["session_id"],
+        "revision": revision,
+        "content_hash": content_hash,
+        "sco_version": scene["sco_version"],
+        "terrain": scene["terrain"],
+        "terrain_data": terrain_data,
+        "ai_mesh": scene["ai_mesh"],
+        "validation": scene["validation"],
+        "object_count": scene["object_count"],
+        "kind_counts": scene["kind_counts"],
+        "objects": objects,
+        "models": models,
+        "resources": module_meta,
+        "pagination": {"limit": PAGE_LIMIT, "pages": pages},
+    }
+
+
+def find_object(snapshot, object_id):
+    for item in snapshot["objects"]:
+        if item["id"] == object_id:
+            return item
+    return None
+
+
+def command_init(options, project, source):
+    if not source:
+        raise BackendError("missing_source", "The init command requires --source SCO.")
+    if not source.is_file():
+        raise BackendError("missing_source", "The source SCO does not exist or is not readable.")
+    if project.exists():
+        raise BackendError("project_exists", "The new project directory already exists.")
+    original_sha = digest_file(source)
+    project.parent.mkdir(parents=True, exist_ok=True)
+    with McpSession(options.mcp_dll, project, options.sdk, import_source=source, module_root=module_root_for(source)) as session:
+        session.initialize()
+        snapshot = snapshot_from_session(session, project, source)
+    if snapshot["source"]["sha256"] != original_sha:
+        raise BackendError("source_mismatch", "Imported source hash does not match the requested SCO.")
+    return {"snapshot": snapshot}
+
+
+def command_snapshot(options, project, source):
+    if not (project / "project.json").is_file():
+        raise BackendError("project_missing", "The project directory does not exist.")
+    with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
+        session.initialize()
+        snapshot = snapshot_from_session(session, project, source)
+    return {"snapshot": snapshot}
+
+
+def command_commit_move(options, project, source):
+    if not all(math.isfinite(value) for value in (options.dx, options.dy, options.dz)):
+        raise BackendError("invalid_position", "Offsets must be finite numbers.")
+    if options.dx == 0 and options.dy == 0 and options.dz == 0:
+        raise BackendError("no_change", "No change: X, Y and Z offsets are all zero.")
+    try:
+        object_id = str(uuid.UUID(options.object_id))
+    except (ValueError, AttributeError):
+        raise BackendError("invalid_object_id", "The selected object ID is not a valid UUID.")
+    if object_id == str(uuid.UUID(int=0)):
+        raise BackendError("invalid_object_id", "The selected object ID is empty.")
+    with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
+        session.initialize()
+        scene = session.call_tool("read")
+        revision = scene["revision"]
+        owner = scene["session_id"]
+        lookup = session.call_tool("read_objects", {
+            "object_ids": [object_id], "limit": 1, "expected_revision": revision,
+        })
+        if not lookup["objects"]:
+            raise BackendError("unknown_object", "The selected object does not exist in this project.")
+        selected = lookup["objects"][0]
+        before = selected["position"]
+        requested = {
+            "x": before["x"] + options.dx,
+            "y": before["y"] + options.dy,
+            "z": before["z"] + options.dz,
+        }
+        if not all(math.isfinite(value) for value in requested.values()):
+            raise BackendError("invalid_position", "The resulting position is not finite.")
+        preview = session.call_tool("preview", {
+            "session_id": owner, "expected_revision": revision, "object_id": object_id,
+            "position": requested,
+        })
+        commit = session.call_tool("commit", {
+            "session_id": owner, "expected_revision": revision, "preview_id": preview["preview_id"],
+        })
+        snapshot = snapshot_from_session(session, project, source)
+        moved = find_object(snapshot, object_id)
+        if moved is None:
+            raise BackendError("inconsistent_read", "Committed object is missing from the new snapshot.")
+        if snapshot["revision"] != revision + 1 or commit["revision"] != snapshot["revision"]:
+            raise BackendError("inconsistent_read", "Committed revision does not match the new snapshot.")
+        return {
+            "snapshot": snapshot,
+            "result": {
+                "object_id": object_id,
+                "kind": selected["kind"],
+                "offset": {"x": options.dx, "y": options.dy, "z": options.dz},
+                "position_before": before,
+                "position_requested": requested,
+                "position_after": moved["position"],
+                "revision_before": revision,
+                "revision_after": snapshot["revision"],
+                "preview_id": preview["preview_id"],
+                "preview_candidate_revision": preview["revision"],
+                "preview_candidate_hash": preview["content_hash"],
+                "preview_validation": preview["validation"],
+                "committed": commit,
+                "mcp_session": owner,
+                "flow": "preview -> commit in one MCP session",
+            },
+        }
+
+
+def command_undo(options, project, source):
+    with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
+        session.initialize()
+        scene = session.call_tool("read")
+        owner = scene["session_id"]
+        revision = scene["revision"]
+        try:
+            undone = session.call_tool("undo", {
+                "session_id": owner, "expected_revision": revision,
+            })
+        except ToolError as error:
+            if error.detail.get("mcp_code") == "invalid_operation":
+                raise BackendError("no_undo", "Nothing to undo.", tool="undo", mcp_code="invalid_operation")
+            raise
+        snapshot = snapshot_from_session(session, project, source)
+        return {
+            "snapshot": snapshot,
+            "result": {
+                "revision_before": revision,
+                "revision_after": snapshot["revision"],
+                "content_hash_before": scene["content_hash"],
+                "content_hash_after": snapshot["content_hash"],
+                "undone": undone,
+                "mcp_session": owner,
+            },
+        }
+
+
+def command_export(options, project, source):
+    with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
+        session.initialize()
+        scene = session.call_tool("read")
+        owner = scene["session_id"]
+        revision = scene["revision"]
+        report = session.call_tool("export", {
+            "session_id": owner, "expected_revision": revision,
+        })
+        verified = session.call_tool("validate", {
+            "expected_revision": revision, "run_id": report["run_id"],
+        })
+        if verified != report:
+            raise BackendError("export_mismatch", "Staged validate did not reproduce the export report.")
+        project_root = project.resolve()
+        run_id = report["run_id"]
+        if not isinstance(run_id, str) or len(run_id) != 36:
+            raise BackendError("export_mismatch", "Export returned an unexpected run id.")
+        staging = (project_root / ("staging-" + run_id)).resolve()
+        if staging.parent != project_root or not staging.is_dir():
+            raise BackendError("export_mismatch", "Export staging directory is missing or outside the project.")
+        staged = (staging / report["artifact"]).resolve()
+        if staged.parent != staging or not staged.is_file():
+            raise BackendError("export_mismatch", "Staged SCO is missing from the staging directory.")
+        disk_sha = digest_file(staged)
+        if disk_sha != report["staged_sha256"]:
+            raise BackendError("export_mismatch", "Staged SCO on disk does not match the exported hash.")
+        manifest_path = staging / "validation.json"
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            raise BackendError("export_mismatch", "Staged validation.json is missing or unreadable.")
+        if manifest != report:
+            raise BackendError("export_mismatch", "Staged validation.json does not match the export report.")
+        snapshot = snapshot_from_session(session, project, source)
+        if snapshot["revision"] != report["revision"]:
+            raise BackendError("inconsistent_read", "Snapshot revision changed during export.")
+        return {
+            "snapshot": snapshot,
+            "result": {
+                "export": report,
+                "revision": report["revision"],
+                "staged_path": str(staged),
+                "staging_dir": str(staging),
+                "disk_sha256": disk_sha,
+                "validation_manifest_matches": True,
+                "validated": True,
+                "gates": report["gates"],
+                "validation": report["validation"],
+                "mcp_session": owner,
+            },
+        }
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(
+        description="Godot map prototype backend: real MapCore state through Mcp.dll stdio JSON-RPC.",
+        epilog="Common options must precede the command. Success prints {ok:true,...}; failure prints "
+               "{ok:false,error:{...}} and exits 1. No command writes the source SCO.",
+    )
+    parser.add_argument("--project", required=True, help="MapCore project directory under .temp/godot-map/projects")
+    parser.add_argument("--mcp-dll", required=True, help="Path to the Release Mcp.dll built from src/Mcp")
+    parser.add_argument("--sdk", required=True, help=".NET SDK root containing dotnet (fixed 8.0.428)")
+    parser.add_argument("--source", help="Original source SCO path (read for --import and filename only)")
+    commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
+    commands.add_parser("init", help="Create a fresh random project via MCP --import and fetch the full snapshot")
+    commands.add_parser("snapshot", help="Read a bounded, paginated snapshot in a fresh MCP session")
+    move = commands.add_parser("commit-move", help="Preview then commit an offset move for one Prop in one session")
+    move.add_argument("--object-id", required=True, help="Stable object UUID from the snapshot")
+    move.add_argument("--dx", type=float, default=0.0, help="Native X offset (default 0)")
+    move.add_argument("--dy", type=float, default=0.0, help="Native Y offset (default 0)")
+    move.add_argument("--dz", type=float, default=0.0, help="Native Z offset (default 0)")
+    commands.add_parser("undo", help="Undo the latest remaining commit through MCP")
+    commands.add_parser("export", help="Export and validate the staged SCO through MCP")
+    return parser
+
+
+def main():
+    options = build_parser().parse_args()
+    project = Path(options.project).resolve()
+    source = Path(options.source).resolve() if options.source else None
+    handlers = {
+        "init": command_init,
+        "snapshot": command_snapshot,
+        "commit-move": command_commit_move,
+        "undo": command_undo,
+        "export": command_export,
+    }
+    try:
+        body = handlers[options.command](options, project, source)
+        payload = {"ok": True, **body}
+        code = 0
+    except BackendError as error:
+        payload = {"ok": False, "error": error.payload()}
+        code = 1
+    except Exception as error:  # Keep the JSON contract even for unexpected failures.
+        if os.environ.get("GMBT_GODOT_MAP_DEBUG"):
+            import traceback
+            traceback.print_exc()
+        payload = {"ok": False, "error": {
+            "code": "backend_error", "message": "Unexpected backend failure.",
+            "detail": {"type": type(error).__name__},
+        }}
+        code = 1
+    print(json.dumps(payload, separators=(",", ":"), allow_nan=False))
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

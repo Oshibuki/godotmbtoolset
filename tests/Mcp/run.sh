@@ -22,10 +22,21 @@ elif [[ ! -f "$scene" ]]; then
   echo "MCP tests require the golden Native scene." >&2
   exit 2
 fi
+scene_dir=$(cd "$(dirname "$scene")" && pwd)
+module_root=$(cd "$scene_dir/.." && pwd)
+game_root=$(cd "$module_root/../.." && pwd)
+sandbox_scene=/game/Modules/Native/SceneObj/scn_multi_scene_1.sco
+if [[ "$(basename "$scene_dir")" != "SceneObj" || ! -d "$game_root/CommonRes" || ! -d "$game_root/Textures" ]]; then
+  echo "MCP tests require the Native SceneObj layout plus CommonRes and Textures." >&2
+  exit 2
+fi
 
 sandbox() {
   local binds=(
     --ro-bind "$work/sdk" /deps/sdk
+    --ro-bind "$module_root" /game/Modules/Native
+    --ro-bind "$game_root/CommonRes" /game/CommonRes
+    --ro-bind "$game_root/Textures" /game/Textures
     --ro-bind "$repo/src/MapCore" /repo/src/MapCore
     --ro-bind "$repo/src/Export" /repo/src/Export --ro-bind "$repo/src/Mcp" /repo/src/Mcp
     --ro-bind "$repo/tools/sco/sco_format.cs" /repo/tools/sco/sco_format.cs
@@ -43,7 +54,7 @@ sandbox() {
     --ro-bind /etc/alternatives /etc/alternatives --ro-bind /etc/hosts /etc/hosts \
     --ro-bind /etc/ld.so.cache /etc/ld.so.cache --ro-bind-data 3 /etc/passwd \
     --ro-bind /sys/devices/system/cpu /sys/devices/system/cpu --dev /dev --proc /proc \
-    --perms 1777 --tmpfs /tmp --dir /tmp/home --dir /input \
+--perms 1777 --tmpfs /tmp --dir /tmp/home --dir /input --dir /game --dir /game/Modules \
     "${binds[@]}" \
     --setenv PATH /deps/sdk:/usr/bin --setenv HOME /tmp/home --setenv LANG C.UTF-8 \
     --setenv DOTNET_ROOT /deps/sdk --setenv DOTNET_NOLOGO 1 --setenv DOTNET_CLI_TELEMETRY_OPTOUT 1 \
@@ -59,17 +70,17 @@ sandbox() {
         }
       dll=/tmp/artifacts/bin/Mcp/release/Mcp.dll
       if [[ "$1" == "--staged-battle" ]]; then
-        exec python3 -B /repo/tests/Mcp/staged_battle.py "$dll" /input/scene.sco
+        exec python3 -B /repo/tests/Mcp/staged_battle.py "$dll" "$2"
       fi
       if [[ "$1" == "--stdio" ]]; then
-        exec dotnet "$dll" --headless project --import /input/scene.sco
+        exec dotnet "$dll" --headless project --import "$2"
       fi
-      if [[ "$1" == "--read-replay" ]]; then
+if [[ "$1" == "--read-replay" ]]; then
         exec python3 -B /repo/tests/Mcp/replay.py "$dll" /input \
           /repo/docs/evidence/sco-native-multiplayer-batch.json --read-replay
       fi
-      exec python3 -B /repo/tests/Mcp/replay.py "$dll" /input/scene.sco
-    ' run "$1" 3<<<"test:x:$(id -u):$(id -g)::/tmp/home:/bin/bash"
+      exec python3 -B /repo/tests/Mcp/replay.py "$dll" "$2"
+    ' run "$1" "$sandbox_scene" 3<<<"test:x:$(id -u):$(id -g)::/tmp/home:/bin/bash"
 }
 
 if [[ ${1:-} == "--stdio" || ${1:-} == "--staged-battle" || ${1:-} == "--read-replay" ]]; then

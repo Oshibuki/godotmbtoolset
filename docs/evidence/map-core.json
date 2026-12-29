@@ -7,6 +7,20 @@
   "sourceSha256": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f",
   "objects": 624,
   "uniqueStableIds": 624,
+  "terrain": {
+    "available": true,
+    "width": 101,
+    "height": 101,
+    "layers": 13,
+    "enabledLayers": 8,
+    "elevation": {
+      "min": -1.0369327068328857,
+      "max": 18.92206573486328,
+      "nonZeroCount": 5088
+    },
+    "materialCells": 869,
+    "levelingCells": 11
+  },
   "movedSha256": "9c7ace09a82a8dc5d3ee5d31424d40ccba84d614701288dd7586b3bd647e31d7",
   "restoredSha256": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f",
   "journal": [
@@ -55,7 +69,10 @@
     "savepoint ownership",
     "corrupt project rejection",
     "duplicate props",
-    "same-revision content conflict"
+    "same-revision content conflict",
+    "terrain heightfield decode",
+    "missing and incompatible terrain fixtures",
+    "BRF resource catalog resolution, mesh geometry and machine-readable diagnostics"
   ],
   "acceptanceGates": "G1-G5 NOT VERIFIED"
 }

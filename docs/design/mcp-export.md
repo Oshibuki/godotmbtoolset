@@ -1,6 +1,6 @@
 # Headless MCP and staging export
 
-Issue #12, issue #24, issue #25, issue #26 and issue #27 expose eleven tools over one JSON-RPC 2.0 stdio connection.
+The MCP server exposes sixteen scene, resource, and advisory tools over one JSON-RPC 2.0 stdio connection.
 [MapProject](map-core.md) owns the scene, journal, validation, and SCO bytes.
 This host runs in explicit headless mode. It has no Godot connection or
 community tools.
@@ -47,9 +47,23 @@ the same JSON in `structuredContent` and in the text content. Check `isError`
 before reading the payload. Input schemas reject unknown fields, duplicate
 fields, and paths. Tool arguments never choose the project, source, or destination.
 
+Read-only tools return bounded results and never modify the scene or journal.
+`read` summarizes the committed scene; it does not return an object list.
+`read_objects` returns at most 200 object records, `read_delta` returns
+current-state upserts keyed by scene revision and stable object IDs, and
+`terrain` returns bounded pages of decoded SCO terrain cells with revision and
+content-hash identity. A client synchronizes with one summary, bounded object
+and terrain pages, and later deltas instead of repeatedly pulling a whole
+scene or raw SCO bytes into the agent context.
+
 | Tool | Required arguments | Result |
 | --- | --- | --- |
-| `read` | None | Session ID, revision, content hash, SCO version, terrain, AI mesh, validation, and objects with stable IDs, kinds, and native positions. |
+| `read` | None | Session ID, revision, content hash, SCO version, terrain, AI mesh, validation, `object_count`, and `kind_counts`. No `objects` field is returned. |
+| `read_objects` | None | A bounded page of objects with stable IDs, kinds, and native positions, plus revision, content hash, filtered total, paging state, and `next_offset`. Optional filters: `kind`, `region`, `object_ids`, `name`, `id_prefix`, `entry_no`, `menu_entry_no`. |
+| `read_delta` | `since_revision` | Current revision metadata and a bounded page of current-state object upserts folded from `(since_revision, revision]`, plus an empty `deleted_object_ids` list. |
+| `terrain` | None | Revision/content-hash identity, availability `status`/`diagnostic`, grid dimensions, layer metadata, elevation summary, and a bounded page of terrain cells (`elevation`, `leveling`, material layer weights), with paging state. Missing or incompatible terrain returns an explicit status, not fabricated data. |
+| `resources` | `object_ids` | Revision/content-hash identity, read-only module status, and bounded resolution metadata for 1–200 object IDs: name, rotation, scale, resolved mesh group or machine-readable diagnostic. |
+| `mesh` | `group` | One resolved BRF mesh group with bounded submesh geometry arrays and diffuse texture metadata, tied to revision/content-hash identity. |
 | `inspect` | None | Committed objects with stable IDs, kinds, native IDs, resource names, entry numbers, and native positions. An optional `object_id` returns the full rotation and scale of that one object; an optional `expected_revision` rejects a stale read. |
 | `catalog` | None | Advisory resource catalog of referenced kind counts, resource names, and native IDs, plus an explicit `missing_source` status for module references outside committed SCO state. An optional `expected_revision` rejects a stale read. |
 | `decode_terrain` | `code` | Advisory Terrain-code decoding into six packed words and named fields, grid step, sampling range, physical range, and compatibility with the committed SCO ground grid. An optional `expected_revision` rejects a stale read. |
@@ -60,6 +74,128 @@ fields, and paths. Tool arguments never choose the project, source, or destinati
 | `undo` | `session_id`, `expected_revision` | The previous content and hash at a new revision. Undo consumes the latest remaining commit and expires any preview. |
 | `validate` | `expected_revision` | Current content hash and validation. An optional `run_id` requests a fresh disk check of that run against the current revision. |
 | `export` | `session_id`, `expected_revision` | A new run ID and verified report for committed content. Pending edits stay private. |
+
+### Bounded object pages
+
+`read_objects` accepts optional `limit`, `offset`, `expected_revision`, `kind`,
+`region`, `object_ids`, `name`, `id_prefix`, `entry_no`, and `menu_entry_no`.
+The default limit is 100; valid limits are 1–200.
+Offset defaults to zero and must be nonnegative. Results follow MapCore source
+record order. `total` counts all records after filtering, not just the returned
+page. `has_more` reports whether another page exists, and `next_offset` is the
+following offset or `null` on the last or an empty page. An offset past the end
+returns an empty page rather than an error.
+
+An offset greater than zero requires the first page's `expected_revision`; a
+mismatch returns `stale_revision` so pages from different revisions cannot be
+combined. Supplying `expected_revision` on the first page applies the same
+check. `kind` is one of `Prop`, `Entry`, `Item`, `Unused`, `Plant`, or
+`Passage`. `object_ids` contains 1–200 unique, nonempty UUIDs. It only filters
+and never reorders the source records. Unknown IDs simply do not match.
+
+`region` is an inclusive native-coordinate AABB with `min` and `max` points.
+Every `x`, `y`, and `z` must be finite and each minimum must not exceed its
+maximum. Only the object's `Position` origin is tested. `kind`, `region`, and
+`object_ids` combine with AND. Unknown fields, duplicate fields, invalid IDs,
+and malformed nested points are invalid parameters.
+
+
+### Bounded BRF resource and mesh reads
+
+`resources` is a side-effect-free read over the read-only module resources
+associated with the source scene. The MCP process receives the source module
+directory (`--module-root`; the Godot backend derives it from the source SCO's
+`SceneObj` parent), scans `CommonRes/*.brf` and any module `Resource/*.brf`,
+and reads `scene_props.txt` without writing them. `object_ids` contains 1–200
+unique, nonempty UUIDs; optional `expected_revision` applies the usual stale
+revision check. Each returned item includes `id`, `kind`, `name`, `rotation`
+(9 row-major floats), `scale` (3 floats), and `status`. Resolved items report
+`mesh_group` and `submesh_count`. Unresolved items report a machine-readable
+`diagnostic_code` and message: `module_unavailable`, `source_name_missing`,
+`scene_prop_not_found`, `mesh_not_found`, `entry_point_no_mesh`,
+`unsupported_kind`, `mesh_exceeds_bounds`, `material_not_found`,
+`texture_not_found`, or `texture_invalid`. Entry points are invisible spawn
+markers and intentionally have no BRF mesh.
+
+`mesh` accepts one required `group` name (1–128 characters from
+`A-Z, a-z, 0-9, _, ., -`) and optional `expected_revision`. It reads one
+resolved mesh group from the module catalog, returning its submeshes with
+mesh/material names, relative BRF path and SHA-256, diffuse texture metadata
+(name, absolute read-only path, relative path), and geometry arrays
+(`positions` unique triples, `vertex_position_indices`, normals, UVs, raw
+vertex colors and triangle indices). Geometry is bounded to 65,536 positions
+or vertices and 131,072 triangles per group; oversized or malformed meshes
+fail with `mesh_exceeds_bounds`, `mesh_invalid`, `unknown_mesh_group`, or
+`module_unavailable`. Godot never parses BRF files; it consumes only these
+bounded results and derived PNG textures written outside the canonical project.
+
+### Bounded terrain pages
+
+`terrain` is a side-effect-free read of the SCO terrain section decoded by
+MapCore. It accepts optional `expected_revision`, `limit`, and `offset`. The
+default limit is 512 and valid limits are 1–2048. Offset defaults to zero,
+must be nonnegative, and an offset greater than zero requires the first page's
+`expected_revision`; a mismatch returns `stale_revision`, so pages from
+different revisions cannot be combined. An offset past the end returns an empty
+page rather than an error.
+
+The result contains `revision`, `content_hash`, `available`, `status`,
+`diagnostic`, `width`, `height`, `layers`, `elevation`, `total`, `offset`,
+`limit`, `cells`, `has_more`, and `next_offset`. `layers` lists every terrain
+layer in source order as `index`, `name`, `enabled`, and `kind`
+(`material`, `elevation`, or `leveling`). `elevation` is
+`{min, max, non_zero_count}` over the whole grid or `null` when unavailable.
+`cells` is a row-major slice of the declared grid (`index = row * width + col`);
+each cell contains `elevation`, raw `leveling` (`uint32`, zero when absent or
+unpainted), and `materials` entries `{index, weight}` for enabled material
+layers with a nonzero byte weight in source layer order. Zero-run cells are
+represented as `elevation: 0`, `leveling: 0`, and no material entries rather
+than a raw RLE dump. A page never returns more than the requested bounded cell
+count.
+
+Compatibility is explicit. A valid SCO without a terrain section returns
+`available: false`, `status: "missing"`, a diagnostic string, null dimensions
+and elevation, empty layers/cells, and `total: 0`. A terrain section that
+exceeds the supported bounds (2–512 cells per axis, at most 262144 cells and 64
+layers), has an unsupported enabled flag, lacks exactly one enabled
+`ground_elevation` layer at index `-7793`, has a conflicting
+`ground_leveling` layer, or contains non-finite elevation values returns
+`available: false`, `status: "incompatible"`, a diagnostic, the parsed
+dimensions/layer metadata for diagnosis, and no cells. Missing or incompatible
+terrain never produces a fabricated grid.
+
+The contract transports grid cell indices and values only. The SCO terrain
+section does not store its native cell spacing; the Godot prototype documents
+its derived mapping separately in
+[the GUI design record](godot-map-gui.md#projection).
+
+### Revision-keyed deltas
+
+`read_delta` requires nonnegative `since_revision` and accepts optional
+`limit`, `offset`, and `expected_revision`. Limit and offset use the same
+bounds as object pages; a supplied expected revision must match the current
+revision. Clients should carry that revision through continuation pages. The
+result contains `since_revision`, current `revision`, `content_hash`,
+`validation`, `total`, `offset`, `limit`, `objects`, `deleted_object_ids`,
+`has_more`, and `next_offset`. A future `since_revision` returns
+`stale_revision`; equality returns an empty delta. Equal content hashes at
+different revisions do not suppress a delta.
+
+The server folds all journal entries in `(since_revision, current]` into one
+current-state upsert per touched stable ID, not an event stream. A normal
+commit contributes its `Moves` IDs. An undo contributes the `Moves` IDs from
+the original commit identified by `UndoOf`. Values and ordering come from the
+current `SceneSnapshot`, so repeated moves collapse and an undo returns the
+restored current value. Uncommitted previews never appear. MapCore currently
+supports moves only, so `deleted_object_ids` is always empty; an unknown ID is
+not a deletion tombstone. Delta v1 intentionally has no region or kind filter,
+which could otherwise lose synchronization when an object leaves a region.
+
+Each read verifies that the scene revision matches the journal entry count
+and, for a noninitial scene, that the last journal `AfterHash` matches the
+scene content hash. It makes up to three attempts to obtain a matching pair
+and then returns `inconsistent_read`, avoiding a response assembled from
+different revisions without changing MapCore.
 
 `risk_report` builds one advisory report over the committed revision through the
 same `HeightProbe` surface seam. Its `finding_codes` and `summary` always declare
@@ -93,20 +229,21 @@ and no zero height or zero bounds is substituted. An optional `code` runs the
 findings. Findings are advisory evidence only and cannot satisfy G2–G5 in place
 of a live Warband load or human review.
 
-`read`, `inspect`, `catalog`, `decode_terrain`, `probe`, and `risk_report` share one side-effect-free
-dispatch seam in the C# map core. They require no session ownership and leave
-canonical state, the journal, savepoints, previews, staged exports, and any MOD
-untouched. Each response carries the committed revision and content hash. A
-purely observational call needs no `expected_revision`; supplying one enforces
-the same stale-revision check as mutations. An unknown `object_id` returns
-`unknown_object`. `decode_terrain` accepts a 40–48 hex-digit Terrain code
-(optional `0x` prefix, split into six 32-bit words from the right) and decodes
-the documented bit fields and grid derivation without generating heights.
-Malformed codes return `invalid_terrain_code`; unsupported region types or zero
-dimensions return `unsupported_terrain_code`. Grid agreement compares decoded
-sample counts against the SCO ground section dimensions; the SCO section does
-not record a step, so `step_agreement` is `unverified` and a dimension mismatch
-sets `preview_only` to true.
+`inspect`, `catalog`, `decode_terrain`, `probe`, and `risk_report` share one
+side-effect-free dispatch seam in the C# map core alongside the bounded reads.
+They require no session ownership and leave canonical state, the journal,
+savepoints, previews, staged exports, and any MOD untouched. Each response
+carries the committed revision and content hash. A purely observational call
+needs no `expected_revision`; supplying one enforces the same stale-revision
+check as mutations. An unknown `object_id` returns `unknown_object`.
+`decode_terrain` accepts a 40–48 hex-digit Terrain code (optional `0x` prefix,
+split into six 32-bit words from the right) and decodes the documented bit
+fields and grid derivation without generating heights. Malformed codes return
+`invalid_terrain_code`; unsupported region types or zero dimensions return
+`unsupported_terrain_code`. Grid agreement compares decoded sample counts
+against the SCO ground section dimensions; the SCO section does not record a
+step, so `step_agreement` is `unverified` and a dimension mismatch sets
+`preview_only` to true.
 
 `probe` resolves a requested surface from committed SCO geometry only. Its
 `surface` object carries `kind`, `available`, `preview_only`, `estimated`,
@@ -129,12 +266,13 @@ mesh section returns `missing_source` rather than a zero height. An invalid or
 unsupported `code` returns `invalid_terrain_code` or
 `unsupported_terrain_code`.
 
-Copy `session_id` and `revision` from `read`. Choose the `id` of an object with
-`kind` equal to `Prop`. Set `position` to an absolute object with numeric
-`x`, `y`, and `z` in native coordinates. Each value must fit a finite SCO
-float32. MapCore retains doubles until serialization. Commit the returned
-`preview_id` with the same `expected_revision`. A new read after a successful
-commit or undo returns the advanced revision.
+Copy `session_id` and `revision` from `read`. Choose an object `id` from
+`read_objects` with `kind` equal to `Prop`. Set `position` to an absolute
+object with numeric `x`, `y`, and `z` in native coordinates. Each value must
+fit a finite SCO float32. MapCore retains doubles until serialization. Commit
+the returned `preview_id` with the same `expected_revision`. A new read after
+a successful commit or undo returns the advanced revision; `read_delta`
+returns the intervening committed changes.
 
 The process holds an exclusive handle on `.mcp-owner` for its lifetime.
 A second server for the same directory fails at startup. A restart creates a
@@ -149,7 +287,7 @@ project and read the committed revision before retrying.
 Invalid requests receive JSON-RPC errors. Domain failures return
 `isError: true` and a machine-readable `code`. Examples include `not_owner`,
 `unknown_preview`, `unknown_object`, `stale_preview`, `stale_revision`, `invalid_position`, `invalid_terrain_code`,
-`unsupported_terrain_code`, `export_blocked`, `staged_parse_failed`, `invalid_data`, and
+`unsupported_terrain_code`, `export_blocked`, `staged_parse_failed`, `inconsistent_read`, `invalid_data`, and
 `io_error`. A stale revision includes
 the requested and actual revisions. Failures carry no gate result.
 
@@ -184,20 +322,34 @@ undo restores an identical hash.
 Only a checked export of the [pinned Native source](../evidence/sco-golden-sample.json)
 can receive G1 PASS. Its artifact is `scn_multi_scene_1.sco`. Other sources
 produce `scene.sco` and leave all gates NOT VERIFIED. G2 through G5 remain
-NOT VERIFIED for every run. This test does not launch Warband or assess playability.
+NOT VERIFIED in every MCP export report. This test does not launch Warband or
+assess playability. A separate live run of an edited Native export established
+G2; see [the staged Battle load record](staged-battle-load.md#live-g2-result).
+A separate staged-export live run with observer-reviewed both-team spawns
+established [G3](../evidence/g3-battle-and-both-teams.json). G4 and G5 remain
+unverified.
 
 ## Replay the Native checks
 
 ```bash
 bash tests/Mcp/run.sh
 bash tests/Mcp/run.sh --evidence
+bash tests/Mcp/run.sh --read-replay
 ```
 
 The first command compares measured results with
 [mcp-export.json](../evidence/mcp-export.json). The second prints the sanitized
 measurements. Both use the same isolated build and Python stdio client.
 The replay forces a partial journal write with a Linux file size limit,
-reopens the project, commits twice, and undoes both edits. It checks the
-edited bytes independently and tests damaged files, manifest changes,
-cross-project replay, and unknown AI mesh data. The checked-in summary
-omits random IDs, project-specific fingerprints, local paths, and scene records.
+reopens the project, commits twice, and undoes both edits. It checks bounded
+summaries, maximum and stable pages, revision guards, combined filters, invalid
+and duplicate inputs, folded commit and undo deltas, preview exclusion, bounded
+terrain pages with real elevation and surface layers, missing and incompatible
+terrain diagnostics, and read-only filesystem behavior. It checks the edited
+bytes independently and tests damaged files, manifest changes, cross-project
+replay, and unknown AI mesh data. The `--read-replay` command replays the
+read-only tool set over all twenty Native scenes and records tamper-negative
+evidence. The checked-in summary omits random IDs, project-specific
+fingerprints, local paths, and scene records.
+
+> AI生成

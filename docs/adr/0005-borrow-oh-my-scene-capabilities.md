@@ -70,5 +70,11 @@ authorization is avoided here as a deliberate compliance boundary.
 - Preview-only surfaces, estimated flora, approximate collision bodies, and
   offline route findings remain strictly separate from canonical state and
   from G1–G5 acceptance evidence.
+- Read-only MCP tools return bounded results (capped, filtered, or summarized
+  output) and clients synchronize incrementally by scene revision and stable
+  object IDs. A whole-scene object dump must not re-enter the agent context.
+  This borrows the interaction discipline of the reference CLI (bounded
+  queries, versioned incremental requests) without adopting its protocol or
+  draft store.
 - The S0–S3 capability track in [the roadmap](../roadmap.md) is independent of
   the G1–G5 gate sequence and grants no gate credit.

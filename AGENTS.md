@@ -23,6 +23,15 @@ Use the five canonical labels `needs-triage`, `needs-info`, `ready-for-agent`,
 This is a single-context repository. Read `GLOSSARY.md` and relevant ADRs in
 `docs/adr/` before exploring or changing the domain. See `docs/agents/domain.md`.
 
+## Working state and verification
+
+Start with `docs/roadmap.md` and `todo.md`; check `git branch -vv` before editing
+progress docs so work on feature branches is not duplicated or left unintegrated.
+Run `bash tools/check.sh --fast` for routine changes, `--native` when touching
+MapCore/MCP/Wine compatibility, and `--godot` for Godot projection/acceptance.
+For multi-line GitHub issue bodies or comments, pass a file (`--body-file` or
+`gh api --input`) instead of an inline shell string.
+
 ## Project direction
 
 Read `docs/product-scope.md` before making product or architecture decisions.

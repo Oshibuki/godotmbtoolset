@@ -59,6 +59,76 @@
     }
   },
   "restoredSha256": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f",
+  "boundedRead": {
+    "objectCount": 624,
+    "kindCounts": {
+      "Prop": 212,
+      "Plant": 323,
+      "Entry": 89
+    },
+    "defaultLimit": 100,
+    "maximumLimit": 200,
+    "deltaDeletedObjectIds": []
+  },
+  "terrainRead": {
+    "availability": "available",
+    "width": 101,
+    "height": 101,
+    "totalCells": 10201,
+    "defaultLimit": 512,
+    "maximumLimit": 2048,
+    "layers": 13,
+    "enabledLayers": 8,
+    "elevation": {
+      "min": -1.0369327068328857,
+      "max": 18.92206573486328,
+      "non_zero_count": 5088
+    },
+    "materialCells": 869,
+    "levelingCells": 11,
+    "materialWeights": {
+      "0": 56913,
+      "2": 107281,
+      "7": 33285,
+      "9": 32299,
+      "10": 2040
+    },
+    "missingFixtureStatus": "missing",
+    "incompatibleFixtureStatus": "incompatible"
+  },
+  "resourceRead": {
+    "moduleStatus": "available",
+    "moduleFilesScanned": 220,
+    "moduleFilesSkipped": 1,
+    "meshGroupCount": 2939,
+    "materialCount": 633,
+    "boundedObjectIds": 200,
+    "propName": "spr_destroy_castle_b",
+    "propStatus": "resolved",
+    "propMeshGroup": "destroy_castle_b",
+    "entryDiagnostic": "entry_point_no_mesh",
+    "meshGroup": "destroy_castle_b",
+    "meshCount": 2,
+    "meshSubmeshes": 2,
+    "meshVertices": 733,
+    "meshTriangles": 796,
+    "meshTextures": 2,
+    "unknownGroupError": "unknown_mesh_group"
+  },
+  "searchRead": {
+    "nameMatchTotal": 7,
+    "nameCaseInsensitive": true,
+    "tree14Total": 5,
+    "emptyNameTotal": 0,
+    "idPrefixMatched": 1,
+    "entryNoOneTotal": 56,
+    "entryNoZeroTotal": 463,
+    "kindEntryEntryNoOneTotal": 1,
+    "menuEntryNoZeroTotal": 624,
+    "bigBushTotal": 103,
+    "lastPageCount": 1,
+    "pastEndEmpty": true
+  },
   "verified": [
     "stdio handshake and tool allowlist",
     "side-effect-free reads and previews",
@@ -66,6 +136,12 @@
     "terrain-code decoding and grid compatibility",
     "height probing with surface availability and missing-source reporting",
     "offline advisory risk report covering all nine documented finding codes",
+    "bounded summary and stable filtered object pages",
+    "revision-keyed collapsed deltas and undo",
+    "bounded revision-keyed terrain pages with real elevation and surface layers",
+    "missing and incompatible terrain diagnostics without fabricated geometry",
+    "bounded revision-keyed BRF resource resolution and real mesh/texture reads with diagnostics",
+    "bounded name, stable-ID-prefix, kind, EntryNo/MenuEntryNo and region filters with paging boundaries",
     "exclusive process owner",
     "session and preview ownership",
     "stale revision rejection",

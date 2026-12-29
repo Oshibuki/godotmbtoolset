@@ -11,7 +11,7 @@ from client import Client, DLL, SOURCE
 project = Path('/tmp/battle-project')
 with Client(project, SOURCE) as client:
     scene = client.initialize()
-    prop = next(o for o in scene['objects'] if o['kind'] == 'Prop')
+    prop = client.call('read_objects', kind='Prop', limit=1)['objects'][0]
     client.commit(0, client.preview(0, prop, 0.125))
     report = client.write('export', 1)
     assert client.verify(report) == report
