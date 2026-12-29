@@ -16,6 +16,7 @@ feeds canonical state and staged exports.
 | G2 through G5 | Pending. The no-steam WSE2 probe reached Battle and observed UDP 7240 on the stock scene. Its SCO hash starts with 75c0e449a7ef. The staged export hash starts with 9c7ace09a82a. [Stock probe](evidence/wine-no-steam-probe.json) |
 | Standard Wine replay | Synthetic records for all four profiles passed offline checks. A real positive capture in the standard format is pending. [Replay evidence](evidence/wine-acceptance-replay.json) |
 | Godot editor | The bridge and grouped visual evidence have fixture results. The production adapter and real scene projection are pending. [Bridge design](design/community-godot-mcp-adapter.md) · [Visual evidence](evidence/grouped-visual-evidence.json) |
+| S1 read-only capability | Done. `inspect`, `catalog`, `decode_terrain`, `probe`, and `risk_report` replay over all 20 Native scenes with no exported byte change; preview-only and missing-source cases stay explicit. [Read-only replay evidence](evidence/sco-native-multiplayer-read-replay.json) |
 
 ## Proposed sequence
 

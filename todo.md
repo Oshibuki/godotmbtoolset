@@ -171,7 +171,8 @@ the next specification.
 ## S1 read-only spatial capabilities
 
 - [x] Establish one shared read-only MCP dispatch seam with scene inspection and resource catalog (#24).
-- [ ] Decode a Terrain code and report grid compatibility (#25).
-- [ ] Probe ground, water, nav, and model surfaces with availability and missing-source reporting (#26).
-- [ ] Emit an offline advisory Risk finding report (#27).
-- [ ] Replay the read-only tool set over all 20 Native scenes with tamper-negative evidence (#28).
+- [x] Decode a Terrain code and report grid compatibility (#25).
+- [x] Probe ground, water, nav, and model surfaces with availability and missing-source reporting (#26).
+- [x] Emit an offline advisory Risk finding report (#27).
+- [x] Replay the read-only tool set over all 20 Native scenes with tamper-negative evidence (#28).
+- [x] Record the 20-scene read-only replay baseline with tamper-negative evidence (docs/evidence/sco-native-multiplayer-read-replay.json).
