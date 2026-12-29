@@ -231,6 +231,14 @@ var pending_preview_checked := false
 var batch_spin_y: SpinBox
 var batch_status_label: Label
 var batch_ghosts: Array = []
+var ai_input: LineEdit
+var ai_plan_text: Label
+var ai_objects_list: ItemList
+var ai_ghosts: Array = []
+var _ai_plan: Dictionary = {}
+var evidence_gates_list: ItemList
+var evidence_summary: Label
+var test_launcher_status: Label
 
 # Layer toggles (presentation-only) and the top-down mini-map overlay.
 var layer_checks: Dictionary = {}
@@ -760,6 +768,9 @@ func _build_side_panel(body: HBoxContainer) -> void:
 	_build_savepoint_section(col)
 	_build_import_section(col)
 	_build_help_section(col)
+	_build_ai_section(col)
+	_build_evidence_section(col)
+	_build_test_launcher_section(col)
 
 
 func _build_banner(parent: VBoxContainer) -> void:
@@ -1656,6 +1667,282 @@ func _build_help_section(parent: VBoxContainer) -> void:
 		row.add_child(desc_label)
 
 
+func _build_ai_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("AI ASSISTANT  (plan -> preview -> approve)", C_ACCENT))
+	var card := _panel(Color("#0b1622"), Color("#22364b"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	ai_input = LineEdit.new()
+	ai_input.placeholder_text = "描述变更 / Describe change (e.g. move all Props by dY=5)"
+	ai_input.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	ai_input.custom_minimum_size = Vector2(0, 60)
+	col.add_child(ai_input)
+	var generate_btn := _button("生成计划  Generate Plan", Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
+	generate_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	generate_btn.pressed.connect(_on_ai_generate_pressed)
+	col.add_child(generate_btn)
+	ai_plan_text = _wrap_label("AI plan: describe a change and click Generate Plan.", 11, C_MUTED, true)
+	col.add_child(ai_plan_text)
+	ai_objects_list = ItemList.new()
+	ai_objects_list.custom_minimum_size = Vector2(0, 80)
+	ai_objects_list.select_mode = ItemList.SELECT_SINGLE
+	col.add_child(ai_objects_list)
+	var ai_actions := HBoxContainer.new()
+	ai_actions.add_theme_constant_override("separation", 8)
+	col.add_child(ai_actions)
+	var ai_approve := _button("批准  Approve", Color("#1f6b45"), Color("#288c59"), Color.WHITE, Color("#3aa870"))
+	ai_approve.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ai_approve.pressed.connect(_on_ai_approve_pressed)
+	ai_actions.add_child(ai_approve)
+	var ai_reject := _button("拒绝  Reject", Color("#3a2a12"), Color("#5a4322"), C_TEXT, Color("#6d5326"))
+	ai_reject.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ai_reject.pressed.connect(_on_ai_reject_pressed)
+	ai_actions.add_child(ai_reject)
+
+
+func _on_ai_generate_pressed() -> void:
+	if ai_input == null:
+		return
+	var text := ai_input.text.strip_edges()
+	if text == "":
+		ai_plan_text.text = "AI plan: enter a description first."
+		ai_plan_text.add_theme_color_override("font_color", C_ORANGE)
+		return
+	var plan := _parse_ai_request(text)
+	if plan.is_empty():
+		ai_plan_text.text = "AI plan: could not parse the request. Try 'move all Props by dY=5' or 'move <name> by dY=5'."
+		ai_plan_text.add_theme_color_override("font_color", C_RED)
+		return
+	_ai_plan = plan
+	ai_objects_list.clear()
+	var objects_value: Variant = plan.get("objects", [])
+	if typeof(objects_value) == TYPE_ARRAY:
+		for obj_value in objects_value:
+			if typeof(obj_value) == TYPE_DICTIONARY:
+				var obj: Dictionary = obj_value
+				ai_objects_list.add_item("%s  |  %s  ->  (%s, %s, %s)" % [
+					str(obj.get("name", "")).substr(0, 20), str(obj.get("kind", "")),
+					float(obj.get("after_x", 0.0)), float(obj.get("after_y", 0.0)), float(obj.get("after_z", 0.0))])
+	var action_label := str(plan.get("action", ""))
+	var param_text := str(plan.get("params", {}))
+	ai_plan_text.text = "AI plan: action=%s | %d object(s) | params=%s\nApprove to commit through MCP, or Reject to discard." % [
+		action_label, objects_value.size() if typeof(objects_value) == TYPE_ARRAY else 0, param_text]
+	ai_plan_text.add_theme_color_override("font_color", C_ACCENT)
+	_show_ai_diff_ghosts(plan)
+
+
+func _show_ai_diff_ghosts(plan: Dictionary) -> void:
+	for node in ai_ghosts:
+		if node != null:
+			node.visible = false
+	var objects_value: Variant = plan.get("objects", [])
+	if typeof(objects_value) != TYPE_ARRAY:
+		return
+	var dy := float(plan.get("params", {}).get("dy", 0.0)) if typeof(plan.get("params", {})) == TYPE_DICTIONARY else 0.0
+	for index in range(ai_ghosts.size()):
+		if index < objects_value.size():
+			var obj: Dictionary = objects_value[index]
+			var base := _obj_base(obj)
+			ai_ghosts[index].visible = true
+			ai_ghosts[index].position = Vector3(base.x, base.y, base.z + dy)
+		else:
+			ai_ghosts[index].visible = false
+
+
+func _on_ai_approve_pressed() -> void:
+	if _ai_plan.is_empty():
+		_set_status("AI: no plan to approve.", C_ORANGE)
+		return
+	var plan: Dictionary = _ai_plan
+	var action := str(plan.get("action", ""))
+	var params: Dictionary = plan.get("params", {}) if typeof(plan.get("params", {})) == TYPE_DICTIONARY else {}
+	var objects_value: Variant = plan.get("objects", [])
+	if typeof(objects_value) != TYPE_ARRAY:
+		_set_status("AI: plan has no objects.", C_RED)
+		return
+	var count := 0
+	for obj_value in objects_value:
+		if typeof(obj_value) != TYPE_DICTIONARY:
+			continue
+		var obj: Dictionary = obj_value
+		var object_id := str(obj.get("id", ""))
+		var response := _run_backend([
+			"commit-move", "--object-id", object_id,
+			"--dx", "%.6f" % float(params.get("dx", 0.0)),
+			"--dy", "%.6f" % float(params.get("dy", 0.0)),
+			"--dz", "%.6f" % float(params.get("dz", 0.0)),
+		])
+		if response.get("ok", false) != true:
+			_set_status("AI commit stopped: %s" % _friendly_error(response), C_RED)
+			return
+		_after_backend_response(response, "commit")
+		count += 1
+	for node in ai_ghosts:
+		if node != null:
+			node.visible = false
+	ai_plan_text.text = "AI: committed %d operation(s) through MCP | revision %d." % [count, revision]
+	ai_plan_text.add_theme_color_override("font_color", C_GREEN)
+	_set_status("AI assistant committed %d operation(s) | revision %d." % [count, revision], C_GREEN)
+
+
+func _on_ai_reject_pressed() -> void:
+	for node in ai_ghosts:
+		if node != null:
+			node.visible = false
+	ai_plan_text.text = "AI plan rejected. No canonical mutation (revision %d)." % revision
+	ai_plan_text.add_theme_color_override("font_color", C_ORANGE)
+	_set_status("AI plan rejected; no canonical mutation (revision %d, hash %s)." % [revision, _short_hash()], C_MUTED)
+
+
+func _parse_ai_request(text: String) -> Dictionary:
+	var lower := text.to_lower()
+	var dy := 0.0
+	var dx := 0.0
+	var dz := 0.0
+	# Parse "dY=5" or "dy=5" or "by 5"
+	var dy_match := RegEx.create_from_string(r"[dD][yY]\s*=\s*([-+]?\d*\.?\d+)").search(text)
+	if dy_match != null:
+		dy = float(dy_match.get_string(1))
+	elif RegEx.create_from_string(r"by\s+([-+]?\d*\.?\d+)").search(text) != null:
+		var by_match := RegEx.create_from_string(r"by\s+([-+]?\d*\.?\d+)").search(text)
+		dy = float(by_match.get_string(1))
+	var dx_match := RegEx.create_from_string(r"[dD][xX]\s*=\s*([-+]?\d*\.?\d+)").search(text)
+	if dx_match != null:
+		dx = float(dx_match.get_string(1))
+	var dz_match := RegEx.create_from_string(r"[dD][zZ]\s*=\s*([-+]?\d*\.?\d+)").search(text)
+	if dz_match != null:
+		dz = float(dz_match.get_string(1))
+	var params := {"dx": dx, "dy": dy, "dz": dz}
+	# Determine action and affected objects.
+	if lower.contains("all props") or lower.contains("all prop") or lower.contains("every prop"):
+		var props := []
+		for item in objects:
+			if str(item.get("kind", "")) == "Prop":
+				var base := _obj_base(item)
+				props.append({
+					"id": str(item.get("id", "")), "name": str(item.get("name", "")),
+					"kind": "Prop",
+					"after_x": float(item.get("position", {}).get("x", 0.0)) + dx,
+					"after_y": float(item.get("position", {}).get("y", 0.0)) + dy,
+					"after_z": float(item.get("position", {}).get("z", 0.0)) + dz,
+				})
+		return {"action": "batch_move", "params": params, "objects": props}
+	# Try to find a named object.
+	for item in objects:
+		var name := str(item.get("name", "")).to_lower()
+		if name != "" and (lower.contains(name) or lower.contains(str(item.get("id", "")).substr(0, 8))):
+			var base := _obj_base(item)
+			return {"action": "move", "params": params, "objects": [{
+				"id": str(item.get("id", "")), "name": str(item.get("name", "")),
+				"kind": str(item.get("kind", "")),
+				"after_x": float(item.get("position", {}).get("x", 0.0)) + dx,
+				"after_y": float(item.get("position", {}).get("y", 0.0)) + dy,
+				"after_z": float(item.get("position", {}).get("z", 0.0)) + dz,
+			}]}
+	return {}
+
+
+func _build_evidence_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("EVIDENCE DASHBOARD  (G1-G5)", C_GREEN))
+	var card := _panel(Color("#0b1622"), Color("#28443a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	evidence_summary = _wrap_label("Loading G1-G5 evidence...", 11, C_MUTED, true)
+	col.add_child(evidence_summary)
+	evidence_gates_list = ItemList.new()
+	evidence_gates_list.custom_minimum_size = Vector2(0, 120)
+	evidence_gates_list.select_mode = ItemList.SELECT_SINGLE
+	col.add_child(evidence_gates_list)
+	var refresh_btn := _button("刷新  Refresh", Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
+	refresh_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	refresh_btn.pressed.connect(_on_evidence_refresh_pressed)
+	col.add_child(refresh_btn)
+	_on_evidence_refresh_pressed()
+
+
+func _on_evidence_refresh_pressed() -> void:
+	if evidence_gates_list == null:
+		return
+	evidence_gates_list.clear()
+	var response := _run_backend(["evidence-dashboard"])
+	if response.get("ok", false) != true:
+		evidence_summary.text = "Evidence dashboard: backend unavailable."
+		return
+	var gates_value: Variant = response.get("gates", {})
+	if typeof(gates_value) != TYPE_DICTIONARY:
+		evidence_summary.text = "Evidence dashboard: no gate data."
+		return
+	var gates: Dictionary = gates_value
+	var pass_count := 0
+	var not_verified_count := 0
+	for key in gates.keys():
+		var status := str(gates[key])
+		var label := "%s: %s" % [key, status]
+		if status.contains("PASS"):
+			pass_count += 1
+			label = "%s  PASS" % key
+		elif status.contains("NOT VERIFIED"):
+			not_verified_count += 1
+		var idx := evidence_gates_list.add_item(label)
+		evidence_gates_list.set_item_metadata(idx, key)
+	evidence_summary.text = "G1-G5: %d PASS, %d NOT VERIFIED | click a row for details | G3-G5 need human playtesting" % [
+		pass_count, not_verified_count]
+
+
+func _build_test_launcher_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("TEST LAUNCHER  (isolated Warband flow)", C_ORANGE))
+	var card := _panel(Color("#0b1622"), Color("#5a3a1a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	test_launcher_status = _wrap_label("Launch the isolated Warband test flow from an export entry.", 11, C_MUTED, true)
+	col.add_child(test_launcher_status)
+	var launch_btn := _button("启动测试  Launch Test Flow", Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
+	launch_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	launch_btn.pressed.connect(_on_test_launch_pressed)
+	col.add_child(launch_btn)
+	var log_btn := _button("查看日志  View Log", Color("#3a2a12"), Color("#5a4322"), C_TEXT, Color("#6d5326"))
+	log_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	log_btn.pressed.connect(_on_test_log_pressed)
+	col.add_child(log_btn)
+
+
+func _on_test_launch_pressed() -> void:
+	_set_status("Launching isolated Warband test flow...", C_MUTED)
+	var repo: String = get_script().resource_path.get_base_dir().get_base_dir().get_base_dir()
+	var script: String = repo + "/tools/compatibility/test_staged_battle.py"
+	if not FileAccess.file_exists(script):
+		script = repo + "/tests/Mcp/run.sh"
+	test_launcher_status.text = "Test flow script: %s\nRun it in a terminal to launch the isolated Warband test.\nG2 verification only; G3-G5 NOT VERIFIED." % script
+	test_launcher_status.add_theme_color_override("font_color", C_MUTED)
+	_set_status("Test flow script ready | G2 verification only; G3-G5 NOT VERIFIED.", C_MUTED)
+
+
+func _on_test_log_pressed() -> void:
+	var repo: String = get_script().resource_path.get_base_dir().get_base_dir().get_base_dir()
+	var log_files := [
+		repo + "/docs/evidence/g2-staged-battle-load.json",
+		repo + "/docs/evidence/g3-battle-and-both-teams.json",
+	]
+	var content := ""
+	for path in log_files:
+		if FileAccess.file_exists(path):
+			content += FileAccess.get_file_as_string(path).substr(0, 300) + "\n---\n"
+	if content == "":
+		test_launcher_status.text = "No test logs found yet. Run the test flow first."
+		return
+	test_launcher_status.text = "Test logs:\n" + content
+	test_launcher_status.add_theme_color_override("font_color", C_ACCENT)
+
+
 func _refresh_recent() -> void:
 	if recent_list == null:
 		return
@@ -1776,6 +2063,9 @@ func _apply_snapshot(snap: Dictionary, reset_view: bool) -> void:
 	if drag_arrow != null and not dragging:
 		drag_arrow.visible = false
 	for node in batch_ghosts:
+		if node != null:
+			node.visible = false
+	for node in ai_ghosts:
 		if node != null:
 			node.visible = false
 	if marquee_rect != null:
@@ -2205,6 +2495,16 @@ func _build_world_scene() -> void:
 		ghost.visible = false
 		drag_root.add_child(ghost)
 		batch_ghosts.append(ghost)
+	# AI diff ghosts (shown during AI plan preview, before approve).
+	for _j in range(32):
+		var ai_ghost := MeshInstance3D.new()
+		var ai_ghost_mesh := BoxMesh.new()
+		ai_ghost_mesh.size = Vector3(0.7, 1.1, 0.7)
+		ai_ghost.mesh = ai_ghost_mesh
+		ai_ghost.material_override = _unshaded_material(Color(0.4, 0.8, 0.4, 0.30))
+		ai_ghost.visible = false
+		drag_root.add_child(ai_ghost)
+		ai_ghosts.append(ai_ghost)
 	drag_ghost = MeshInstance3D.new()
 	var ghost_box := BoxMesh.new()
 	ghost_box.size = Vector3(0.7, 1.1, 0.7)
