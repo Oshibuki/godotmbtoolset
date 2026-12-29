@@ -126,14 +126,15 @@ the next specification.
 - [x] Reach `Starting map multi_scene_1 in mode multiplayer_bt` and observe UDP 7240 binding under wined3d software rendering.
 - [x] Replay the manifest from the host and keep all G1-G5 gates NOT VERIFIED.
 - [x] Update the design record, README, and evidence summary with the probe boundary.
-- [ ] Verify the Native client, both dedicated profiles, and in-world observations of both teams.
+- [x] Record in-world observations of both teams on the no-steam WSE2 client for G3.
+- [ ] Verify the Native client and both dedicated-server profiles.
 
 ## Battle spawn reviews
 
 - [x] Require a matching game process and reject recorded launch errors in strict replay.
 - [x] Check planned actions, Battle start, screenshot times, and duplicate observations.
 - [x] Verify both replay modes with synthetic evidence and require empty output on rejection.
-- [ ] Collect in-world observations of both teams on one captured scene revision.
+- [x] Collect in-world observations of both teams on one captured scene revision.
 
 ## SCO golden-sample byte layout
 
@@ -175,7 +176,8 @@ the next specification.
 - [x] Select objects with click/keyboard controls and display stable ID, kind and native coordinates.
 - [x] Drive preview-to-commit prop moves, undo and validated staged export through MapCore over MCP.
 - [x] Capture a real rendered GUI frame and record replayable evidence with source hash and gate boundaries.
-- [ ] Project SCO terrain heightfields and BRF meshes, verify production coordinate/rotation mapping, and connect the replaceable Godot MCP adapter.
+- [x] Project the SCO terrain heightfield and BRF models/diffuse textures on the Godot feature branches (`feat/godot-map-editor-usability` `b0f52bf` and `feat/godot-brf-resources` `5fe29e8`); integration into main is pending.
+- [ ] Verify production coordinate/rotation mapping and connect the replaceable Godot MCP adapter.
 
 ## Godot editor usability backlog (P0–P2)
 
@@ -189,8 +191,8 @@ No item grants G3–G5 credit.
 
 ### P0: readable map and trustworthy core workflow
 
-- [ ] Project the SCO terrain heightfield with surface colors/materials into the derived Godot view.
-- [ ] Resolve real BRF models and textures, with explicit diagnosable placeholders when resources are missing.
+- [x] Project the SCO terrain heightfield with surface colors/materials into the derived Godot view (`feat/godot-map-editor-usability` `b0f52bf`; pending integration).
+- [x] Resolve real BRF models and textures, with explicit diagnosable placeholders when resources are missing (`feat/godot-brf-resources` `5fe29e8`; pending integration).
 - [ ] Search and filter objects by name, stable ID, kind, Entry/Passage status and native region, with focus synchronization.
 - [ ] Add independent terrain/Prop/Plant/Entry/AI-mesh/entry-point layer toggles and a clickable top-down mini-map.
 - [ ] Add ground-plane Prop drag with 0.5/1/5-unit snapping and preview-only state until commit.
