@@ -203,13 +203,13 @@ No item grants G3–G5 credit.
 - [x] Project the SCO terrain heightfield with surface colors/materials into the derived Godot view (`b0f52bf`).
 - [x] Resolve real BRF models and textures, with explicit diagnosable placeholders when resources are missing (`5fe29e8`).
 - [x] Search and filter objects by name, stable ID, kind, Entry/Passage status and native region, with focus synchronization.
-- [ ] Add independent terrain/Prop/Plant/Entry/AI-mesh/entry-point layer toggles and a clickable top-down mini-map.
-- [ ] Add ground-plane Prop drag with 0.5/1/5-unit snapping and preview-only state until commit.
-- [ ] Show pending-change and revision change diffs with origin ghost, movement arrow, displacement and moved-ID list.
-- [ ] Add Undo/Redo-style history navigation and a revision history panel, with a separate domain decision for redo/jump semantics.
-- [ ] Add an export center with staged runs, paths, validation/manifest viewer, revalidate action and gate status.
-- [ ] Add SCO import picker, recent private projects, saved-edit/savepoint resume and owner-lock conflict guidance.
-- [ ] Add a preflight panel for export eligibility, AI-mesh stale, unknown-byte risk and clickable issue localization.
+- [x] Add independent terrain/Prop/Plant/Entry/AI-mesh/entry-point layer toggles and a clickable top-down mini-map (`6eb5398`).
+- [x] Add ground-plane Prop drag with 0.5/1/5-unit snapping and preview-only state until commit (`6b952ba`).
+- [x] Show pending-change and revision change diffs with origin ghost, movement arrow, displacement and moved-ID list (`205149e`).
+- [x] Add Undo/Redo-style history navigation and a revision history panel, with a separate domain decision for redo/jump semantics (`c9c3af4`, ADR 0007).
+- [x] Add an export center with staged runs, paths, validation/manifest viewer, revalidate action and gate status (`9b72814`).
+- [x] Add SCO import picker, recent private projects, saved-edit/savepoint resume and owner-lock conflict guidance (`6725078`, `5c8c02a`).
+- [x] Add a preflight panel for export eligibility, AI-mesh stale, unknown-byte risk and clickable issue localization (`9a28e30`).
 
 ### P1: advanced authoring, AI workflow and evidence access
 
