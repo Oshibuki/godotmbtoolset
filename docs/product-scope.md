@@ -95,7 +95,9 @@ current G1 evidence to that milestone at G4.
 
 ## Existing evidence
 
-- The [headless MCP server](design/mcp-export.md) exposes six scene tools.
+- The [headless MCP server](design/mcp-export.md) exposes eight scene tools:
+  a bounded summary, filtered object pages, revision-keyed deltas, preview,
+  commit, undo, validation, and export.
   The [staged Native export](evidence/mcp-export.json) passed G1 at revision 1
   after a prop move. The server reparsed the file and checked its structure
   and hash against the committed scene. The AI mesh is stale. G2 through G5
@@ -133,12 +135,14 @@ accepted as Godot engine facts until verified.
 
 - MCP transport uses stdio and JSON-RPC 2.0 for the agent-facing server.
 - Reads have no scene side effects.
-- Read-only MCP tools return bounded results. A read must cap, filter, or
-  summarize its output (for example by limit, region, kind, or stable object
-  ID) instead of dumping a whole scene object list into the agent context.
-- Clients synchronize incrementally: after the first bounded summary, updates
-  travel as deltas keyed by scene revision and stable object IDs, not as
-  repeated full reads.
+- Read-only MCP tools return bounded results. The scene `read` contains counts
+  rather than an object dump. `read_objects` caps each page at 200 records,
+  preserves source order, and supports expected-revision, kind, inclusive
+  native-region, and stable-ID filters.
+- Clients synchronize incrementally: after the first bounded summary and object
+  pages, `read_delta` folds journal-touched stable IDs into current-state
+  upserts keyed by scene revision. It does not emit previews or infer deletion
+  from unknown IDs.
 - Mutations use transactions, expected scene revisions, savepoints, durable
   journals, and LIFO undo.
 - Layout plans are deterministic JSON artifacts. Export is a separate step.
@@ -214,3 +218,5 @@ See [ADR 0003](adr/0003-wine-acceptance-environment.md) for the Wine acceptance
 environment. Environment probes do not satisfy a gate. See the
 [Linux fixture results](design/community-godot-mcp-adapter.md#linux-compatibility-run-on-2026-12-28)
 for the limits of the current evidence.
+
+> AI生成

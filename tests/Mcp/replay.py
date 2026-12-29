@@ -26,8 +26,47 @@ def snapshot():
     return {p.name: (p.stat().st_mtime_ns, digest(p.read_bytes())) for p in PROJECT.iterdir() if p.is_file()}
 
 
-def first(scene, kind="Prop"):
-    return next(obj for obj in scene["objects"] if obj["kind"] == kind)
+def first(server, kind="Prop"):
+    page = server.call("read_objects", kind=kind, limit=1)
+    assert page["total"] >= 1 and len(page["objects"]) == 1
+    return page["objects"][0]
+
+
+def all_objects(server, revision, **filters):
+    page = server.call("read_objects", expected_revision=revision, limit=200, **filters)
+    objects = list(page["objects"])
+    while page["next_offset"] is not None:
+        assert page["has_more"]
+        page = server.call("read_objects", expected_revision=revision, limit=200,
+                           offset=page["next_offset"], **filters)
+        objects.extend(page["objects"])
+    assert not page["has_more"] and page["next_offset"] is None
+    assert len(objects) == page["total"]
+    assert len({obj["id"] for obj in objects}) == len(objects)
+    return objects
+
+
+def invalid_json(server, tool, arguments):
+    server.number += 1
+    request_id = f"raw-{server.number}"
+    server.line('{"jsonrpc":"2.0","id":' + json.dumps(request_id) +
+                ',"method":"tools/call","params":{"name":' + json.dumps(tool) +
+                ',"arguments":' + arguments + '}}')
+    assert server.receive(request_id)["error"]["code"] == -32602
+
+
+def check_delta(server, since, state, expected):
+    delta = server.call("read_delta", since_revision=since)
+    assert set(delta) == {
+        "since_revision", "revision", "content_hash", "validation", "total", "offset", "limit",
+        "objects", "deleted_object_ids", "has_more", "next_offset"
+    }
+    assert delta["since_revision"] == since and delta["revision"] == state["revision"]
+    assert delta["content_hash"] == state["content_hash"] and delta["validation"] == state["validation"]
+    assert delta["total"] == len(expected) and delta["objects"] == expected
+    assert delta["offset"] == 0 and delta["limit"] == 100
+    assert delta["deleted_object_ids"] == [] and not delta["has_more"] and delta["next_offset"] is None
+    return delta
 
 
 def checked_protocol(server):
@@ -42,8 +81,9 @@ def checked_protocol(server):
     server.rpc("initialize", INITIALIZE, error=-32600)
     server.rpc("editor/execute", error=-32601)
     server.call("godot_execute", error=-32602)
+    prop = first(server)
     server.call("read", path="outside", error=-32602)
-    server.call("preview", object_id=first(scene)["id"], position=first(scene)["position"], error=-32602)
+    server.call("preview", object_id=prop["id"], position=prop["position"], error=-32602)
     server.call("validate", expected_revision=0, run_id="../outside", error=-32602)
     server.write("export", 0, path="../outside", error=-32602)
     server.write("export", 0, destination="/input/scene.sco", error=-32602)
@@ -55,20 +95,126 @@ def checked_protocol(server):
     return scene
 
 
+def check_read_tools(server, scene):
+    before = snapshot()
+    assert server.call("read") == scene
+    assert set(scene) == {
+        "session_id", "revision", "content_hash", "sco_version", "terrain", "ai_mesh", "validation",
+        "object_count", "kind_counts"
+    }
+    assert scene["revision"] == 0 and scene["object_count"] == 624
+    assert scene["kind_counts"] == {"Prop": 212, "Entry": 89, "Plant": 323}
+
+    default = server.call("read_objects")
+    assert set(default) == {
+        "revision", "content_hash", "total", "offset", "limit", "objects", "has_more", "next_offset"
+    }
+    assert default["revision"] == scene["revision"] and default["content_hash"] == scene["content_hash"]
+    assert default["total"] == 624 and default["offset"] == 0 and default["limit"] == 100
+    assert len(default["objects"]) == 100 and default["has_more"] and default["next_offset"] == 100
+    assert all(set(obj) == {"id", "kind", "position"} for obj in default["objects"])
+
+    objects = all_objects(server, 0)
+    assert len(objects) == 624 and objects[:100] == default["objects"]
+    maximum = server.call("read_objects", limit=200)
+    assert len(maximum["objects"]) == 200 and maximum["next_offset"] == 200
+    last = server.call("read_objects", limit=200, offset=600, expected_revision=0)
+    assert len(last["objects"]) == 24 and not last["has_more"] and last["next_offset"] is None
+    assert objects[600:] == last["objects"]
+    for offset in (624, 900, 2**63 - 1):
+        empty = server.call("read_objects", limit=200, offset=offset, expected_revision=0)
+        assert empty["total"] == 624 and empty["objects"] == [] and empty["offset"] == offset
+        assert not empty["has_more"] and empty["next_offset"] is None
+    server.call("read_objects", offset=1, error=-32602)
+    server.call("read_objects", expected_revision=1, error="stale_revision")
+    for limit in (0, 201, -1, 1.5, "100", None):
+        server.call("read_objects", limit=limit, error=-32602)
+    for offset in (-1, 0.5, "0", None):
+        server.call("read_objects", offset=offset, error=-32602)
+
+    entries = all_objects(server, 0, kind="Entry")
+    assert len(entries) == 89 and all(obj["kind"] == "Entry" for obj in entries)
+    plants = server.call("read_objects", kind="Plant", limit=200)
+    assert plants["total"] == 323 and len(plants["objects"]) == 200
+    for kind in ("prop", "0", "", None, 0):
+        server.call("read_objects", kind=kind, error=-32602)
+
+    foreign = str(uuid.uuid4())
+    selected = [objects[10], objects[2], objects[7]]
+    by_id = server.call("read_objects", object_ids=[selected[0]["id"], foreign, selected[1]["id"],
+                                                     selected[2]["id"]], limit=200)
+    expected = [obj for obj in objects if obj["id"] in {item["id"] for item in selected}]
+    assert by_id["objects"] == expected and by_id["total"] == 3
+    two_hundred = server.call("read_objects", object_ids=[obj["id"] for obj in objects[:200]], limit=200)
+    assert two_hundred["total"] == 200 and len(two_hundred["objects"]) == 200
+    server.call("read_objects", object_ids=[obj["id"] for obj in objects[:201]], error=-32602)
+    unknown = server.call("read_objects", object_ids=[foreign])
+    assert unknown["total"] == 0 and unknown["objects"] == [] and unknown["next_offset"] is None
+    for ids in ([], [""], ["not-a-guid"], [str(uuid.UUID(int=0))], [1], None, "not-an-array",
+                [objects[0]["id"], objects[0]["id"]],
+                [objects[0]["id"], objects[0]["id"].upper()]):
+        server.call("read_objects", object_ids=ids, error=-32602)
+
+    prop = next(obj for obj in objects if obj["kind"] == "Prop")
+    entry = entries[0]
+    point = prop["position"]
+    region = {"min": point, "max": point}
+    at_point = server.call("read_objects", region=region, limit=200)
+    assert at_point["objects"] == [obj for obj in objects if obj["position"] == point]
+    combined = server.call("read_objects", kind="Prop", region=region,
+                           object_ids=[entry["id"], foreign, prop["id"]])
+    assert combined["total"] == 1 and combined["objects"] == [prop]
+    bad_regions = [
+        None, {}, {"min": point}, {"min": point, "max": point, "extra": 0},
+        {"min": {**point, "extra": 0}, "max": point},
+        {"min": {"x": 0, "y": 0}, "max": point},
+        {"min": {"x": "0", "y": 0, "z": 0}, "max": point},
+        {"min": {"x": None, "y": 0, "z": 0}, "max": point},
+        {"min": point, "max": {**point, "x": point["x"] - 1}},
+    ]
+    for bounds in bad_regions:
+        server.call("read_objects", region=bounds, error=-32602)
+    invalid_json(server, "read_objects", '{"limit":1,"limit":2}')
+    invalid_json(server, "read_objects",
+                 '{"region":{"min":{"x":0,"y":0,"z":0},"max":{"x":0,"y":0,"z":0},'
+                 '"max":{"x":1,"y":1,"z":1}}}')
+    invalid_json(server, "read_objects",
+                 '{"region":{"min":{"x":1e400,"y":0,"z":0},'
+                 '"max":{"x":1e400,"y":0,"z":0}}}')
+    server.call("read_objects", unknown=True, error=-32602)
+
+    check_delta(server, 0, scene, [])
+    server.call("read_delta", error=-32602)
+    for since in (-1, 0.5, "0", None):
+        server.call("read_delta", since_revision=since, error=-32602)
+    for limit in (0, 201, -1):
+        server.call("read_delta", since_revision=0, limit=limit, error=-32602)
+    server.call("read_delta", since_revision=0, offset=-1, error=-32602)
+    server.call("read_delta", since_revision=0, expected_revision=1, error="stale_revision")
+    server.call("read_delta", since_revision=1, error="stale_revision")
+    server.call("read_delta", since_revision=0, kind="Prop", error=-32602)
+    server.call("read_delta", since_revision=0, region=region, error=-32602)
+    invalid_json(server, "read_delta", '{"since_revision":0,"since_revision":1}')
+    empty_page = server.call("read_delta", since_revision=0, offset=1, expected_revision=0)
+    assert empty_page["total"] == 0 and empty_page["objects"] == [] and empty_page["next_offset"] is None
+
+    assert snapshot() == before
+    return objects
+
+
 def interrupt_commit():
     with Client(PROJECT, SOURCE) as server:
         scene = checked_protocol(server)
         before = snapshot()
-        assert scene["revision"] == 0 and len(scene["objects"]) == 624
-        assert len({uuid.UUID(obj["id"]) for obj in scene["objects"]}) == 624
+        original_objects = check_read_tools(server, scene)
         assert server.call("read") == scene
-        prop = first(scene)
+        prop = first(server)
         foreign = str(uuid.uuid4())
         server.preview(0, prop, 1, session_id=foreign, error="not_owner")
         server.call("preview", expected_revision=0, object_id=prop["id"], position=prop["position"], error=-32602)
         server.call("preview", session_id=server.owner, object_id=prop["id"], position=prop["position"], error=-32602)
         server.preview(1, prop, 1, error="stale_revision")
-        server.preview(0, first(scene, "Entry"), 1, error="invalid_operation")
+        server.preview(0, first(server, "Entry"), 1, error="invalid_operation")
         server.preview(0, {**prop, "id": foreign}, 1, error="unknown_object")
         server.preview(0, prop, 1e100, error="invalid_position")
         server.write("preview", 0, object_id=1, position=prop["position"], error=-32602)
@@ -118,7 +264,7 @@ def interrupt_commit():
         assert server.process.wait(timeout=10) == -signal.SIGXFSZ
         assert 0 < next_file.stat().st_size <= 32 and before["journal.json"] == snapshot()["journal.json"]
         assert not server.process.stdout.read()
-        return scene, preview
+        return scene, original_objects, preview
 
 
 def layout(source):
@@ -220,7 +366,7 @@ def check_unknown_data(source):
     guarded = Path("guarded")
     with Client(guarded, path) as server:
         scene = server.initialize()
-        preview = server.preview(0, first(scene), 1)
+        preview = server.preview(0, first(server), 1)
         assert not preview["validation"]["can_export"]
         server.commit(0, preview)
         validation = server.call("validate", expected_revision=1)
@@ -242,7 +388,7 @@ def check_other_project(report, prop):
     with Client(other, SOURCE) as server:
         scene = server.initialize()
         server.preview(0, prop, 0.125, error="unknown_object")
-        same = server.commit(0, server.preview(0, first(scene), 0.125))
+        same = server.commit(0, server.preview(0, first(server), 0.125))
         assert same["content_hash"] == report["content_hash"] and same["revision"] == report["revision"]
         run = run_path(report)
         shutil.copytree(run, other / run.name)
@@ -252,20 +398,31 @@ def check_other_project(report, prop):
 def main():
     source = Path(SOURCE).read_bytes()
     assert digest(source) == SOURCE_HASH
-    original, abandoned = interrupt_commit()
+    original, original_objects, abandoned = interrupt_commit()
     with Client(PROJECT, restore_signals=False) as server:
         scene = server.initialize()
         assert scene["session_id"] != original["session_id"]
         assert {**scene, "session_id": original["session_id"]} == original
-        prop = first(scene)
+        prop = first(server)
         server.preview(0, prop, 1, session_id=original["session_id"], error="not_owner")
         server.commit(0, abandoned, session_id=original["session_id"], error="not_owner")
         server.commit(0, abandoned, error="unknown_preview")
         one = server.commit(0, server.preview(0, prop, 0.125))
         assert one["revision"] == 1 and one["content_hash"] == abandoned["content_hash"]
-        assert first(server.call("read"))["position"] == abandoned["position"]
+        assert first(server)["position"] == abandoned["position"]
         assert one["validation"] == {"ai_mesh_stale": True, "unknown_bytes_at_risk": False, "can_export": True}
         assert server.call("validate", expected_revision=1) == one
+        moved_prop = {**prop, "position": abandoned["position"]}
+        read_before = snapshot()
+        check_delta(server, 0, one, [moved_prop])
+        check_delta(server, 1, one, [])
+        server.call("read_objects", offset=1, expected_revision=0, error="stale_revision")
+        server.call("read_delta", since_revision=0, expected_revision=0, error="stale_revision")
+        server.call("read_delta", since_revision=2, error="stale_revision")
+        empty_delta = server.call("read_delta", since_revision=0, limit=1, offset=1, expected_revision=1)
+        assert empty_delta["total"] == 1 and empty_delta["objects"] == []
+        assert not empty_delta["has_more"] and empty_delta["next_offset"] is None
+        assert snapshot() == read_before
         server.preview(0, prop, 1, error="stale_revision")
         server.write("undo", 0, error="stale_revision")
         server.write("export", 0, error="stale_revision")
@@ -287,8 +444,14 @@ def main():
         journal_one = JOURNAL.read_bytes()
         next_preview = server.preview(1, prop, 0.1)
         assert server.verify(report) == report  # Uncommitted changes never affect the file.
+        check_delta(server, 0, one, [moved_prop])  # The pending preview is not a delta.
+        assert JOURNAL.read_bytes() == journal_one
         two = server.commit(1, next_preview)
         assert two["revision"] == 2 and two["content_hash"] == next_preview["content_hash"]
+        second_prop = {**prop, "position": next_preview["position"]}
+        check_delta(server, 1, two, [second_prop])
+        check_delta(server, 0, two, [second_prop])  # Collapse both commits to one current-state upsert.
+        check_delta(server, 2, two, [])
         server.verify(report, error="stale_revision")
         server.call("validate", expected_revision=2, run_id=report["run_id"], error="invalid_data")
         check_export(server, two, expected_move(source, 0.1))
@@ -304,16 +467,21 @@ def main():
 
     with Client(PROJECT) as server:
         reopened = server.initialize()
-        assert reopened["content_hash"] == two["content_hash"] and first(reopened)["id"] == prop["id"]
+        assert reopened["content_hash"] == two["content_hash"] and first(server)["id"] == prop["id"]
         three = server.write("undo", 2)
         assert three["revision"] == 3 and three["content_hash"] == one["content_hash"]
+        check_delta(server, 2, three, [moved_prop])
+        check_delta(server, 1, three, [moved_prop])  # Equal hashes do not suppress revision deltas.
         # Even identical SCO bytes cannot make a revision 1 manifest valid at revision 3.
         server.call("validate", expected_revision=3, run_id=report["run_id"], error="invalid_data")
         check_export(server, three, moved)
         four = server.write("undo", 3)
         assert four["revision"] == 4 and four["content_hash"] == original["content_hash"]
+        check_delta(server, 3, four, [prop])
+        check_delta(server, 0, four, [prop])
+        check_delta(server, 4, four, [])
         server.write("undo", 4, error="invalid_operation")
-        assert server.call("read")["objects"] == original["objects"]
+        assert all_objects(server, 4) == original_objects
         restored = check_export(server, four, source)
         assert (run_path(report) / report["artifact"]).read_bytes() == moved
         assert json.loads((run_path(report) / "validation.json").read_bytes()) == report
@@ -345,8 +513,13 @@ def main():
             "revision", "content_hash", "artifact", "staged_sha256", "sco_version", "object_count",
             "terrain", "ai_mesh", "validation", "gates")},
         "restoredSha256": restored["staged_sha256"],
+        "boundedRead": {
+            "objectCount": original["object_count"], "kindCounts": original["kind_counts"],
+            "defaultLimit": 100, "maximumLimit": 200, "deltaDeletedObjectIds": []
+        },
         "verified": [
-            "stdio handshake and tool allowlist", "side-effect-free reads and previews",
+            "stdio handshake and eight-tool allowlist", "side-effect-free reads and previews",
+            "bounded summary and stable filtered object pages", "revision-keyed collapsed deltas and undo",
             "exclusive process owner", "session and preview ownership", "stale revision rejection",
             "interrupted journal publication", "persistent LIFO undo", "unknown-byte export block",
             "fresh staging and failed write cleanup", "disk parse, structure, hash and manifest failures",

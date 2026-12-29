@@ -9,7 +9,11 @@ internal static class Tools
 
     private static readonly Tool[] Catalog =
     [
-        new("read", "Read committed objects, stable IDs, native positions and the session ID.", [], []),
+        new("read", "Read a bounded scene summary with stable object and kind counts.", [], []),
+        new("read_objects", "Read a bounded, filtered object page in stable source order.", [],
+            ["limit", "offset", "expected_revision", "kind", "region", "object_ids"]),
+        new("read_delta", "Read current-state object upserts folded from commits after a revision.",
+            ["since_revision"], ["limit", "offset", "expected_revision"]),
         new("preview", "Preview one absolute prop move. Replaces this session's previous preview.",
             ["session_id", "expected_revision", "object_id", "position"], []),
         new("commit", "Commit this session's current preview.",
@@ -39,13 +43,31 @@ internal static class Tools
 
     private static object Schema(string key) => key switch
     {
-        "expected_revision" => new { type = "integer", minimum = 0 },
-        "position" => new
+        "expected_revision" or "since_revision" => new { type = "integer", minimum = 0 },
+        "limit" => new { type = "integer", minimum = 1, maximum = 200, @default = 100 },
+        "offset" => new { type = "integer", minimum = 0, @default = 0 },
+        "kind" => new { type = "string", @enum = Enum.GetNames<ObjectKind>() },
+        "object_ids" => new
         {
-            type = "object", additionalProperties = false, required = Axes,
-            properties = Axes.ToDictionary(axis => axis, _ => new { type = "number" })
+            type = "array", minItems = 1, maxItems = 200, uniqueItems = true,
+            items = new { type = "string", format = "uuid" }
         },
+        "region" => new
+        {
+            type = "object", additionalProperties = false, required = new[] { "min", "max" },
+            properties = new Dictionary<string, object>
+            {
+                ["min"] = CoordinateSchema(), ["max"] = CoordinateSchema()
+            }
+        },
+        "position" => CoordinateSchema(),
         _ => new { type = "string", format = "uuid" }
+    };
+
+    private static object CoordinateSchema() => new
+    {
+        type = "object", additionalProperties = false, required = Axes,
+        properties = Axes.ToDictionary(axis => axis, _ => new { type = "number" })
     };
 
     public static void CheckArguments(string name, JsonElement args)
@@ -77,12 +99,77 @@ internal static class Tools
         return id;
     }
 
-    public static long Revision(this JsonElement args)
+    public static long Revision(this JsonElement args) => Integer(args, "expected_revision", 0, long.MaxValue);
+
+    public static long? ExpectedRevision(this JsonElement args) =>
+        args.TryGetProperty("expected_revision", out _) ? args.Revision() : null;
+
+    public static long SinceRevision(this JsonElement args) => Integer(args, "since_revision", 0, long.MaxValue);
+
+    public static int Limit(this JsonElement args) =>
+        args.TryGetProperty("limit", out var field) ? checked((int)Integer(field, 1, 200)) : 100;
+
+    public static long Offset(this JsonElement args) =>
+        args.TryGetProperty("offset", out var field) ? Integer(field, 0, long.MaxValue) : 0;
+
+    public static ObjectKind? Kind(this JsonElement args)
     {
-        var field = args.GetProperty("expected_revision");
-        if (field.ValueKind != JsonValueKind.Number || !field.TryGetInt64(out var revision) || revision < 0)
+        if (!args.TryGetProperty("kind", out var field)) return null;
+        if (field.ValueKind != JsonValueKind.String || field.GetString() is not string kind ||
+            !Enum.GetNames<ObjectKind>().Contains(kind))
             throw RpcError.InvalidParams();
-        return revision;
+        return Enum.Parse<ObjectKind>(kind);
+    }
+
+    public static HashSet<Guid>? ObjectIds(this JsonElement args)
+    {
+        if (!args.TryGetProperty("object_ids", out var field)) return null;
+        if (field.ValueKind != JsonValueKind.Array || field.GetArrayLength() is < 1 or > 200)
+            throw RpcError.InvalidParams();
+        var ids = new HashSet<Guid>();
+        foreach (var item in field.EnumerateArray())
+            if (item.ValueKind != JsonValueKind.String || !item.TryGetGuid(out var id) ||
+                id == Guid.Empty || !ids.Add(id))
+                throw RpcError.InvalidParams();
+        return ids;
+    }
+
+    public static (NativePosition Min, NativePosition Max)? Region(this JsonElement args)
+    {
+        if (!args.TryGetProperty("region", out var field)) return null;
+        field.CheckFields(["min", "max"]);
+        var min = RegionPoint(field.GetProperty("min"));
+        var max = RegionPoint(field.GetProperty("max"));
+        if (min.X > max.X || min.Y > max.Y || min.Z > max.Z) throw RpcError.InvalidParams();
+        return (min, max);
+    }
+
+    private static NativePosition RegionPoint(JsonElement point)
+    {
+        point.CheckFields(Axes);
+        double Axis(string key)
+        {
+            var field = point.GetProperty(key);
+            if (field.ValueKind != JsonValueKind.Number || !field.TryGetDouble(out var value) ||
+                !double.IsFinite(value))
+                throw RpcError.InvalidParams();
+            return value;
+        }
+        return new(Axis("x"), Axis("y"), Axis("z"));
+    }
+
+    private static long Integer(JsonElement args, string name, long minimum, long maximum)
+    {
+        if (!args.TryGetProperty(name, out var field)) throw RpcError.InvalidParams();
+        return Integer(field, minimum, maximum);
+    }
+
+    private static long Integer(JsonElement field, long minimum, long maximum)
+    {
+        if (field.ValueKind != JsonValueKind.Number || !field.TryGetInt64(out var value) ||
+            value < minimum || value > maximum)
+            throw RpcError.InvalidParams();
+        return value;
     }
 
     public static NativePosition Position(this JsonElement args)

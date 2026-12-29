@@ -59,9 +59,22 @@
     }
   },
   "restoredSha256": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f",
+  "boundedRead": {
+    "objectCount": 624,
+    "kindCounts": {
+      "Prop": 212,
+      "Plant": 323,
+      "Entry": 89
+    },
+    "defaultLimit": 100,
+    "maximumLimit": 200,
+    "deltaDeletedObjectIds": []
+  },
   "verified": [
-    "stdio handshake and tool allowlist",
+    "stdio handshake and eight-tool allowlist",
     "side-effect-free reads and previews",
+    "bounded summary and stable filtered object pages",
+    "revision-keyed collapsed deltas and undo",
     "exclusive process owner",
     "session and preview ownership",
     "stale revision rejection",

@@ -83,7 +83,9 @@ class Client:
         self.rpc("tools/list", error=-32002)
         self.send("notifications/initialized", {})
         tools = self.rpc("tools/list")["tools"]
-        assert sorted(t["name"] for t in tools) == ["commit", "export", "preview", "read", "undo", "validate"]
+        assert sorted(t["name"] for t in tools) == [
+            "commit", "export", "preview", "read", "read_delta", "read_objects", "undo", "validate"
+        ]
         for tool in tools:
             schema = tool["inputSchema"]
             assert schema["type"] == "object" and not schema["additionalProperties"]

@@ -78,7 +78,9 @@ and the Native sample. The test compares its output with the
 Run `bash tests/Mcp/run.sh --stdio` with the same prerequisites to open a
 disposable headless session. Follow the [JSON-RPC example](docs/design/mcp-export.md#start-a-session)
 to initialize the connection. Use `read` to get the session ID, revision, and
-object IDs. Preview a prop move, commit it, then export the committed revision.
+bounded scene counts. Use `read_objects` to page or filter stable object IDs,
+and `read_delta` to synchronize committed changes by revision. Preview a prop
+move, commit it, then export the committed revision.
 Pass the returned run ID to `validate` to recheck the files on disk.
 The disposable session discards its project and exports at EOF.
 
@@ -114,3 +116,5 @@ Matt Pocock's engineering skill conventions are configured in
 single domain context.
 
 Created in [T3 Code](https://t3.codes).
+
+> AI生成
