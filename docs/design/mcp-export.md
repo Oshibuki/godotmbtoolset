@@ -1,6 +1,6 @@
 # Headless MCP and staging export
 
-Issue #12 exposes eight tools over one JSON-RPC 2.0 stdio connection.
+The MCP server exposes eleven scene/resource tools over one JSON-RPC 2.0 stdio connection.
 [MapProject](map-core.md) owns the scene, journal, validation, and SCO bytes.
 This host runs in explicit headless mode. It has no Godot connection or
 community tools.
@@ -49,16 +49,21 @@ fields, and paths. Tool arguments never choose the project, source, or destinati
 
 Read-only tools return bounded results and never modify the scene or journal.
 `read` summarizes the committed scene; it does not return an object list.
-`read_objects` returns at most 200 object records, and `read_delta` returns
-current-state upserts keyed by scene revision and stable object IDs. A client
-synchronizes with one summary, bounded object pages, and later deltas instead
-of repeatedly pulling a whole scene into the agent context.
+`read_objects` returns at most 200 object records, `read_delta` returns
+current-state upserts keyed by scene revision and stable object IDs, and
+`terrain` returns bounded pages of decoded SCO terrain cells with revision and
+content-hash identity. A client synchronizes with one summary, bounded object
+and terrain pages, and later deltas instead of repeatedly pulling a whole
+scene or raw SCO bytes into the agent context.
 
 | Tool | Required arguments | Result |
 | --- | --- | --- |
 | `read` | None | Session ID, revision, content hash, SCO version, terrain, AI mesh, validation, `object_count`, and `kind_counts`. No `objects` field is returned. |
 | `read_objects` | None | A bounded page of objects with stable IDs, kinds, and native positions, plus revision, content hash, filtered total, paging state, and `next_offset`. |
 | `read_delta` | `since_revision` | Current revision metadata and a bounded page of current-state object upserts folded from `(since_revision, revision]`, plus an empty `deleted_object_ids` list. |
+| `terrain` | None | Revision/content-hash identity, availability `status`/`diagnostic`, grid dimensions, layer metadata, elevation summary, and a bounded page of terrain cells (`elevation`, `leveling`, material layer weights), with paging state. Missing or incompatible terrain returns an explicit status, not fabricated data. |
+| `resources` | `object_ids` | Revision/content-hash identity, read-only module status, and bounded resolution metadata for 1–200 object IDs: name, rotation, scale, resolved mesh group or machine-readable diagnostic. |
+| `mesh` | `group` | One resolved BRF mesh group with bounded submesh geometry arrays and diffuse texture metadata, tied to revision/content-hash identity. |
 | `preview` | `session_id`, `expected_revision`, `object_id`, `position` | A new `preview_id`, base revision, candidate content hash, prop position, and validation. A successful preview replaces the previous preview. |
 | `commit` | `session_id`, `expected_revision`, `preview_id` | The new committed revision, content hash, and validation. |
 | `undo` | `session_id`, `expected_revision` | The previous content and hash at a new revision. Undo consumes the latest remaining commit and expires any preview. |
@@ -87,6 +92,76 @@ Every `x`, `y`, and `z` must be finite and each minimum must not exceed its
 maximum. Only the object's `Position` origin is tested. `kind`, `region`, and
 `object_ids` combine with AND. Unknown fields, duplicate fields, invalid IDs,
 and malformed nested points are invalid parameters.
+
+
+### Bounded BRF resource and mesh reads
+
+`resources` is a side-effect-free read over the read-only module resources
+associated with the source scene. The MCP process receives the source module
+directory (`--module-root`; the Godot backend derives it from the source SCO's
+`SceneObj` parent), scans `CommonRes/*.brf` and any module `Resource/*.brf`,
+and reads `scene_props.txt` without writing them. `object_ids` contains 1–200
+unique, nonempty UUIDs; optional `expected_revision` applies the usual stale
+revision check. Each returned item includes `id`, `kind`, `name`, `rotation`
+(9 row-major floats), `scale` (3 floats), and `status`. Resolved items report
+`mesh_group` and `submesh_count`. Unresolved items report a machine-readable
+`diagnostic_code` and message: `module_unavailable`, `source_name_missing`,
+`scene_prop_not_found`, `mesh_not_found`, `entry_point_no_mesh`,
+`unsupported_kind`, `mesh_exceeds_bounds`, `material_not_found`,
+`texture_not_found`, or `texture_invalid`. Entry points are invisible spawn
+markers and intentionally have no BRF mesh.
+
+`mesh` accepts one required `group` name (1–128 characters from
+`A-Z, a-z, 0-9, _, ., -`) and optional `expected_revision`. It reads one
+resolved mesh group from the module catalog, returning its submeshes with
+mesh/material names, relative BRF path and SHA-256, diffuse texture metadata
+(name, absolute read-only path, relative path), and geometry arrays
+(`positions` unique triples, `vertex_position_indices`, normals, UVs, raw
+vertex colors and triangle indices). Geometry is bounded to 65,536 positions
+or vertices and 131,072 triangles per group; oversized or malformed meshes
+fail with `mesh_exceeds_bounds`, `mesh_invalid`, `unknown_mesh_group`, or
+`module_unavailable`. Godot never parses BRF files; it consumes only these
+bounded results and derived PNG textures written outside the canonical project.
+
+### Bounded terrain pages
+
+`terrain` is a side-effect-free read of the SCO terrain section decoded by
+MapCore. It accepts optional `expected_revision`, `limit`, and `offset`. The
+default limit is 512 and valid limits are 1–2048. Offset defaults to zero,
+must be nonnegative, and an offset greater than zero requires the first page's
+`expected_revision`; a mismatch returns `stale_revision`, so pages from
+different revisions cannot be combined. An offset past the end returns an empty
+page rather than an error.
+
+The result contains `revision`, `content_hash`, `available`, `status`,
+`diagnostic`, `width`, `height`, `layers`, `elevation`, `total`, `offset`,
+`limit`, `cells`, `has_more`, and `next_offset`. `layers` lists every terrain
+layer in source order as `index`, `name`, `enabled`, and `kind`
+(`material`, `elevation`, or `leveling`). `elevation` is
+`{min, max, non_zero_count}` over the whole grid or `null` when unavailable.
+`cells` is a row-major slice of the declared grid (`index = row * width + col`);
+each cell contains `elevation`, raw `leveling` (`uint32`, zero when absent or
+unpainted), and `materials` entries `{index, weight}` for enabled material
+layers with a nonzero byte weight in source layer order. Zero-run cells are
+represented as `elevation: 0`, `leveling: 0`, and no material entries rather
+than a raw RLE dump. A page never returns more than the requested bounded cell
+count.
+
+Compatibility is explicit. A valid SCO without a terrain section returns
+`available: false`, `status: "missing"`, a diagnostic string, null dimensions
+and elevation, empty layers/cells, and `total: 0`. A terrain section that
+exceeds the supported bounds (2–512 cells per axis, at most 262144 cells and 64
+layers), has an unsupported enabled flag, lacks exactly one enabled
+`ground_elevation` layer at index `-7793`, has a conflicting
+`ground_leveling` layer, or contains non-finite elevation values returns
+`available: false`, `status: "incompatible"`, a diagnostic, the parsed
+dimensions/layer metadata for diagnosis, and no cells. Missing or incompatible
+terrain never produces a fabricated grid.
+
+The contract transports grid cell indices and values only. The SCO terrain
+section does not store its native cell spacing; the Godot prototype documents
+its derived mapping separately in
+[the GUI design record](godot-map-gui.md#projection).
 
 ### Revision-keyed deltas
 
@@ -191,10 +266,11 @@ measurements. Both use the same isolated build and Python stdio client.
 The replay forces a partial journal write with a Linux file size limit,
 reopens the project, commits twice, and undoes both edits. It checks bounded
 summaries, maximum and stable pages, revision guards, combined filters, invalid
-and duplicate inputs, folded commit and undo deltas, preview exclusion, and
-read-only filesystem behavior. It checks the edited bytes independently and
-tests damaged files, manifest changes, cross-project replay, and unknown AI
-mesh data. The checked-in summary
-omits random IDs, project-specific fingerprints, local paths, and scene records.
+and duplicate inputs, folded commit and undo deltas, preview exclusion, bounded
+terrain pages with real elevation and surface layers, missing and incompatible
+terrain diagnostics, and read-only filesystem behavior. It checks the edited
+bytes independently and tests damaged files, manifest changes, cross-project
+replay, and unknown AI mesh data. The checked-in summary omits random IDs,
+project-specific fingerprints, local paths, and scene records.
 
 > AI生成

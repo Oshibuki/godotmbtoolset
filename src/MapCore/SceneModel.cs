@@ -12,6 +12,7 @@ internal sealed class SceneModel
     private readonly bool unknownLayout;
 
     internal SceneSnapshot Initial { get; }
+    internal TerrainModel Terrain { get; }
 
     internal SceneModel(byte[] source, Guid[] ids)
     {
@@ -35,6 +36,7 @@ internal sealed class SceneModel
 
         var mesh = file.AiMesh;
         var terrain = file.Terrain;
+        Terrain = TerrainModel.From(terrain);
         unknownLayout = file.MissionObjects.Any(o => !Enum.IsDefined((ObjectKind)o.Type))
             || mesh?.Edges.Any(e => e.Fields[0] != -1 || e.Fields[3] != -1 || e.Fields[4] != -1) == true
             || mesh?.Faces.Any(f => f.HasMore != 1 || f.AiMeshId != 0) == true

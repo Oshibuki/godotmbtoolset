@@ -7,12 +7,13 @@ namespace GodotMBToolset.Mcp;
 
 internal sealed class ToolFailure(string code) : Exception(code);
 
-internal sealed class SceneSession(MapProject project, string directory, FileStream lease) : IDisposable
+internal sealed class SceneSession(MapProject project, string directory, FileStream lease, string? moduleRoot = null) : IDisposable
 {
     private sealed record Preview(Guid Id, SceneTransaction Transaction);
     private readonly Guid owner = Guid.NewGuid();
     private readonly string? lockedPath = LeaseTarget(lease);
     private readonly StagingExporter exporter = new(directory);
+    private readonly ResourceCatalog resources = new(moduleRoot);
     private Preview? pending;
 
     // Linux keeps the lock on a displaced inode. A new file at the old name can have a different owner.
@@ -33,6 +34,12 @@ internal sealed class SceneSession(MapProject project, string directory, FileStr
                 return ReadObjects(args);
             case "read_delta":
                 return ReadDelta(args);
+            case "terrain":
+                return ReadTerrain(args);
+            case "resources":
+                return ReadResources(args);
+            case "mesh":
+                return ReadMesh(args);
         }
 
         var revision = args.Revision();
@@ -139,6 +146,99 @@ internal sealed class SceneSession(MapProject project, string directory, FileStr
             since_revision = since, scene.Revision, scene.ContentHash, scene.Validation,
             total = objects.Length, offset, limit, objects = page.Items,
             deleted_object_ids = Array.Empty<Guid>(), has_more = page.HasMore, next_offset = page.NextOffset
+        };
+    }
+
+    private object ReadTerrain(JsonElement args)
+    {
+        var limit = args.TerrainLimit();
+        var offset = args.Offset();
+        var expected = args.ExpectedRevision();
+        if (offset > 0 && expected is null) throw RpcError.InvalidParams();
+        var (scene, _) = ReadCommitted();
+        CheckExpected(scene, expected);
+        var terrain = project.ReadTerrain(scene.Revision);
+
+        var total = terrain.TotalCells;
+        var start = (int)Math.Min(offset, total);
+        var count = Math.Min(limit, total - start);
+        var cells = terrain.Available
+            ? terrain.Cells.Skip(start).Take(count).ToArray()
+            : Array.Empty<TerrainCell>();
+        var hasMore = start + count < total;
+        long? nextOffset = hasMore ? offset + count : null;
+        return new
+        {
+            scene.Revision, scene.ContentHash,
+            terrain.Available, terrain.Status, terrain.Diagnostic,
+            terrain.Width, terrain.Height, terrain.Layers, terrain.Elevation,
+            total, offset, limit, cells, has_more = hasMore, next_offset = nextOffset
+        };
+    }
+
+
+    private object ReadResources(JsonElement args)
+    {
+        var ids = args.ObjectIds() ?? throw RpcError.InvalidParams();
+        var expected = args.ExpectedRevision();
+        var (scene, _) = ReadCommitted();
+        CheckExpected(scene, expected);
+        var module = resources.LoadModule();
+        var items = new List<object>();
+        foreach (var obj in scene.Objects)
+        {
+            if (!ids.Contains(obj.Id)) continue;
+            var (status, group, submeshCount, diagnostic) = resources.Resolve(obj);
+            items.Add(new
+            {
+                id = obj.Id, kind = obj.Kind.ToString(), name = obj.Name,
+                rotation = obj.Rotation, scale = obj.Scale, status, mesh_group = group,
+                submesh_count = submeshCount,
+                diagnostic_code = diagnostic?.Code, diagnostic = diagnostic?.Message,
+            });
+        }
+        return new
+        {
+            scene.Revision, scene.ContentHash,
+            module_status = module is null ? "available" : "unavailable",
+            module_diagnostic_code = module?.Code, module_diagnostic = module?.Message,
+            module_files_scanned = resources.ScannedFiles, module_files_skipped = resources.SkippedFiles,
+            mesh_group_count = resources.MeshGroupCount, material_count = resources.MaterialCount,
+            objects = items,
+        };
+    }
+
+    private object ReadMesh(JsonElement args)
+    {
+        var group = args.Group();
+        var expected = args.ExpectedRevision();
+        var (scene, _) = ReadCommitted();
+        CheckExpected(scene, expected);
+        var (model, problem) = resources.LoadGroup(group);
+        if (model is null) throw new ToolFailure(problem?.Code ?? "resource_unavailable");
+        return new
+        {
+            scene.Revision, scene.ContentHash,
+            group = model.Group, status = "available", mesh_count = model.MeshCount,
+            meshes = model.Submeshes.Select(mesh => new
+            {
+                name = mesh.Name, material = mesh.Material,
+                brf_file = mesh.BrfFile, brf_sha256 = mesh.BrfSha256,
+                texture = mesh.Texture is null ? null : new
+                {
+                    status = mesh.Texture.Status, name = mesh.Texture.Name,
+                    path = mesh.Texture.Path, relative_path = mesh.Texture.RelativePath,
+                },
+                vertex_count = mesh.VertexCount, triangle_count = mesh.TriangleCount,
+                position_count = mesh.Positions.Length / 3,
+                positions = mesh.Positions, vertex_position_indices = mesh.PositionIndices,
+                normals = mesh.Normals, uvs = mesh.Uvs, colors = mesh.Colors,
+                triangles = mesh.Triangles,
+                diagnostic = mesh.Diagnostic is null ? null : new
+                {
+                    code = mesh.Diagnostic.Code, message = mesh.Diagnostic.Message,
+                },
+            }),
         };
     }
 

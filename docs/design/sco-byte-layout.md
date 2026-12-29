@@ -160,6 +160,25 @@ Golden sample:
 | AI mesh | 59059 | 97548 | 97544 |
 | Terrain / ground | 156607 | 26109 | 26101 |
 
+## Terrain grid mapping observation
+
+The terrain section stores only grid dimensions and cell values; the native
+cell spacing is not in the SCO. Comparing the golden sample and the other 19
+Native multiplayer SCO files with `scenes.txt` terrain codes shows that each
+SCO terrain grid dimension equals the terrain-code sample count for that
+scene (for `scn_multi_scene_1`: terrain code `size_x=234`, `size_y=233`,
+step `3` gives 79 x 78 samples, and the stored `ground_elevation` nonzero
+bounding box is rows `0..77`, columns `0..78` within the 101 x 101 grid).
+Fitting stored elevation against AI mesh vertices and recorded object
+positions peaks at spacing `3.0` native units per cell with origin `(0, 0)`;
+those positions sit about 1-2 units above the stored elevation on average, so
+the game's effective ground height may include a terrain-code base
+contribution not present in the SCO. The 101 x 101 grid shape in this sample
+is not universal: grid dimensions vary from 67 to 180 across the batch, and
+the terrain-code step varies from 2 to 4. This is offline evidence for the
+Godot prototype mapping, not an engine-verified production coordinate
+conversion; per-scene mapping still requires engine verification.
+
 ## Coordinate system, units, and rotation
 
 - Local project references (`UnityMBToolset` terrain documentation and the

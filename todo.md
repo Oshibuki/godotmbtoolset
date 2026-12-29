@@ -191,8 +191,8 @@ No item grants G3–G5 credit.
 
 ### P0: readable map and trustworthy core workflow
 
-- [x] Project the SCO terrain heightfield with surface colors/materials into the derived Godot view (`feat/godot-map-editor-usability` `b0f52bf`; pending integration).
-- [x] Resolve real BRF models and textures, with explicit diagnosable placeholders when resources are missing (`feat/godot-brf-resources` `5fe29e8`; pending integration).
+- [x] Project the SCO terrain heightfield with surface colors/materials into the derived Godot view (`b0f52bf`).
+- [x] Resolve real BRF models and textures, with explicit diagnosable placeholders when resources are missing (`5fe29e8`).
 - [ ] Search and filter objects by name, stable ID, kind, Entry/Passage status and native region, with focus synchronization.
 - [ ] Add independent terrain/Prop/Plant/Entry/AI-mesh/entry-point layer toggles and a clickable top-down mini-map.
 - [ ] Add ground-plane Prop drag with 0.5/1/5-unit snapping and preview-only state until commit.

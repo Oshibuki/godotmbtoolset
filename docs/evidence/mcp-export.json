@@ -70,11 +70,49 @@
     "maximumLimit": 200,
     "deltaDeletedObjectIds": []
   },
+  "terrainRead": {
+    "availability": "available",
+    "width": 101,
+    "height": 101,
+    "totalCells": 10201,
+    "defaultLimit": 512,
+    "maximumLimit": 2048,
+    "layers": 13,
+    "enabledLayers": 8,
+    "elevation": {
+      "min": -1.0369327068328857,
+      "max": 18.92206573486328,
+      "non_zero_count": 5088
+    },
+    "materialCells": 869,
+    "levelingCells": 11,
+    "materialWeights": {
+      "0": 56913,
+      "2": 107281,
+      "7": 33285,
+      "9": 32299,
+      "10": 2040
+    },
+    "missingFixtureStatus": "missing",
+    "incompatibleFixtureStatus": "incompatible"
+  },
+  "resourceRead": {
+    "moduleStatus": "unavailable",
+    "diagnosticCodes": [
+      "module_unavailable"
+    ],
+    "resolvedObjects": 0,
+    "boundedObjectIds": 200,
+    "meshToolError": "module_unavailable"
+  },
   "verified": [
-    "stdio handshake and eight-tool allowlist",
+    "stdio handshake and eleven-tool allowlist",
     "side-effect-free reads and previews",
     "bounded summary and stable filtered object pages",
     "revision-keyed collapsed deltas and undo",
+    "bounded revision-keyed terrain pages with real elevation and surface layers",
+    "missing and incompatible terrain diagnostics without fabricated geometry",
+    "bounded revision-keyed BRF resource resolution and mesh reads with machine-readable diagnostics",
     "exclusive process owner",
     "session and preview ownership",
     "stale revision rejection",

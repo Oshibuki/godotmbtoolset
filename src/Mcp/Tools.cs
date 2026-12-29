@@ -14,6 +14,12 @@ internal static class Tools
             ["limit", "offset", "expected_revision", "kind", "region", "object_ids"]),
         new("read_delta", "Read current-state object upserts folded from commits after a revision.",
             ["since_revision"], ["limit", "offset", "expected_revision"]),
+        new("terrain", "Read a bounded, revision-keyed page of SCO terrain elevation and surface layers.",
+            [], ["expected_revision", "limit", "offset"]),
+        new("resources", "Resolve bounded object IDs to read-only module BRF meshes and diagnostics.",
+            ["object_ids"], ["expected_revision"]),
+        new("mesh", "Read one resolved BRF mesh group with bounded geometry and texture metadata.",
+            ["group"], ["expected_revision"]),
         new("preview", "Preview one absolute prop move. Replaces this session's previous preview.",
             ["session_id", "expected_revision", "object_id", "position"], []),
         new("commit", "Commit this session's current preview.",
@@ -36,14 +42,15 @@ internal static class Tools
             inputSchema = new
             {
                 type = "object", additionalProperties = false, required = tool.Required,
-                properties = tool.Required.Concat(tool.Optional).ToDictionary(key => key, Schema)
+                properties = tool.Required.Concat(tool.Optional).ToDictionary(key => key, key => Schema(tool.Name, key))
             }
         })
     };
 
-    private static object Schema(string key) => key switch
+    private static object Schema(string tool, string key) => key switch
     {
         "expected_revision" or "since_revision" => new { type = "integer", minimum = 0 },
+        "limit" when tool == "terrain" => new { type = "integer", minimum = 1, maximum = 2048, @default = 512 },
         "limit" => new { type = "integer", minimum = 1, maximum = 200, @default = 100 },
         "offset" => new { type = "integer", minimum = 0, @default = 0 },
         "kind" => new { type = "string", @enum = Enum.GetNames<ObjectKind>() },
@@ -51,6 +58,11 @@ internal static class Tools
         {
             type = "array", minItems = 1, maxItems = 200, uniqueItems = true,
             items = new { type = "string", format = "uuid" }
+        },
+        "group" => new
+        {
+            type = "string", minLength = 1, maxLength = 128,
+            pattern = "^[A-Za-z0-9_.-]+$"
         },
         "region" => new
         {
@@ -109,6 +121,9 @@ internal static class Tools
     public static int Limit(this JsonElement args) =>
         args.TryGetProperty("limit", out var field) ? checked((int)Integer(field, 1, 200)) : 100;
 
+    public static int TerrainLimit(this JsonElement args) =>
+        args.TryGetProperty("limit", out var field) ? checked((int)Integer(field, 1, 2048)) : 512;
+
     public static long Offset(this JsonElement args) =>
         args.TryGetProperty("offset", out var field) ? Integer(field, 0, long.MaxValue) : 0;
 
@@ -119,6 +134,17 @@ internal static class Tools
             !Enum.GetNames<ObjectKind>().Contains(kind))
             throw RpcError.InvalidParams();
         return Enum.Parse<ObjectKind>(kind);
+    }
+
+    public static string Group(this JsonElement args)
+    {
+        var field = args.GetProperty("group");
+        if (field.ValueKind != JsonValueKind.String) throw RpcError.InvalidParams();
+        var group = field.GetString();
+        if (string.IsNullOrEmpty(group) || group.Length > 128 ||
+            !group.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '.' or '-'))
+            throw RpcError.InvalidParams();
+        return group;
     }
 
     public static HashSet<Guid>? ObjectIds(this JsonElement args)

@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -32,6 +33,23 @@ var ids = original.Objects.Select(o => o.Id).ToArray();
 Check(original.Revision == 0 && original.Objects.Length == 624 && props.Length == 212);
 Check(original.Objects.Count(o => o.Kind == ObjectKind.Entry) == 89);
 Check(original.Terrain == new TerrainSummary(101, 101, 13));
+var terrain = project.ReadTerrain(0);
+Check(terrain.Available && terrain.Status == "available" && terrain.Diagnostic is null);
+Check(terrain.Width == 101 && terrain.Height == 101 && terrain.TotalCells == 10201);
+Check(terrain.Layers.Length == 13 && terrain.Layers.Count(l => l.Enabled) == 8);
+Check(terrain.Layers.Where(l => l.Kind == "material" && l.Enabled).Select(l => l.Name)
+    .SequenceEqual(new[] { "gray_stone", "turf", "steppe", "forest", "village", "path" }));
+Check(terrain.Elevation == new TerrainElevation(-1.0369327068328857, 18.92206573486328, 5088));
+Check(terrain.Cells.Length == 10201);
+Check(Math.Abs(terrain.Cells[755].Elevation - 18.92206573486328) < 1e-12);
+Check(Math.Abs(terrain.Cells[5914].Elevation + 1.0369327068328857) < 1e-12);
+Check(terrain.Cells[767].Materials.SequenceEqual(new[] { new TerrainMaterial(2, 86) }));
+Check(terrain.Cells[1758].Leveling == 15658734u && terrain.Cells[1758].Materials.IsEmpty);
+Check(terrain.Cells[2081].Materials.SequenceEqual(new[]
+    { new TerrainMaterial(2, 255), new TerrainMaterial(7, 255), new TerrainMaterial(9, 255) }));
+Check(terrain.Cells.Count(c => !c.Materials.IsEmpty) == 869);
+Check(terrain.Cells.Count(c => c.Leveling != 0) == 11);
+Throws<StaleRevisionException>(() => project.ReadTerrain(1));
 Check(original.AiMesh == new AiMeshSummary(1110, 2126, 987));
 Check(!ids.Contains(Guid.Empty) && ids.Distinct().Count() == ids.Length);
 Check(props.Select(o => o.NativeId).Distinct().Count() < props.Length);
@@ -153,6 +171,7 @@ Check(guarded.Serialize(2).SequenceEqual(variant));
 CheckWriterRace(input, original.ContentHash);
 CheckIntegrity();
 CheckDuplicateProps();
+CheckTerrainFixtures();
 
 Console.WriteLine(JsonSerializer.Serialize(new
 {
@@ -164,6 +183,18 @@ Console.WriteLine(JsonSerializer.Serialize(new
     sourceSha256,
     objects = ids.Length,
     uniqueStableIds = ids.Distinct().Count(),
+    terrain = new
+    {
+        available = terrain.Available, width = terrain.Width, height = terrain.Height,
+        layers = terrain.Layers.Length, enabledLayers = terrain.Layers.Count(l => l.Enabled),
+        elevation = terrain.Elevation is null ? null : new
+        {
+            min = terrain.Elevation.Min, max = terrain.Elevation.Max,
+            nonZeroCount = terrain.Elevation.NonZeroCount
+        },
+        materialCells = terrain.Cells.Count(c => !c.Materials.IsEmpty),
+        levelingCells = terrain.Cells.Count(c => c.Leveling != 0)
+    },
     movedSha256 = Digest(moved),
     restoredSha256 = Digest(final.Serialize(4)),
     journal = final.ReadJournal().Select(e => new
@@ -177,7 +208,7 @@ Console.WriteLine(JsonSerializer.Serialize(new
         "process exit and resume", "failed publication", "stale writes", "persistent IDs",
         "repeated and grouped moves", "LIFO undo", "unknown-byte guard",
         "concurrent writers", "savepoint ownership", "corrupt project rejection", "duplicate props",
-        "same-revision content conflict"
+        "same-revision content conflict", "terrain heightfield decode", "missing and incompatible terrain fixtures"
     },
     acceptanceGates = "G1-G5 NOT VERIFIED"
 }, new JsonSerializerOptions { WriteIndented = true }));
@@ -267,6 +298,69 @@ static void CheckDuplicateProps()
     Check(replaced.Revision == stale.Candidate.Revision);
     Throws<InvalidOperationException>(() => stale.Commit());
     Check(MapProject.Open("pair").Read().ContentHash == replaced.ContentHash);
+}
+
+static void CheckTerrainFixtures()
+{
+    File.WriteAllBytes("interior.sco", ScoFormat.Serialize(new ScoFile { Version = 2 }));
+    var interior = MapProject.Import("interior", "interior.sco");
+    var missing = interior.ReadTerrain(0);
+    Check(!missing.Available && missing.Status == "missing" && !string.IsNullOrEmpty(missing.Diagnostic));
+    Check(missing.Width is null && missing.Height is null && missing.Layers.IsEmpty &&
+        missing.Elevation is null && missing.Cells.IsEmpty && missing.TotalCells == 0);
+
+    var terrainFile = new ScoFile
+    {
+        Version = 2,
+        Terrain = new TerrainSection
+        {
+            Width = 2, Height = 2,
+            Layers =
+            [
+                new GroundLayer
+                {
+                    Index = 0, NameBytes = "turf"u8.ToArray(), Enabled = 1,
+                    Blocks = [new GroundLayerBlock { ZeroRunLength = 4 }]
+                }
+            ]
+        }
+    };
+    File.WriteAllBytes("incompatible.sco", ScoFormat.Serialize(terrainFile));
+    var incompatible = MapProject.Import("incompatible", "incompatible.sco").ReadTerrain(0);
+    Check(!incompatible.Available && incompatible.Status == "incompatible" && !string.IsNullOrEmpty(incompatible.Diagnostic));
+    Check(incompatible.Width == 2 && incompatible.Height == 2 && incompatible.Layers.Length == 1 &&
+        incompatible.Elevation is null && incompatible.Cells.IsEmpty && incompatible.TotalCells == 0);
+    Check(incompatible.Layers[0] == new TerrainLayer(0, "turf", true, "material"));
+
+    var notFiniteBytes = new byte[16];
+    for (var i = 0; i < 4; i++)
+        BinaryPrimitives.WriteSingleLittleEndian(notFiniteBytes.AsSpan(i * 4), float.NaN);
+    var notFinite = new ScoFile
+    {
+        Version = 2,
+        Terrain = new TerrainSection
+        {
+            Width = 2, Height = 2,
+            Layers =
+            [
+                new GroundLayer
+                {
+                    Index = -7793, NameBytes = "ground_elevation"u8.ToArray(), Enabled = 1,
+                    Blocks =
+                    [
+                        new GroundLayerBlock
+                        {
+                            ZeroRunLength = 0, HasElements = true, ElementCount = 4,
+                            ElementBytes = notFiniteBytes
+                        }
+                    ]
+                }
+            ]
+        }
+    };
+    File.WriteAllBytes("nonfinite.sco", ScoFormat.Serialize(notFinite));
+    var nonfinite = MapProject.Import("nonfinite", "nonfinite.sco").ReadTerrain(0);
+    Check(!nonfinite.Available && nonfinite.Status == "incompatible" && !string.IsNullOrEmpty(nonfinite.Diagnostic));
 }
 
 static NativePosition Shift(SceneObject prop, double x) => prop.Position with { X = prop.Position.X + x };

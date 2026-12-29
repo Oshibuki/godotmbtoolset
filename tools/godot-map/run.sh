@@ -29,18 +29,23 @@ Options:
   --auto-select-kind K  Select the first visible K at startup (Prop, Plant or Entry) to
                         show its details; intended for --capture and not a simulated click
   --accept              Run the standalone automated acceptance in tools/godot-map/accept.py
-                        (xvfb + software GL), write docs/evidence/godot-map-gui.{png,json},
-                        and exit 0 only when all checks pass
+                        (xvfb + software GL), write docs/evidence/godot-map-gui.{png,json}
+                        plus godot-map-gui-missing-terrain.png and
+                        godot-map-gui-missing-resource.png, and exit 0 only when all
+                        checks pass. The missing-terrain fixture defaults to the sibling
+                        Native interior scn_castle_10_prison.sco (override with GMBT_MISSING_SCENE)
   --capture PATH        Render one frame of the real GUI to PATH and exit (requires display)
   --help                Show this help and exit 0
 
 Exit codes: 0 success/help; 1 build/backend/acceptance failure; 2 missing dependency,
 missing display, or invalid arguments.
 
-Prototype boundaries: MapCore remains the only canonical state; the source SCO is never
-written. The Godot view projects object points/volumes (native X,Y ground axes; native
-Z height) and does not project SCO terrain elevation or BRF meshes. It is not a
-production adapter, and GUI output is not gate evidence.
+Prototype boundaries: MapCore remains the only canonical state; the source SCO and module
+resources are never written. The Godot view projects real SCO terrain elevation/material
+layers and resolved real BRF models with DDS diffuse textures through bounded MCP reads;
+unresolved resources render explicit diagnostic placeholders. The terrain cell mapping,
+BRF rotation convention and diffuse-only texture presentation are documented prototype
+derivations. It is not a production adapter, and GUI output is not gate evidence.
 EOF
 }
 

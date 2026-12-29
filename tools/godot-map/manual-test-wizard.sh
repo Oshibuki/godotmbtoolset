@@ -300,7 +300,7 @@ payload = {
     "tester_notes": os.environ.get("TESTER_NOTES", ""),
     "boundaries": [
         "This is manual acceptance for the Godot GUI projection prototype only.",
-        "The view projects object markers, not SCO terrain heightfields or BRF meshes.",
+        "The view projects the SCO terrain heightfield and resolved real BRF meshes with DDS diffuse textures through bounded MCP reads; unresolved resources use diagnostic placeholders.",
         "It does not grant G3-G5 credit; G2 PASS is recorded separately.",
         "The source SCO remains read-only and exports stay in the private project staging directory.",
     ],

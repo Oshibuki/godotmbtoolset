@@ -34,6 +34,23 @@ func _run() -> void:
 	if bool(main.validation.get("ai_mesh_stale", true)):
 		_fail("initial snapshot is not AI fresh")
 		return
+	if not main.terrain_available or main.terrain_status != "available":
+		_fail("real terrain is not available: status=%s diagnostic=%s" % [
+			main.terrain_status, main.terrain_diagnostic])
+		return
+	if main.terrain_width != 101 or main.terrain_height != 101:
+		_fail("terrain dimensions are not 101x101")
+		return
+	if not main.terrain_mesh_present or main.terrain_vertex_count != 10201 or main.terrain_triangle_count != 20000:
+		_fail("real 101x101 terrain mesh was not built")
+		return
+	checks["terrain_available"] = main.terrain_available
+	checks["terrain_status"] = main.terrain_status
+	checks["terrain_dimensions"] = [main.terrain_width, main.terrain_height]
+	checks["terrain_mesh_present"] = main.terrain_mesh_present
+	checks["terrain_vertex_count"] = main.terrain_vertex_count
+	checks["terrain_triangle_count"] = main.terrain_triangle_count
+	checks["terrain_material_layers"] = main.terrain_material_layers.duplicate()
 
 	var prop_id := ""
 	for item in main.objects:

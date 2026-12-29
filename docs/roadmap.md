@@ -17,7 +17,7 @@ feeds canonical state and staged exports.
 | G3 | PASS for staged no-steam WSE2 export run `797f6f61…`, revision 1: strict replay accepted the human observer's team 1 (Swadia player, `shot_spawn.png`) and team 2 (opposing bot on distant hillside, `shot_advance4.png`) observations. G2 for this specific export remains NOT VERIFIED; the separate G2 PASS is for an earlier export. [G3 evidence](evidence/g3-battle-and-both-teams.json) |
 | G4 through G5 | Pending. The stock probe reached Battle and observed UDP 7240; its SCO hash starts with 75c0e449a7ef. G4 and G5 need separate dedicated-server playtesting, human checks and Steam-DLL evidence. [Stock probe](evidence/wine-no-steam-probe.json). |
 | Standard Wine replay | Synthetic records for all four profiles passed offline checks. A real positive capture in the standard format is pending. [Replay evidence](evidence/wine-acceptance-replay.json) |
-| Godot editor | A [real Native map GUI prototype](design/godot-map-gui.md) renders 624 object markers, selects an object, commits a preview move, undoes it and validates a staged export through MapCore over MCP. [GUI evidence](evidence/godot-map-gui.json) · The terrain heightfield projection and real BRF model/diffuse-texture projection are implemented on feature branches `feat/godot-map-editor-usability` (`b0f52bf`) and `feat/godot-brf-resources` (`5fe29e8`), pending integration into main; the production adapter, engine-verified coordinate/rotation mapping and remaining usability backlog slices are pending. [Bridge design](design/community-godot-mcp-adapter.md) · [Visual evidence](evidence/grouped-visual-evidence.json) |
+| Godot editor | A [real Native map GUI prototype](design/godot-map-gui.md) renders the SCO terrain heightfield, 624 objects and resolved real BRF meshes with DDS diffuse textures, selects an object, commits a preview move, undoes it and validates a staged export through MapCore over MCP. [GUI evidence](evidence/godot-map-gui.json) · The production adapter, normal-map/shader/animation fidelity, engine-verified coordinate/rotation mapping and remaining usability backlog slices are pending. [Bridge design](design/community-godot-mcp-adapter.md) · [Visual evidence](evidence/grouped-visual-evidence.json) |
 
 ## Proposed sequence
 
@@ -40,8 +40,11 @@ selects objects and moves a prop through MapCore over MCP. The prioritized
 usability feature pool is specified in the
 [Godot editor usability backlog](specs/godot-gui-usability-backlog.md) and
 mirrored in the project checklist. Still verify coordinate and rotation
-mapping against the production adapter, discover module and BRF resources,
-and project SCO terrain heightfields and real meshes.
+mapping against the production adapter and discover module and BRF resources;
+the prototype now projects the SCO terrain heightfield, real object markers and
+resolved real BRF meshes with DDS diffuse textures plus explicit placeholders
+for unresolved resources; production asset fidelity and engine-verified mapping
+remain pending.
 [Adapter ADR](adr/0002-community-godot-mcp-adapter.md) · [Dependency ADR](adr/0004-primary-community-godot-mcp-dependency.md)
 
 ## Parallel capability track: borrowing oh-my-scene semantics
