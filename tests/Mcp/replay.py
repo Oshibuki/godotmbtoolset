@@ -32,6 +32,10 @@ def first(scene, kind="Prop"):
 
 NATIVE_CODE = "0x00000001300389800003a4ea000058340000637a0000399b"
 COMPATIBLE_CODE = "0x0000000435078a0ac00320c8000000328000006400000064"
+RISK_CODES = [
+    "underwater", "on_nav", "steep", "outside", "missing_bounds",
+    "overlap", "possible_overlap", "spawn_overlap", "blocked_entry",
+]
 
 
 def sco_sections(source):
@@ -249,6 +253,177 @@ def check_probe(server, scene, before):
     assert snapshot() == before
 
 
+def mutate_positions(source, changes):
+    """Return a copy of the golden SCO with selected mission object positions replaced."""
+    _, version, count = struct.unpack_from("<III", source)
+    assert version == 4
+    target = bytearray(source)
+    offset = 12
+    for index in range(count):
+        name_length = struct.unpack_from("<I", source, offset + 60)[0]
+        if index in changes:
+            struct.pack_into("<3f", target, offset + 48, *changes[index])
+        offset += 84 + name_length
+    return bytes(target)
+
+
+def check_risk_report(server, scene, before):
+    report = server.call("risk_report")
+    assert report["revision"] == scene["revision"] and report["content_hash"] == scene["content_hash"]
+    assert report["advisory"] is True and "G2" in report["advisory_scope"] and "G4" in report["advisory_scope"]
+    assert report["preview_only"] is False and report["terrain_code_compatibility"] is None
+    assert set(report["finding_codes"]) == set(RISK_CODES) and len(report["finding_codes"]) == 9
+
+    ids = {obj["id"] for obj in scene["objects"]}
+    assert report["confirmed_intersections"] == [f for f in report["findings"] if f["code"] == "overlap"]
+    assert report["suspected_intersections"] == [f for f in report["findings"] if f["code"] == "possible_overlap"]
+    for finding in report["findings"]:
+        assert finding["revision"] == scene["revision"] and finding["content_hash"] == scene["content_hash"]
+        assert finding["object_id"] in ids and finding["code"] in RISK_CODES
+        assert finding["advisory"] is True and finding["status"] and finding["reason"] and finding["evidence"]
+    summary = report["summary"]
+    assert summary["total"] == len(report["findings"])
+    assert summary["confirmed_intersections"] == len(report["confirmed_intersections"])
+    assert summary["suspected_intersections"] == len(report["suspected_intersections"])
+    assert sum(summary[code] for code in RISK_CODES) == len(report["findings"])
+    for code in RISK_CODES:
+        assert summary[code] == sum(1 for f in report["findings"] if f["code"] == code)
+    assert summary["overlap"] == 0 and report["confirmed_intersections"] == []
+    assert set(RISK_CODES) - {"overlap"} <= {f["code"] for f in report["findings"]}
+    assert summary["missing_bounds"] == len(scene["objects"])
+
+    thresholds = report["thresholds"]
+    assert thresholds["advisory"] is True
+    for key, value in (("water_tolerance_m", 0.05), ("slope_limit_deg", 25), ("water_level_m", -0.30)):
+        entry = thresholds[key]
+        assert entry["value"] == value and entry["status"] == "offline_estimate"
+        assert "warband-map-making-notes.md" in entry["source"]
+        assert "G4" in entry["calibration"] and "not a game fact" in entry["calibration"]
+
+    sources = report["sources"]
+    assert sources["ground"]["available"] is True and sources["ground"]["status"] == "ok"
+    assert sources["ground"]["bounds"] == {"min_x": 0, "min_y": 0, "max_x": 100, "max_y": 100}
+    assert sources["water"]["available"] is True and sources["water"]["estimated"] is True
+    assert sources["water"]["height"] == -0.30
+    assert sources["nav"]["available"] is True and sources["nav"]["status"] == "ok"
+    assert sources["model"]["available"] is False and sources["model"]["status"] == "missing_bounds"
+    assert sources["model"]["missing_source"] == "brf_model_bounds" and "height" not in sources["model"]
+    assert sources["bounds"]["status"] == "ok" and sources["bounds"]["bounds"] == sources["ground"]["bounds"]
+
+    disagree = server.call("risk_report", code=NATIVE_CODE)
+    assert disagree["revision"] == report["revision"] and disagree["content_hash"] == report["content_hash"]
+    assert disagree["preview_only"] is True and disagree["terrain_code_compatibility"]["preview_only"] is True
+    assert disagree["sources"]["ground"]["available"] is False
+    assert disagree["sources"]["ground"]["status"] == "preview_only" and "height" not in disagree["sources"]["ground"]
+    assert disagree["summary"]["steep"] == 0 and disagree["summary"]["underwater"] == 0
+    assert disagree["summary"]["missing_bounds"] == len(scene["objects"])
+    assert disagree["confirmed_intersections"] == [f for f in disagree["findings"] if f["code"] == "overlap"]
+
+    agree = server.call("risk_report", code=COMPATIBLE_CODE)
+    assert agree["preview_only"] is False and agree["sources"]["ground"]["available"] is True
+    assert agree["summary"]["steep"] == summary["steep"] and agree["summary"]["underwater"] == summary["underwater"]
+    assert server.call("risk_report", expected_revision=scene["revision"]) == report
+    assert server.call("risk_report", expected_revision=scene["revision"] + 1,
+                       error="stale_revision")["actual_revision"] == scene["revision"]
+
+    server.call("risk_report", path="outside", error=-32602)
+    server.call("risk_report", unknown=1, error=-32602)
+    server.call("risk_report", expected_revision=-1, error=-32602)
+    server.call("risk_report", expected_revision="0", error=-32602)
+    server.call("risk_report", code=123, error=-32602)
+    server.line('{"jsonrpc":"2.0","id":"dup-risk","method":"tools/call",'
+                '"params":{"name":"risk_report","arguments":{"expected_revision":0,"expected_revision":0}}}')
+    assert server.receive("dup-risk")["error"]["code"] == -32602
+    for code, expected in (
+        ("0x00000001300389800003a4ea000058340000637a0000399g", "invalid_terrain_code"),
+        ("0x" + "0" * 49, "invalid_terrain_code"),
+        ("0x00000004f5078a0ac00320c8000000328000006400000064", "unsupported_terrain_code"),
+    ):
+        assert server.call("risk_report", code=code, error=expected) == {"code": expected}
+    assert snapshot() == before
+
+
+def check_risk_fixture(source):
+    """A synthetic SCO exercises all nine finding codes, including confirmed overlap."""
+    fixture = Path("risk-report.sco")
+    fixture.write_bytes(mutate_positions(source, {
+        0: (21, 77, 14.05),       # steep ground
+        1: (40, 38, 0.0),         # on_nav and suspected near object 2
+        2: (40.2, 38, 0.0),       # on_nav and suspected near object 1
+        3: (10, 20, -0.35),       # below estimated water surface
+        4: (150, 150, 0.0),       # outside committed ground grid
+        5: (40, 38, 0.0),         # confirmed identical origin with object 6
+        6: (40, 38, 0.0),         # confirmed identical origin with object 5
+        7: (57.9, 170.3, 6.23),   # inside entry 508 clearance
+    }))
+    with Client(Path("risk-report"), fixture) as server:
+        scene = server.initialize()
+        objects = server.call("inspect")["objects"]
+        ids = {index: obj["id"] for index, obj in enumerate(objects)}
+        report = server.call("risk_report")
+        assert report["revision"] == scene["revision"] and report["content_hash"] == scene["content_hash"]
+        assert set(RISK_CODES) <= {f["code"] for f in report["findings"]}
+        by_code = {}
+        for finding in report["findings"]:
+            assert finding["advisory"] is True and finding["revision"] == scene["revision"]
+            assert finding["content_hash"] == scene["content_hash"] and finding["object_id"] in set(ids.values())
+            by_code.setdefault(finding["code"], []).append(finding)
+        assert ids[0] in {f["object_id"] for f in by_code["steep"]}
+        assert ids[1] in {f["object_id"] for f in by_code["on_nav"]}
+        assert ids[2] in {f["object_id"] for f in by_code["on_nav"]}
+        assert ids[3] in {f["object_id"] for f in by_code["underwater"]}
+        assert ids[4] in {f["object_id"] for f in by_code["outside"]}
+        assert {ids[5], ids[6]} <= {f["object_id"] for f in by_code["overlap"]}
+        assert ids[1] in {f["object_id"] for f in by_code["possible_overlap"]}
+        assert ids[7] in {f["object_id"] for f in by_code["spawn_overlap"]}
+        assert any(f["object_id"] == ids[508] and f["evidence"].get("blocking_object_id") == ids[7]
+                   for f in by_code["blocked_entry"])
+        assert report["confirmed_intersections"] == by_code["overlap"]
+        assert report["suspected_intersections"] == by_code["possible_overlap"]
+        assert report["summary"]["confirmed_intersections"] == len(by_code["overlap"])
+        assert report["summary"]["suspected_intersections"] == len(by_code["possible_overlap"])
+
+
+def check_missing_risk_sources(source):
+    """Missing terrain or AI mesh sources never become zero heights or zero bounds."""
+    ai, _ = sco_sections(source)
+    assert ai is not None
+    truncated = source[:ai[2]]
+    fixture = Path("risk-missing-terrain.sco")
+    fixture.write_bytes(truncated)
+    with Client(Path("risk-missing-terrain"), fixture) as server:
+        scene = server.initialize()
+        report = server.call("risk_report")
+        assert report["revision"] == scene["revision"] and report["content_hash"] == scene["content_hash"]
+        assert report["preview_only"] is False
+        ground = report["sources"]["ground"]
+        assert ground["available"] is False and ground["status"] == "missing_source"
+        assert ground["missing_source"] == "terrain_section" and "height" not in ground
+        assert report["sources"]["model"]["status"] == "missing_bounds"
+        assert report["summary"]["steep"] == 0 and report["summary"]["underwater"] == 0
+        assert report["summary"]["missing_bounds"] == len(scene["objects"])
+        with_code = server.call("risk_report", code=COMPATIBLE_CODE)
+        assert with_code["sources"]["ground"]["status"] == "missing_source"
+        assert with_code["terrain_code_compatibility"]["step_agreement"] == "missing_ground_grid"
+
+    _, _, count = struct.unpack_from("<III", source)
+    offset = 12
+    for _ in range(count):
+        offset += 84 + struct.unpack_from("<I", source, offset + 60)[0]
+    empty = Path("risk-missing-all.sco")
+    empty.write_bytes(source[:offset])
+    with Client(Path("risk-missing-all"), empty) as server:
+        server.initialize()
+        report = server.call("risk_report")
+        assert report["sources"]["ground"]["status"] == "missing_source"
+        assert report["sources"]["nav"]["available"] is False
+        assert report["sources"]["nav"]["status"] == "missing_source"
+        assert report["sources"]["nav"]["missing_source"] == "sco_ai_mesh"
+        assert "height" not in report["sources"]["nav"]
+        assert report["sources"]["bounds"]["status"] == "missing_source"
+        assert "bounds" not in report["sources"]["bounds"]
+
+
 def check_missing_probe_sources(source):
     """A committed SCO without a terrain section reports missing ground instead of zero."""
     ai, _ = sco_sections(source)
@@ -382,6 +557,7 @@ def check_read_seam(server, scene, before):
     assert server.call("catalog", expected_revision=scene["revision"])["content_hash"] == scene["content_hash"]
     check_terrain_code(server, scene, before)
     check_probe(server, scene, before)
+    check_risk_report(server, scene, before)
     assert snapshot() == before
 
 
@@ -687,6 +863,8 @@ def main():
 
     check_unknown_data(source)
     check_missing_probe_sources(source)
+    check_risk_fixture(source)
+    check_missing_risk_sources(source)
     assert Path(SOURCE).read_bytes() == source == (PROJECT / "source.sco").read_bytes()
     entries = json.loads(JOURNAL.read_bytes())["Entries"]
     assert [entry["UndoOf"] for entry in entries] == [None, None, 2, 1]
@@ -709,6 +887,7 @@ def main():
             "session-free read seam, scene inspection and resource catalog",
             "terrain-code decoding and grid compatibility",
             "height probing with surface availability and missing-source reporting",
+            "offline advisory risk report covering all nine documented finding codes",
             "exclusive process owner", "session and preview ownership", "stale revision rejection",
             "interrupted journal publication", "persistent LIFO undo", "unknown-byte export block",
             "fresh staging and failed write cleanup", "disk parse, structure, hash and manifest failures",

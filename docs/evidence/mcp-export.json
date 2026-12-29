@@ -65,6 +65,7 @@
     "session-free read seam, scene inspection and resource catalog",
     "terrain-code decoding and grid compatibility",
     "height probing with surface availability and missing-source reporting",
+    "offline advisory risk report covering all nine documented finding codes",
     "exclusive process owner",
     "session and preview ownership",
     "stale revision rejection",

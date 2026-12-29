@@ -1,6 +1,6 @@
 # Headless MCP and staging export
 
-Issue #12, issue #24, issue #25 and issue #26 expose ten tools over one JSON-RPC 2.0 stdio connection.
+Issue #12, issue #24, issue #25, issue #26 and issue #27 expose eleven tools over one JSON-RPC 2.0 stdio connection.
 [MapProject](map-core.md) owns the scene, journal, validation, and SCO bytes.
 This host runs in explicit headless mode. It has no Godot connection or
 community tools.
@@ -54,13 +54,37 @@ fields, and paths. Tool arguments never choose the project, source, or destinati
 | `catalog` | None | Advisory resource catalog of referenced kind counts, resource names, and native IDs, plus an explicit `missing_source` status for module references outside committed SCO state. An optional `expected_revision` rejects a stale read. |
 | `decode_terrain` | `code` | Advisory Terrain-code decoding into six packed words and named fields, grid step, sampling range, physical range, and compatibility with the committed SCO ground grid. An optional `expected_revision` rejects a stale read. |
 | `probe` | `x`, `y`, `surface` (`ground`, `water`, `nav`, `model`) | Side-effect-free height probe of one surface at an XY coordinate. Optional `code`, `face`, `model` (native ID or `interior`), `near_z`, and `expected_revision`. Returns the revision, content hash, normalized `request`, `surface` availability flags, `preview_only`, `terrain_code_compatibility`, and `advisory`. |
+| `risk_report` | None | One offline advisory risk report covering all nine documented finding codes. Optional `code` for terrain-code grid compatibility and `expected_revision` to reject a stale read. Returns the revision, content hash, `advisory`, `finding_codes`, `thresholds`, `sources`, `preview_only`, `terrain_code_compatibility`, `summary`, `findings`, `confirmed_intersections`, and `suspected_intersections`. |
 | `preview` | `session_id`, `expected_revision`, `object_id`, `position` | A new `preview_id`, base revision, candidate content hash, prop position, and validation. A successful preview replaces the previous preview. |
 | `commit` | `session_id`, `expected_revision`, `preview_id` | The new committed revision, content hash, and validation. |
 | `undo` | `session_id`, `expected_revision` | The previous content and hash at a new revision. Undo consumes the latest remaining commit and expires any preview. |
 | `validate` | `expected_revision` | Current content hash and validation. An optional `run_id` requests a fresh disk check of that run against the current revision. |
 | `export` | `session_id`, `expected_revision` | A new run ID and verified report for committed content. Pending edits stay private. |
 
-`read`, `inspect`, `catalog`, `decode_terrain`, and `probe` share one side-effect-free
+`risk_report` builds one advisory report over the committed revision through the
+same `HeightProbe` surface seam. Its `finding_codes` and `summary` always declare
+all nine documented codes from `warband-map-making-notes.md` section 7:
+`underwater`, `on_nav`, `steep`, `outside`, `missing_bounds`, `overlap`,
+`possible_overlap`, `spawn_overlap`, and `blocked_entry`. Every finding carries
+`revision`, `content_hash`, a stable `object_id`, `code`, `category`, `status`,
+`advisory: true`, `reason`, and `evidence` (including the bound offline
+`threshold` record where a numeric threshold applies). Confirmed static
+intersections (`overlap`, identical committed origins) are returned separately
+in `confirmed_intersections` from suspected intersections (`possible_overlap`,
+origin proximity with unknown BRF bounds) in `suspected_intersections`; the
+`findings` array contains all of them. `thresholds` records the 0.05 m water
+tolerance, 25-degree slope limit, -0.30 m water estimate, and proximity/clearance
+radii as `offline_estimate` entries with their source document and the G4
+calibration caveat that they are not game facts. `sources` reports ground, water,
+nav, model, and scene bounds availability; missing BRF bounds produce
+`missing_bounds`, missing ground or AI mesh sections produce `missing_source`,
+and no zero height or zero bounds is substituted. An optional `code` runs the
+`TerrainCode.Decode` compatibility check: a disagreeing grid sets
+`preview_only=true` and suppresses ground-derived `steep` and `underwater`
+findings. Findings are advisory evidence only and cannot satisfy G2–G5 in place
+of a live Warband load or human review.
+
+`read`, `inspect`, `catalog`, `decode_terrain`, `probe`, and `risk_report` share one side-effect-free
 dispatch seam in the C# map core. They require no session ownership and leave
 canonical state, the journal, savepoints, previews, staged exports, and any MOD
 untouched. Each response carries the committed revision and content hash. A
