@@ -50,6 +50,19 @@ those contracts are engine-independent. It will not require Unity at runtime.
 Unity-specific coordinate and export assumptions remain provisional until the
 Godot implementation and a target Warband build verify them.
 
+### Capability borrowing and runtime language
+
+The project borrows domain semantics and factual Warband format specifications
+from `oh-my-scene` v0.1.4 and re-implements them in the pure C# map core,
+without vendoring its source or adopting a Rust/Tauri runtime. See
+[ADR 0005](adr/0005-borrow-oh-my-scene-capabilities.md),
+[ADR 0006](adr/0006-keep-csharp-map-core.md),
+[the architecture overview](design/architecture.md),
+[the borrowing plan](design/oh-my-scene-borrowing.md), and
+[Warband map-making notes](design/warband-map-making-notes.md). The S0–S3
+capability track in [the roadmap](roadmap.md) is independent of G1–G5 and
+grants no gate credit.
+
 ### Community Godot MCP integration
 
 The project may reuse a community Godot MCP project through a replaceable
@@ -77,7 +90,8 @@ community dependency after the compatibility spike described in
 | P3 | Particle effects, shader parity, lighting bake, and broader module editing. |
 
 The first milestone is one multiplayer map that an agent can edit, export, and
-prove playable in Warband.
+prove playable in Warband. The [roadmap](roadmap.md) tracks the steps from the
+current G1 evidence to that milestone at G4.
 
 ## Existing evidence
 
@@ -102,6 +116,11 @@ prove playable in Warband.
   UDP 7240 under wined3d software rendering. This probe used a stock map
   and satisfies no acceptance gate. Native client, dedicated server, and
   both-team spawn evidence are still open.
+- The [standard Wine replay](evidence/wine-acceptance-replay.json) passed
+  offline checks on synthetic captures for all four profiles. A real
+  positive record in the standard format remains pending. The stock WSE2
+  probe used a separate capture format and a different SCO hash from the
+  revision 1 staged export.
 - A pure C# `.sco` parser/serializer round-trips the golden Native scene and
   all twenty Native multiplayer scenes byte-identically at file level. Godot
   conversion and in-game load remain unverified.

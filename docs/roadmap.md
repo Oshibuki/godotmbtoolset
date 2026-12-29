@@ -1,0 +1,93 @@
+# Roadmap to a playable Battle map
+
+The first playable milestone is G4 for a multiplayer Battle map that an agent
+edits through MCP and Warband loads from a staged export. The
+[product scope](product-scope.md) defines the acceptance gates, and the
+[architecture overview](design/architecture.md) shows how the capability layer
+feeds canonical state and staged exports.
+
+## Current position
+
+| Area | Evidence and remaining work |
+| --- | --- |
+| Native SCO | All 20 stock multiplayer scenes round-trip byte for byte without edits. [Batch evidence](evidence/sco-native-multiplayer-batch.json) |
+| Headless editing | MapCore supports prop moves, savepoints, recovery and persistent undo. MCP exposes editing and staged export. [MapCore](design/map-core.md) · [MCP export](design/mcp-export.md) |
+| G1 | The staged Native revision 1 export passed reparse and hash checks. Its AI mesh is stale. [Export evidence](evidence/mcp-export.json) |
+| G2 through G5 | Pending. The no-steam WSE2 probe reached Battle and observed UDP 7240 on the stock scene. Its SCO hash starts with 75c0e449a7ef. The staged export hash starts with 9c7ace09a82a. [Stock probe](evidence/wine-no-steam-probe.json) |
+| Standard Wine replay | Synthetic records for all four profiles passed offline checks. A real positive capture in the standard format is pending. [Replay evidence](evidence/wine-acceptance-replay.json) |
+| Godot editor | The bridge and grouped visual evidence have fixture results. The production adapter and real scene projection are pending. [Bridge design](design/community-godot-mcp-adapter.md) · [Visual evidence](evidence/grouped-visual-evidence.json) |
+
+## Proposed sequence
+
+| Step | Depends on | Completion evidence |
+| --- | --- | --- |
+| 1. Repair the standard Wine launch contract | Existing four-profile capture | An offline check at the shell entry point verifies the private home and prefix, explicit Wine executable and isolation arguments. The launcher supplies /home/test, the driver expects /probe-home, and the cleared environment lacks WINE. [Wine startup issue](https://github.com/Oshibuki/godotmbtoolset/issues/3) |
+| 2. Prepare an isolated run from a verified staged export | Existing G1 reparse and the no-steam WSE2 launcher | Verify the selected export and expose its SCO read-only at the intended scene path. Check the mounted file against the verified staged hash. Reject a wrong project or revision, changed bytes and stock-file substitution before launch. |
+| 3. Collect G2 on the exported scene | Step 2 and an authorized isolated run | Tie the project, export run ID, scene revision, staged SCO hash and tested profile to runtime evidence showing that Warband loaded the intended scene. Verify that the installation and source module remain intact. |
+| 4. Verify G3 and record G4 | G2 for the same export and authorized playtesting | Collect independent in-world observations of both teams for G3. For G4, record a loopback dedicated run and the human checks of spawns, routes, terrain and collision. [Both-team spawn issue](https://github.com/Oshibuki/godotmbtoolset/issues/9) · [Human checklist](design/human-acceptance-checklist.md) |
+| 5. Verify G5 | G4 evidence and release playtesting | Test Native and WSE2 with the original Steam DLLs and record a human-completed Battle and balance assessment. |
+
+The standard Wine launch repair can proceed independently of the G2 run.
+Replay a real positive capture in the standard format when one becomes
+available. Check the recorded inputs against independent expected values
+when the replay lacks the original files. [Wine evidence replay issue](https://github.com/Oshibuki/godotmbtoolset/issues/4)
+
+The Godot editor track can proceed independently. Verify coordinate and
+rotation mapping, discover module and BRF resources, and project one real
+Native scene. Then select and move a prop in Godot through MapCore.
+[Adapter ADR](adr/0002-community-godot-mcp-adapter.md) · [Dependency ADR](adr/0004-primary-community-godot-mcp-dependency.md)
+
+## Parallel capability track: borrowing oh-my-scene semantics
+
+[ADR 0005](adr/0005-borrow-oh-my-scene-capabilities.md) admits domain
+semantics from `oh-my-scene` v0.1.4 as independently implemented C# modules;
+[ADR 0006](adr/0006-keep-csharp-map-core.md) keeps the C# core and gates any
+native compute on measured P2 hotspots. This track builds offline capability
+and grants **no G1–G5 credit**. It does not replace the live Warband run and
+can advance while the G2 authorization remains pending.
+
+| Phase | Scope | Completion predicate | Gate impact |
+| --- | --- | --- | --- |
+| S0 | Import [Warband map-making notes](design/warband-map-making-notes.md), [borrowing plan](design/oh-my-scene-borrowing.md), ADR 0005/0006, and the architecture overview | Documents committed; no code or G-state change | None |
+| S1 | Read-only queries, height probing, terrain-code decoding, offline risk findings | Replays on all 20 Native scenes; `preview_only` and missing-source cases explicit; no exported byte changes | None |
+| S2 | Placement resolver, bounded Edit request operations, terrain and material brushes | All edits use revision, journal, savepoints, and undo; unedited round trip stays byte-identical; risky unknown-byte edits blocked | Preserves G1 |
+| S3 | Deterministic height generation, navmesh editing and route checks, estimated nature layer | Deterministic numeric baseline, explicit terrain-code confirmation, advisory layers isolated from canonical state | Advisory only; G2–G5 unchanged |
+
+## Confirmed decisions for the first specification
+
+1. **Scope.** End the first specification at G2 for one staged
+   Native Battle export. G3 and G4 remain steps toward the first milestone.
+2. **Sample.** Use the existing pinned Native scene and one bounded prop
+   move selected away from spawns and main travel routes. Preserve and report
+   the stale AI mesh warning. Reserve route and collision assessment for G4.
+3. **Testing boundary.** Use the public MCP export and validation
+   commands and the isolated launcher entry point. Offline tests cover a valid
+   export, wrong project or revision, changed SCO and stock-file substitution.
+   G2 requires a live load with a record tied to the verified export.
+
+4. **First runtime profile.** Start with the isolated no-steam WSE2 client
+   using the recorded Proton and wined3d software rendering path. This is the
+   profile with a recorded stock Battle startup. Record the tested runtime
+   and DLL identities. The standard Wine launcher and its replay remain
+   separate work. G5 still requires the original Steam DLLs.
+5. **G2 load evidence.** Verify the mounted SCO against the staged export
+   before launch. In the same run, record the expected Battle map and mode
+   from the engine log and capture an in-game view that shows the edited prop
+   at its expected position. A process, a port binding or a map-start log
+   alone leaves G2 pending. Both-team spawn
+   evidence belongs to G3.
+
+## Inputs for to-spec
+
+An agent can export a verified edit, while the existing runtime probe opens
+the installed stock scene. The proposed workflow lets the operator select a
+verified staged export and lets a reviewer establish which scene revision and
+SCO bytes the game loaded. The users are the map-editing agent, playtest
+operator and evidence reviewer.
+
+Use the existing staging verification and Wine replay tests as prior art.
+The specification should define observable success and rejection conditions
+at the two public entry points. A reparse, matching staged hash or process
+observation alone leaves G2 pending. The live record must identify the intended
+loaded scene. Use the confirmed profile and evidence criteria above as the
+acceptance criteria for the first specification.

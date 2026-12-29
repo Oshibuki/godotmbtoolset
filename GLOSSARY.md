@@ -87,3 +87,45 @@ stable object IDs, visibility or occlusion witnesses, logs, and warnings.
 
 A named, falsifiable condition for accepting the map pipeline. G1 through G5
 are defined in the product scope. Environment probes do not satisfy a gate.
+
+## Staged export
+
+A published scene artifact from a committed scene revision, with a record of
+its source project and file hash.
+
+## Environment probe
+
+A run that records observations about a Warband runtime, such as process
+startup, map messages or a port binding.
+
+## Terrain code
+
+A six-word packed value in `scenes.txt` that describes a Warband scene's base
+height field, biome, dimensions, river, and natural vegetation parameters.
+
+## Preview-only surface
+
+A terrain height estimate displayed for visual comparison when the SCO ground
+grid and the terrain-code grid disagree. It is not valid for placement,
+brushes, or navigation.
+
+## Edit request
+
+A bounded, versioned batch of scene operations evaluated against one scene
+revision inside a transaction. It is distinct from a Layout plan, which is a
+generated layout artifact rather than an operation batch.
+
+## Placement anchor
+
+The reference surface or object point used to resolve where an object sits,
+such as ground, water, a navmesh face, or a model face.
+
+## Nature layer
+
+Estimated grass, shrubs, trees, and rocks derived from biome, density, and
+seed. It is not part of canonical scene objects, navigation, or collision.
+
+## Risk finding
+
+An offline, advisory spatial issue tied to a scene revision and stable object
+ID, such as submersion, navmesh obstruction, or excessive slope.

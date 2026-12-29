@@ -93,6 +93,9 @@
 
 ## Native and WSE2 Wine acceptance
 
+See the [roadmap](docs/roadmap.md) for the ordered work and decisions before
+the next specification.
+
 ### Phase A and B
 - [x] Restore the missing handoff from the latest T3 checkpoint and record the Wine acceptance plan.
 - [x] Verify the local Wine runtime, read-only game assets, and existing runner boundary.
@@ -106,10 +109,11 @@
 ### Phase C
 - [ ] Verify Wine can start the native executable in a private prefix and capture a real process window.
 - [x] Verify the WSE2 launcher or WSE2 executable in a private prefix and record the selected path.
-- [ ] Start an isolated Native dedicated server and record its bind, module, and log state.
-- [ ] Start an isolated WSE2 dedicated server and record its bind, module, and log state.
+- [ ] Verify the standard launcher's prefix environment and Wine executable in an offline test.
+- [ ] Start the isolated 32-bit and x64 WSE2 dedicated servers and record each bind, module, and log state.
 - [ ] Drive a Battle client through module selection, scene load, and both-team spawn evidence.
-- [ ] Replay positive evidence and reject missing process, wrong module, wrong scene, and stale screenshot records.
+- [x] Run synthetic positive and tamper-negative replay checks for the four standard Wine profiles.
+- [ ] Replay a real positive capture in the standard Wine format and verify its expected inputs.
 
 ### Phase D and E
 - [ ] Update the design, README, evidence record, and handoff with measured Wine results.
@@ -122,7 +126,7 @@
 - [x] Reach `Starting map multi_scene_1 in mode multiplayer_bt` and observe UDP 7240 binding under wined3d software rendering.
 - [x] Replay the manifest from the host and keep all G1-G5 gates NOT VERIFIED.
 - [x] Update the design record, README, and evidence summary with the probe boundary.
-- [ ] Verify the native client, dedicated profiles, both-team spawn, and tamper-negative replay cases.
+- [ ] Verify the Native client, both dedicated profiles, and in-world observations of both teams.
 
 ## Battle spawn reviews
 
@@ -160,4 +164,6 @@
 - [x] Verify session ownership, stale revisions, interrupted publication, and LIFO undo over stdio.
 - [x] Reparse the revision 1 Native export and check its structure, content, and file hash for G1.
 - [x] Reject changed files, invalid manifests, and runs from another project or revision.
-- [ ] Load that export in Warband for G2 and verify both teams spawn in Battle for G3.
+- [ ] Verify the staged export that Warband will load and carry its identity into the runtime record.
+- [ ] Load the verified export in Warband for G2.
+- [ ] Verify that both teams spawn in Battle on the exported map for G3.

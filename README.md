@@ -7,6 +7,11 @@ Godot. Multiplayer Battle is the first end-to-end target.
 
 ## Project status
 
+The headless workflow edits and exports a Native Battle scene. The staged
+revision 1 export passed G1. Warband has yet to load that export for G2.
+See the [roadmap](docs/roadmap.md) for the work needed to reach G2 and the
+first playable milestone at G4.
+
 The [Linux compatibility fixture](docs/design/community-godot-mcp-adapter.md#reproduce-the-linux-run)
 checks three community MCP bridges, including recovery after an unsaved
 move. It compares standalone exports and reads the IvanMurzak release over
@@ -25,8 +30,10 @@ isolated prefix and records environment observations. An isolated no-steam
 WSE2 run reached `Starting map multi_scene_1 in mode multiplayer_bt` and bound
 UDP 7240 under wined3d software rendering; see
 [the no-steam probe record](docs/design/wine-no-steam-probe.md). Its current
-runs do not satisfy G1 to G5. IvanMurzak/Godot-MCP is the selected primary
-community dependency per ADR 0004. The standalone editor remains in design.
+runs are environment probes. The [standard Wine replay](docs/design/wine-acceptance-replay.md)
+passed offline checks for all four profiles with synthetic records. A real
+positive record in that format is pending. ADR 0004 selects
+IvanMurzak/Godot-MCP as the primary community dependency. The standalone editor remains in design.
 
 The SCO golden-sample probe parses and serializes the Native
 `scn_multi_scene_1.sco` file with pure C# and verifies a byte-identical
@@ -41,8 +48,18 @@ golden-sample summary is
 [docs/evidence/sco-golden-sample.json](docs/evidence/sco-golden-sample.json).
 
 Read the [product scope](docs/product-scope.md),
+[architecture overview](docs/design/architecture.md),
 [glossary](GLOSSARY.md), and [ADR 0001](docs/adr/0001-ai-first-warband-scene-editor.md)
 before making implementation decisions.
+
+The [borrowing plan](docs/design/oh-my-scene-borrowing.md) and
+[Warband map-making notes](docs/design/warband-map-making-notes.md) record
+which domain semantics are borrowed from `oh-my-scene` and how they map into
+the C# core. [ADR 0005](docs/adr/0005-borrow-oh-my-scene-capabilities.md)
+fixes the borrowing boundary and
+[ADR 0006](docs/adr/0006-keep-csharp-map-core.md) keeps the C# core unless
+profiling proves a native hotspot. The parallel S0–S3 capability track in
+[the roadmap](docs/roadmap.md) grants no G1–G5 credit.
 
 ## Edit a scene without Godot
 
