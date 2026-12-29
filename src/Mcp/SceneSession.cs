@@ -43,6 +43,8 @@ if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project);
                 return ReadResources(args);
             case "mesh":
                 return ReadMesh(args);
+            case "resume":
+                return Resume(args.Identifier("savepoint_id"), args.Revision());
         }
 
         var revision = args.Revision();
@@ -78,6 +80,8 @@ if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project);
                 return Close(project.Undo(revision));
             case "redo":
                 return Close(project.Redo(revision));
+            case "savepoint":
+                return Savepoint(revision, args.Identifier("object_id"), args.Position());
             case "export":
                 return exporter.Publish(revision);
             default:
@@ -340,6 +344,38 @@ if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project);
             transaction.Dispose();
             throw;
         }
+    }
+
+    private object Resume(Guid savepoint, long revision)
+    {
+        var transaction = project.Resume(savepoint, revision);
+        try
+        {
+            var candidate = transaction.Candidate;
+            return new
+            {
+                savepoint_id = savepoint, revision = candidate.Revision,
+                content_hash = candidate.ContentHash, validation = candidate.Validation,
+                object_count = candidate.Objects.Length,
+            };
+        }
+        finally { transaction.Dispose(); }
+    }
+
+    private object Savepoint(long revision, Guid objectId, NativePosition position)
+    {
+        var scene = project.Read(revision);
+        var match = scene.Objects.FirstOrDefault(o => o.Id == objectId)
+            ?? throw new ToolFailure("unknown_object");
+        if (match.Kind != ObjectKind.Prop) throw new ToolFailure("invalid_operation");
+        var id = project.Savepoint(revision, new PropMove(objectId, position));
+        var candidate = project.Read(revision);
+        return new
+        {
+            savepoint_id = id, revision = candidate.Revision,
+            content_hash = candidate.ContentHash, validation = candidate.Validation,
+            object_count = candidate.Objects.Length,
+        };
     }
 
     private object Close(SceneSnapshot committed)

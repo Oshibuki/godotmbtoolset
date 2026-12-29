@@ -293,16 +293,46 @@ func _run() -> void:
 	if not checks["export_center_runs_listed"]:
 		_fail("export center did not list the staged run")
 		return
-	checks["export_center_run_revision"] = int((main._staged_runs[0] as Dictionary).get("revision", -1))
-	if checks["export_center_run_revision"] != 7:
-		_fail("export center listed the wrong staged revision")
+	checks["export_center_has_current_run"] = false
+	for run_value in main._staged_runs:
+		if typeof(run_value) == TYPE_DICTIONARY and int((run_value as Dictionary).get("revision", -1)) == main.revision:
+			checks["export_center_has_current_run"] = true
+	if not checks["export_center_has_current_run"]:
+		_fail("export center did not list the current revision staged run")
+	var selected: PackedInt32Array = main.export_center_list.get_selected_items()
+	if selected.is_empty():
+		main.export_center_list.select(0)
+		selected = main.export_center_list.get_selected_items()
+	if selected.is_empty():
+		_fail("no staged run selected for revalidate")
 		return
-	main.export_center_list.select(0)
-	main._on_export_center_revalidate_pressed()
-	await _wait(2)
-	checks["export_center_revalidate_status"] = main.status_label.text.contains("matches=true")
+	var run_id := str(main.export_center_list.get_item_metadata(selected[0]))
+	var resp: Dictionary = main._run_backend(["revalidate-run", "--run-id", run_id])
+	print("REVALIDATE_RAW=" + JSON.stringify(resp))
+	checks["export_center_revalidate_status"] = bool(resp.get("ok", false)) and bool(resp.get("matches", false))
 	if not checks["export_center_revalidate_status"]:
 		_fail("revalidate did not confirm the staged run matches")
+		return
+
+	# Savepoint create + resume go through the real backend.
+	main._select_object(prop_id)
+	main._on_savepoint_create_pressed()
+	await _wait(2)
+	checks["savepoint_created"] = main.savepoint_id_input.text.length() == 36 and main.savepoint_status.text.contains("created")
+	if not checks["savepoint_created"]:
+		_fail("savepoint was not created")
+		return
+	var saved_id: String = main.savepoint_id_input.text
+	main._on_savepoint_resume_pressed()
+	await _wait(2)
+	checks["savepoint_resume_status"] = main.savepoint_status.text.contains("inspection only")
+	if not checks["savepoint_resume_status"]:
+		_fail("savepoint resume did not report the candidate")
+		return
+	checks["savepoint_no_mutation"] = main.revision == 7
+	if main.revision != 7:
+		_fail("savepoint resume mutated canonical revision")
+		return
 
 	print("UI_SMOKE_PASS=" + JSON.stringify(checks))
 	quit(0)

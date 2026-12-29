@@ -1413,6 +1413,13 @@ def main():
         assert reverted["revision"] == 6 and reverted["content_hash"] == four["content_hash"]
         redone2 = server.write("redo", 6)
         assert redone2["revision"] == 7 and redone2["content_hash"] == one["content_hash"]
+        # Savepoint create + resume (read-only candidate) through the real MCP seam.
+        prop_now = server.call("read_objects", object_ids=[prop["id"]], expected_revision=7)["objects"][0]
+        point = server.call("savepoint", session_id=server.owner, expected_revision=7,
+                           object_id=prop["id"], position=prop_now["position"])
+        assert point["savepoint_id"] and point["content_hash"] == server.call("read")["content_hash"]
+        resumed = server.call("resume", expected_revision=7, savepoint_id=point["savepoint_id"])
+        assert resumed["savepoint_id"] == point["savepoint_id"] and resumed["object_count"] == 624
     print(json.dumps({
         "schemaVersion": 1,
         "issue": 12,

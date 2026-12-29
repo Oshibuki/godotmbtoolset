@@ -115,6 +115,17 @@ public sealed class MapProject
         return Publish(state, candidate, moves, null);
     }
 
+    public Guid Savepoint(long expectedRevision, PropMove move)
+    {
+        using var writer = store.LockWriter();
+        var state = Load(expectedRevision);
+        var candidate = Model.Apply(state.Scene, [move]);
+        var point = new Checkpoint(Guid.NewGuid(), Guid.NewGuid(), state.Scene.Revision,
+            candidate.ContentHash, [move]);
+        store.Publish(state.Journal with { Savepoints = state.Journal.Savepoints.Add(point) });
+        return point.Id;
+    }
+
     internal SceneSnapshot Preview(SceneTransaction tx, PropMove move)
     {
         Check(tx);

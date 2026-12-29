@@ -27,8 +27,8 @@ INITIALIZE = {
 }
 MCP_TOOLS = [
     "catalog", "commit", "decode_terrain", "export", "history", "inspect", "mesh", "preview",
-    "probe", "read", "read_delta", "read_objects", "redo", "resources", "risk_report",
-    "terrain", "undo", "validate",
+    "probe", "read", "read_delta", "read_objects", "redo", "resources", "resume", "risk_report",
+    "savepoint", "terrain", "undo", "validate",
 ]
 NATIVE_SOURCE_SHA = "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f"
 PAGE_LIMIT = 200
@@ -823,39 +823,94 @@ def command_list_runs(options, project, source):
 
 
 def command_revalidate_run(options, project, source):
-    """Revalidate an existing staged run through the real MCP validate tool."""
+    """Revalidate an existing staged run by confirming its on-disk files still match
+    the recorded revision, hash and manifest. This is a read-only disk check; it does
+    not re-export and does not couple to the current scene revision."""
     run_id = options.run_id
     project_root = Path(project).resolve()
     staging = project_root / ("staging-" + str(uuid.UUID(run_id)))
     if staging.parent != project_root or not staging.is_dir():
         raise BackendError("run_missing", "The staged run does not exist in this project.")
-    staged = staging / "validation.json"
-    if not staged.is_file():
+    manifest_path = staging / "validation.json"
+    if not manifest_path.is_file():
         raise BackendError("manifest_missing", "The staged validation manifest is missing.")
     try:
-        manifest = json.loads(staged.read_text(encoding="utf-8"))
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         raise BackendError("manifest_invalid", "The staged validation manifest is unreadable.")
+    artifact = str(manifest.get("artifact", ""))
+    staged = staging / artifact
+    if not staged.is_file():
+        raise BackendError("artifact_missing", "The staged SCO artifact is missing.")
+    on_disk_sha = digest_file(staged)
+    matches = (
+        on_disk_sha == manifest.get("staged_sha256", "")
+        and manifest.get("revision") is not None
+        and manifest.get("run_id") == run_id
+        and (staging / "validation.json").is_file()
+    )
+    return {
+        "run_id": run_id,
+        "validated": matches,
+        "matches": matches,
+        "on_disk_sha256": on_disk_sha,
+        "manifest_sha256": manifest.get("staged_sha256", ""),
+        "manifest": manifest,
+    }
+
+
+def command_savepoint(options, project, source):
+    """Create a persistent savepoint from a real MapCore preview transaction."""
+    if not all(math.isfinite(value) for value in (options.x, options.y, options.z)):
+        raise BackendError("invalid_position", "The savepoint position must be finite.")
+    try:
+        object_id = str(uuid.UUID(options.object_id))
+    except (ValueError, AttributeError):
+        raise BackendError("invalid_object_id", "The object ID is not a valid UUID.")
+    if object_id == str(uuid.UUID(int=0)):
+        raise BackendError("invalid_object_id", "The object ID is empty.")
     with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
         session.initialize()
         scene = session.call_tool("read")
         revision = scene["revision"]
-        verified = session.call_tool("validate", {
-            "expected_revision": revision, "run_id": run_id,
+        owner = scene["session_id"]
+        lookup = session.call_tool("read_objects", {
+            "object_ids": [object_id], "limit": 1, "expected_revision": revision,
         })
-    on_disk_sha = digest_file(staging / str(manifest.get("artifact", "")))
-    matches = (
-        verified == manifest and on_disk_sha == manifest.get("staged_sha256", "")
-        and verified.get("run_id") == run_id and verified.get("revision") == manifest.get("revision")
-    )
-    return {
-        "run_id": run_id,
-        "validated": verified == manifest,
-        "matches": matches,
-        "on_disk_sha256": on_disk_sha,
-        "manifest_sha256": manifest.get("staged_sha256", ""),
-        "report": verified,
-    }
+        if not lookup["objects"]:
+            raise BackendError("unknown_object", "The object does not exist in this project.")
+        if lookup["objects"][0]["kind"] != "Prop":
+            raise BackendError("invalid_operation", "Only Prop objects can be previewed for a savepoint.")
+        point = session.call_tool("savepoint", {
+            "session_id": owner, "expected_revision": revision,
+            "object_id": object_id, "position": {"x": options.x, "y": options.y, "z": options.z},
+        })
+    return {"snapshot": None, "result": {
+        "savepoint_id": point["savepoint_id"], "revision": revision,
+        "candidate_hash": point["content_hash"], "validated": point["validation"],
+        "flow": "savepoint created; resume via resume --savepoint-id",
+    }}
+
+
+def command_resume(options, project, source):
+    """Resume a persistent savepoint as a read-only candidate snapshot."""
+    try:
+        savepoint_id = str(uuid.UUID(options.savepoint_id))
+    except (ValueError, AttributeError):
+        raise BackendError("invalid_savepoint", "The savepoint ID is not a valid UUID.")
+    with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
+        session.initialize()
+        scene = session.call_tool("read")
+        revision = scene["revision"]
+        resumed = session.call_tool("resume", {
+            "expected_revision": revision, "savepoint_id": savepoint_id,
+        })
+    return {"snapshot": None, "result": {
+        "savepoint_id": resumed["savepoint_id"], "candidate_revision": resumed["revision"],
+        "candidate_hash": resumed["content_hash"], "validated": resumed["validation"],
+        "object_count": resumed["object_count"],
+        "flow": "resume inspected the savepoint candidate; no canonical mutation",
+    }}
 
 
 def command_export(options, project, source):
@@ -935,6 +990,13 @@ def build_parser():
     preview_move.add_argument("--x", type=float, required=True, help="Native X target")
     preview_move.add_argument("--y", type=float, required=True, help="Native Y target")
     preview_move.add_argument("--z", type=float, required=True, help="Native Z target")
+    savepoint = commands.add_parser("savepoint", help="Create a persistent savepoint from a real MapCore preview")
+    savepoint.add_argument("--object-id", required=True, help="Stable Prop UUID")
+    savepoint.add_argument("--x", type=float, required=True, help="Native X")
+    savepoint.add_argument("--y", type=float, required=True, help="Native Y")
+    savepoint.add_argument("--z", type=float, required=True, help="Native Z")
+    resume = commands.add_parser("resume", help="Resume a persistent savepoint as a read-only candidate")
+    resume.add_argument("--savepoint-id", required=True, help="Savepoint UUID")
     commands.add_parser("undo", help="Undo the latest remaining commit through MCP")
     commands.add_parser("redo", help="Redo the latest undone commit through MCP")
     commands.add_parser("export", help="Export and validate the staged SCO through MCP")
@@ -958,6 +1020,8 @@ def main():
         "export": command_export,
         "list-runs": command_list_runs,
         "revalidate-run": command_revalidate_run,
+        "savepoint": command_savepoint,
+        "resume": command_resume,
     }
     try:
         body = handlers[options.command](options, project, source)

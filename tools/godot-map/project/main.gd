@@ -192,6 +192,8 @@ var history_list: ItemList
 var history_summary: Label
 var export_center_list: ItemList
 var export_center_summary: Label
+var savepoint_id_input: LineEdit
+var savepoint_status: Label
 var _staged_runs: Array = []
 var status_label: Label
 var export_label: Label
@@ -604,6 +606,7 @@ func _build_side_panel(body: HBoxContainer) -> void:
 	_build_edit_section(col)
 	_build_status_section(col)
 	_build_export_center_section(col)
+	_build_savepoint_section(col)
 
 
 func _build_banner(parent: VBoxContainer) -> void:
@@ -1188,6 +1191,84 @@ func _build_export_center_section(parent: VBoxContainer) -> void:
 	_staged_runs = []
 
 
+func _build_savepoint_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("SAVEPOINTS  (create / resume)", C_CYAN))
+	var card := _panel(Color("#0b1622"), Color("#2a425a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	var create_row := HBoxContainer.new()
+	create_row.add_theme_constant_override("separation", 8)
+	col.add_child(create_row)
+	var create_button := _button("Create savepoint (selected Prop)", Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
+	create_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	create_button.pressed.connect(_on_savepoint_create_pressed)
+	create_row.add_child(create_button)
+	savepoint_status = _wrap_label("No savepoints yet.", 11, C_MUTED, true)
+	col.add_child(savepoint_status)
+	var resume_row := HBoxContainer.new()
+	resume_row.add_theme_constant_override("separation", 8)
+	col.add_child(resume_row)
+	var resume_caption := _label("Resume savepoint ID:", 11, C_MUTED)
+	resume_caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	resume_row.add_child(resume_caption)
+	savepoint_id_input = LineEdit.new()
+	savepoint_id_input.placeholder_text = "paste savepoint UUID"
+	savepoint_id_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	resume_row.add_child(savepoint_id_input)
+	var resume_button := _button("Resume", Color("#3a2a12"), Color("#5a4322"), C_TEXT, Color("#6d5326"))
+	resume_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	resume_button.pressed.connect(_on_savepoint_resume_pressed)
+	resume_row.add_child(resume_button)
+
+
+func _on_savepoint_create_pressed() -> void:
+	if selected_object.is_empty() or str(selected_object.get("kind", "")) != "Prop":
+		_set_status("Create savepoint: select a Prop first.", C_ORANGE)
+		return
+	var pos: Dictionary = selected_object.get("position", {})
+	_set_status("Creating savepoint for %s at (%s, %s, %s)..." % [
+		selected_id.substr(0, 8), pos.get("x", ""), pos.get("y", ""), pos.get("z", "")], C_MUTED)
+	var response := _run_backend([
+		"savepoint", "--object-id", selected_id,
+		"--x", "%.6f" % float(pos.get("x", 0.0)),
+		"--y", "%.6f" % float(pos.get("y", 0.0)),
+		"--z", "%.6f" % float(pos.get("z", 0.0)),
+	])
+	if response.get("ok", false) != true:
+		savepoint_status.text = _friendly_error(response)
+		savepoint_status.add_theme_color_override("font_color", C_RED)
+		return
+	var result: Dictionary = response.get("result", {}) if typeof(response.get("result", {})) == TYPE_DICTIONARY else {}
+	var id := str(result.get("savepoint_id", ""))
+	if savepoint_id_input != null:
+		savepoint_id_input.text = id
+	savepoint_status.text = "Savepoint %s created at revision %s (hash %s). Paste its ID to resume." % [
+		id.substr(0, 8), result.get("revision", "?"), str(result.get("candidate_hash", "")).substr(0, 12)]
+	savepoint_status.add_theme_color_override("font_color", C_GREEN)
+	_set_status("Savepoint created: %s | revision %s | no canonical mutation yet." % [id.substr(0, 8), result.get("revision", "?")], C_GREEN)
+
+
+func _on_savepoint_resume_pressed() -> void:
+	if savepoint_id_input == null or savepoint_id_input.text.strip_edges() == "":
+		_set_status("Resume: paste a savepoint ID first.", C_ORANGE)
+		return
+	_set_status("Resuming savepoint %s..." % savepoint_id_input.text.strip_edges(), C_MUTED)
+	var response := _run_backend(["resume", "--savepoint-id", savepoint_id_input.text.strip_edges()])
+	if response.get("ok", false) != true:
+		savepoint_status.text = _friendly_error(response)
+		savepoint_status.add_theme_color_override("font_color", C_RED)
+		return
+	var result: Dictionary = response.get("result", {}) if typeof(response.get("result", {})) == TYPE_DICTIONARY else {}
+	savepoint_status.text = "Resumed savepoint %s | candidate rev %s | hash %s | objects %s | inspection only, no canonical mutation." % [
+		str(result.get("savepoint_id", "")).substr(0, 8), result.get("candidate_revision", "?"),
+		str(result.get("candidate_hash", "")).substr(0, 12), result.get("object_count", "?")]
+	savepoint_status.add_theme_color_override("font_color", C_ACCENT)
+	_set_status("Resume inspected the savepoint candidate; canonical state unchanged (revision %d)." % revision, C_MUTED)
+
+
 # ---------------------------------------------------------------------------
 # Snapshot ingestion
 
@@ -1592,11 +1673,10 @@ func _on_export_center_revalidate_pressed() -> void:
 	if response.get("ok", false) != true:
 		_set_status(_friendly_error(response), C_RED)
 		return
-	var result: Dictionary = response.get("result", {}) if typeof(response.get("result", {})) == TYPE_DICTIONARY else {}
-	var matches := bool(result.get("matches", false))
+	var matches := bool(response.get("matches", false))
 	_set_status(
 		"Revalidate run %s: matches=%s | on-disk sha %s..." % [
-			run_id, _bool_text(matches), str(result.get("on_disk_sha256", "")).substr(0, 12)],
+			run_id, _bool_text(matches), str(response.get("on_disk_sha256", "")).substr(0, 12)],
 		C_GREEN if matches else C_RED)
 
 
