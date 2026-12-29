@@ -454,5 +454,19 @@ func _run() -> void:
 		_fail("AI approve did not commit through MCP")
 		return
 
+	# Evidence dashboard: reads G1-G5 status from docs/evidence (read-only).
+	checks["evidence_gates_listed"] = main.evidence_gates_list.item_count >= 1
+	if not checks["evidence_gates_listed"]:
+		_fail("evidence dashboard did not list G1-G5 gates")
+		return
+	checks["evidence_summary_has_status"] = main.evidence_summary.text.contains("PASS") or main.evidence_summary.text.contains("NOT VERIFIED")
+
+	# Test launcher: shows the test script path.
+	main._on_test_launch_pressed()
+	checks["test_launcher_shows_path"] = main.test_launcher_status.text.contains("Test flow script")
+	if not checks["test_launcher_shows_path"]:
+		_fail("test launcher did not show the script path")
+		return
+
 	print("UI_SMOKE_PASS=" + JSON.stringify(checks))
 	quit(0)

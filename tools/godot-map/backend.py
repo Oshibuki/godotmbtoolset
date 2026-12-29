@@ -916,6 +916,39 @@ def command_recent(_options, _project, _source):
     return {"recent": entries, "registry": str(path)}
 
 
+def command_evidence_dashboard(_options, _project, _source):
+    """Read G1-G5 evidence status from docs/evidence/*.json (read-only)."""
+    import glob as globmod
+    evidence_dir = Path(__file__).resolve().parent.parent.parent / "docs" / "evidence"
+    gates = {}
+    for fname in ["g2-staged-battle-load.json", "g3-battle-and-both-teams.json",
+                  "g3-battle-spawn-diagnostic.json", "wine-acceptance-replay.json",
+                  "wine-no-steam-probe.json", "wine-profiles.json"]:
+        fpath = evidence_dir / fname
+        if not fpath.is_file():
+            continue
+        try:
+            data = json.loads(fpath.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        gate = data.get("gate", "")
+        result = data.get("result", "")
+        if not gate and isinstance(data.get("gates"), dict):
+            for gk, gv in data["gates"].items():
+                gates[gk] = str(gv)
+        elif gate:
+            gates[gate] = str(result)
+    # Always include G1 (export reparse) from mcp-export evidence.
+    mcp_export = evidence_dir / "mcp-export.json"
+    if mcp_export.is_file():
+        try:
+            d = json.loads(mcp_export.read_text(encoding="utf-8"))
+            gates.setdefault("G1_reparse_exported_files", "PASS" if d.get("gates", {}).get("G1") == "PASS" else "NOT VERIFIED")
+        except (OSError, json.JSONDecodeError):
+            pass
+    return {"gates": gates, "evidence_dir": str(evidence_dir)}
+
+
 def command_list_savepoints(options, project, source):
     """List persistent savepoints recorded in the journal (read-only)."""
     with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
@@ -1050,6 +1083,7 @@ def build_parser():
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
     commands.add_parser("init", help="Create a fresh random project via MCP --import and fetch the full snapshot")
     commands.add_parser("snapshot", help="Read a bounded, paginated snapshot in a fresh MCP session")
+    commands.add_parser("evidence-dashboard", help="Read G1-G5 evidence status from docs/evidence (read-only)")
     commands.add_parser("list-savepoints", help="List persistent savepoints in the journal (read-only)")
     commands.add_parser("recent", help="List recent private MapCore project directories (read-only)")
     commands.add_parser("import", help="Create a fresh private project from a chosen source SCO")
@@ -1096,6 +1130,7 @@ def main():
         "savepoint": command_savepoint,
         "resume": command_resume,
         "list-savepoints": command_list_savepoints,
+        "evidence-dashboard": command_evidence_dashboard,
         "import": command_import,
         "recent": command_recent,
     }

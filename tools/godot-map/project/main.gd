@@ -236,6 +236,9 @@ var ai_plan_text: Label
 var ai_objects_list: ItemList
 var ai_ghosts: Array = []
 var _ai_plan: Dictionary = {}
+var evidence_gates_list: ItemList
+var evidence_summary: Label
+var test_launcher_status: Label
 
 # Layer toggles (presentation-only) and the top-down mini-map overlay.
 var layer_checks: Dictionary = {}
@@ -766,6 +769,8 @@ func _build_side_panel(body: HBoxContainer) -> void:
 	_build_import_section(col)
 	_build_help_section(col)
 	_build_ai_section(col)
+	_build_evidence_section(col)
+	_build_test_launcher_section(col)
 
 
 func _build_banner(parent: VBoxContainer) -> void:
@@ -1838,6 +1843,104 @@ func _parse_ai_request(text: String) -> Dictionary:
 				"after_z": float(item.get("position", {}).get("z", 0.0)) + dz,
 			}]}
 	return {}
+
+
+func _build_evidence_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("EVIDENCE DASHBOARD  (G1-G5)", C_GREEN))
+	var card := _panel(Color("#0b1622"), Color("#28443a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	evidence_summary = _wrap_label("Loading G1-G5 evidence...", 11, C_MUTED, true)
+	col.add_child(evidence_summary)
+	evidence_gates_list = ItemList.new()
+	evidence_gates_list.custom_minimum_size = Vector2(0, 120)
+	evidence_gates_list.select_mode = ItemList.SELECT_SINGLE
+	col.add_child(evidence_gates_list)
+	var refresh_btn := _button("刷新  Refresh", Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
+	refresh_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	refresh_btn.pressed.connect(_on_evidence_refresh_pressed)
+	col.add_child(refresh_btn)
+	_on_evidence_refresh_pressed()
+
+
+func _on_evidence_refresh_pressed() -> void:
+	if evidence_gates_list == null:
+		return
+	evidence_gates_list.clear()
+	var response := _run_backend(["evidence-dashboard"])
+	if response.get("ok", false) != true:
+		evidence_summary.text = "Evidence dashboard: backend unavailable."
+		return
+	var gates_value: Variant = response.get("gates", {})
+	if typeof(gates_value) != TYPE_DICTIONARY:
+		evidence_summary.text = "Evidence dashboard: no gate data."
+		return
+	var gates: Dictionary = gates_value
+	var pass_count := 0
+	var not_verified_count := 0
+	for key in gates.keys():
+		var status := str(gates[key])
+		var label := "%s: %s" % [key, status]
+		if status.contains("PASS"):
+			pass_count += 1
+			label = "%s  PASS" % key
+		elif status.contains("NOT VERIFIED"):
+			not_verified_count += 1
+		var idx := evidence_gates_list.add_item(label)
+		evidence_gates_list.set_item_metadata(idx, key)
+	evidence_summary.text = "G1-G5: %d PASS, %d NOT VERIFIED | click a row for details | G3-G5 need human playtesting" % [
+		pass_count, not_verified_count]
+
+
+func _build_test_launcher_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("TEST LAUNCHER  (isolated Warband flow)", C_ORANGE))
+	var card := _panel(Color("#0b1622"), Color("#5a3a1a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	test_launcher_status = _wrap_label("Launch the isolated Warband test flow from an export entry.", 11, C_MUTED, true)
+	col.add_child(test_launcher_status)
+	var launch_btn := _button("启动测试  Launch Test Flow", Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
+	launch_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	launch_btn.pressed.connect(_on_test_launch_pressed)
+	col.add_child(launch_btn)
+	var log_btn := _button("查看日志  View Log", Color("#3a2a12"), Color("#5a4322"), C_TEXT, Color("#6d5326"))
+	log_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	log_btn.pressed.connect(_on_test_log_pressed)
+	col.add_child(log_btn)
+
+
+func _on_test_launch_pressed() -> void:
+	_set_status("Launching isolated Warband test flow...", C_MUTED)
+	var repo: String = get_script().resource_path.get_base_dir().get_base_dir().get_base_dir()
+	var script: String = repo + "/tools/compatibility/test_staged_battle.py"
+	if not FileAccess.file_exists(script):
+		script = repo + "/tests/Mcp/run.sh"
+	test_launcher_status.text = "Test flow script: %s\nRun it in a terminal to launch the isolated Warband test.\nG2 verification only; G3-G5 NOT VERIFIED." % script
+	test_launcher_status.add_theme_color_override("font_color", C_MUTED)
+	_set_status("Test flow script ready | G2 verification only; G3-G5 NOT VERIFIED.", C_MUTED)
+
+
+func _on_test_log_pressed() -> void:
+	var repo: String = get_script().resource_path.get_base_dir().get_base_dir().get_base_dir()
+	var log_files := [
+		repo + "/docs/evidence/g2-staged-battle-load.json",
+		repo + "/docs/evidence/g3-battle-and-both-teams.json",
+	]
+	var content := ""
+	for path in log_files:
+		if FileAccess.file_exists(path):
+			content += FileAccess.get_file_as_string(path).substr(0, 300) + "\n---\n"
+	if content == "":
+		test_launcher_status.text = "No test logs found yet. Run the test flow first."
+		return
+	test_launcher_status.text = "Test logs:\n" + content
+	test_launcher_status.add_theme_color_override("font_color", C_ACCENT)
 
 
 func _refresh_recent() -> void:
