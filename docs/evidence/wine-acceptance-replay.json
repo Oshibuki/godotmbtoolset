@@ -1,0 +1,29 @@
+{
+  "issue": 4,
+  "real_run": false,
+  "source": "synthetic wine_acceptance.capture with mocked external operations",
+  "profiles": ["native", "wse2", "dedicated", "dedicated_x64"],
+  "command": "python3 -B -m unittest discover -s tools/compatibility -p test_wine_acceptance.py -v",
+  "offline_result": "PASS",
+  "cli": {
+    "valid_capture": "JSON report",
+    "empty_process_list": "nonzero exit and empty stdout"
+  },
+  "rejected": [
+    "missing manifest fields, incorrect runner, schema, profile or launch metadata",
+    "missing, invalid or repeated process, wrong image",
+    "invalid hash format, DLL inventory or inconsistent no-steam marker",
+    "changed isolation, prefix, gate or probe claims",
+    "missing, changed, extra or symlinked evidence",
+    "rehashed engine, window or UDP files inconsistent with observations",
+    "incorrect config path or digest, missing or rehashed modified server.ini or Native.txt on both servers"
+  ],
+  "live_replay": "BLOCKED",
+  "gates": {
+    "G1": "NOT VERIFIED",
+    "G2": "NOT VERIFIED",
+    "G3": "NOT VERIFIED",
+    "G4": "NOT VERIFIED",
+    "G5": "NOT VERIFIED"
+  }
+}

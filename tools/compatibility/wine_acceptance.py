@@ -204,20 +204,23 @@ def game_digest(path):
     return digest(path)
 
 
+STEAM_DLL = re.compile(
+    r"steam_api(?:64)?\.dll(?:\.(?:bak|backup|orig|original|old|steam))?", re.I | re.ASCII
+)
+
+
 def steam_dlls():
-    hashes = {}
-    for path in GAME_ROOT.iterdir():
-        if re.fullmatch(
-            r"steam_api(?:64)?\.dll(?:\.(?:bak|backup|orig|original|old|steam))?",
-            path.name, re.I,
-        ):
-            hashes[path.name] = game_digest(path)
+    hashes = {p.name: game_digest(p) for p in GAME_ROOT.iterdir() if STEAM_DLL.fullmatch(p.name)}
+    return {"sha256": hashes, "no_steam": steam_marker(hashes)}
+
+
+def steam_marker(hashes):
     by_name = {name.lower(): value for name, value in hashes.items()}
     differs = any(
         name.count(".") == 2 and by_name.get(name.rsplit(".", 1)[0], value) != value
         for name, value in by_name.items()
     )
-    return {"sha256": hashes, "no_steam": "possible" if differs else "unknown"}
+    return "possible" if differs else "unknown"
 
 
 def capture(profile):
@@ -326,59 +329,136 @@ def capture(profile):
     (out / "manifest.json").write_text(json.dumps(run, indent=2) + "\n")
 
 
+def valid_digest(value):
+    return isinstance(value, str) and re.fullmatch("[0-9a-f]{64}", value) is not None
+
+
+def check_manifest(run, profile, spec):
+    if not isinstance(run, dict):
+        raise ValueError("invalid manifest")
+    argv = run.get("argv")
+    if (
+        not isinstance(argv, list) or not argv
+        or not isinstance(argv[0], str) or not Path(argv[0]).is_absolute()
+    ):
+        raise ValueError("invalid argv")
+    expected = {
+        "runner": "wine_acceptance",
+        "schema_version": 1,
+        "profile": profile,
+        "command": spec.command,
+        "argv": [argv[0], str(GAME_ROOT / spec.executable), *spec.args],
+        "cwd": str(spec.cwd),
+        "executable": spec.executable,
+        "scene": str(SCENE),
+        "prefix": {
+            "source": "fresh-wineboot", "path": str(PROBE_HOME / "prefix"),
+            "arch": "win64", "command": [argv[0], "wineboot", "-i"],
+        },
+        "interfaces": ["lo"],
+        "isolation": {
+            "network": "loopback-only", "game_dir": "read-only-bind", "logs": "private-bind",
+            "libgl_always_software": "1", "xvfb": "1024x768x24 -nolisten tcp",
+        },
+        "gates": unverified_gates(),
+    }
+    for name, value in expected.items():
+        if type(run.get(name)) is not type(value) or run[name] != value:
+            raise ValueError(f"unexpected {name}")
+    if not isinstance(run.get("wine"), str) or not run["wine"].startswith("wine-"):
+        raise ValueError("invalid wine version")
+    for name in ("scene_sha256", "executable_sha256", "wine_sha256"):
+        if not valid_digest(run.get(name)):
+            raise ValueError(name)
+    dlls = run.get("steam_dlls")
+    hashes = dlls.get("sha256") if isinstance(dlls, dict) else None
+    if (
+        not isinstance(hashes, dict)
+        or any(not STEAM_DLL.fullmatch(k) or not valid_digest(v) for k, v in hashes.items())
+        or len({k.lower() for k in hashes}) != len(hashes)
+        or dlls.get("no_steam") != steam_marker(hashes)
+    ):
+        raise ValueError("invalid steam_dlls")
+    if "launcher_exit" not in run or type(run["launcher_exit"]) not in (int, type(None)):
+        raise ValueError("invalid launcher_exit")
+    processes = run.get("processes")
+    if not isinstance(processes, list) or not processes:
+        raise ValueError("missing process")
+    seen = set()
+    for process in processes:
+        pid = process.get("pid") if isinstance(process, dict) else None
+        if type(pid) is not int or pid <= 1 or pid in seen:
+            raise ValueError("invalid process pid")
+        image = process.get("image")
+        if not isinstance(image, str) or re.split(r"[\\/]", image)[-1].lower() != spec.executable:
+            raise ValueError("wrong process image")
+        seen.add(pid)
+
+
+def check_files(directory, out, run, spec):
+    files = run.get("files")
+    required = {"screen.png", "windows.txt", "udp.txt", "engine.txt", "wine.txt"}
+    if not isinstance(files, dict) or set(files) not in (required, required | {"stored_engine.txt"}):
+        raise ValueError("unexpected files list")
+    for name, checksum in files.items():
+        path = out / name
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f"missing evidence: {name}")
+        if checksum != digest(path):
+            raise ValueError(f"changed evidence: {name}")
+    if {p.name for p in out.iterdir()} != set(files) | {"manifest.json"}:
+        raise ValueError("unexpected evidence files")
+    config = {}
+    work = directory / "work"
+    for name, text in spec.configs:
+        path = work / name
+        if work.is_symlink() or path.is_symlink() or not path.is_file() or path.read_bytes() != text.encode():
+            raise ValueError(f"unexpected config: {name}")
+        config[name] = {"path": str(spec.cwd / name), "sha256": sha256(text.encode()).hexdigest()}
+    if run.get("config") != config:
+        raise ValueError("unexpected config manifest")
+
+
 def verify(directory, profile):
     out = directory / "evidence"
-    run = json.loads((out / "manifest.json").read_text())
+    manifest = out / "manifest.json"
+    if out.is_symlink() or manifest.is_symlink() or not manifest.is_file():
+        raise ValueError("missing evidence manifest")
+    run = json.loads(manifest.read_text())
+    if profile not in PROFILES:
+        raise ValueError("unknown profile")
     spec = PROFILES[profile]
-    command = spec.command
-    if (
-        run["profile"] != profile
-        or run["command"] != command
-        or run["interfaces"] != ["lo"]
-        or run["scene"] != str(SCENE)
-        or not run["wine"].startswith("wine-")
-    ):
-        raise ValueError("wrong profile, command, isolation or scene")
-    for name in ("scene_sha256", "executable_sha256"):
-        if not re.fullmatch("[0-9a-f]{64}", run[name]):
-            raise ValueError(name)
-    for name in ("screen.png", "windows.txt", "udp.txt", "engine.txt", "stored_engine.txt", "wine.txt"):
-        if not (out / name).is_file():
-            if name == "stored_engine.txt":
-                continue
-            raise ValueError(f"missing evidence: {name}")
-        if run["files"][name] != digest(out / name):
-            raise ValueError(f"changed evidence: {name}")
+    check_manifest(run, profile, spec)
+    check_files(directory, out, run, spec)
     with Image.open(out / "screen.png", formats=["PNG"]) as screen:
-        screen.load()
         if screen.size != (1024, 768):
             raise ValueError("unexpected Xvfb size")
+        screen.load()
         blank = screen.convert("RGB").getcolors(1) is not None
-    processes = run.get("processes", [])
-    if any(
-        process["pid"] <= 1
-        or re.split(r"[\\/]", process["image"])[-1].lower() != command[0]
-        for process in processes
+    windows = run.get("windows")
+    titles = windows.get("titles") if isinstance(windows, dict) else None
+    if (
+        not isinstance(titles, list)
+        or any(not isinstance(title, str) or "\n" in title or "\r" in title for title in titles)
+        or not valid_digest(windows.get("raw_sha256"))
+        or (out / "windows.txt").read_bytes() != ("\n".join(titles) + "\n").encode()
     ):
-        raise ValueError("wrong process")
-    if spec.configs:
-        server = (directory / "work" / "server.ini").read_text()
-        if any(
-            required not in server
-            for required in ("bLoopbackServer=true", "sServerAddress=127.0.0.1", "iServerPort=7240")
-        ):
-            raise ValueError("unexpected server isolation config")
-        if (directory / "work" / "Native.txt").read_text() != BATTLE:
-            raise ValueError("unexpected Native.txt")
+        raise ValueError("invalid windows evidence")
     engine = (out / "engine.txt").read_text(errors="replace")
     bindings = []
     for line in (out / "udp.txt").read_text().splitlines()[1:]:
         fields = line.split()
         if len(fields) > 1 and fields[1].endswith(":1C48"):
             bindings.append(fields[1])
+    if run.get("udp_7240") != bindings:
+        raise ValueError("unexpected udp_7240")
+    probe = summarize_probe(profile, run, engine, windows)
+    recorded = run.get("probe")
+    if recorded != probe or any(type(recorded[k]) is not type(v) for k, v in probe.items()):
+        raise ValueError("inconsistent probe")
     return {
         "profile": profile,
-        "process_observed": bool(processes),
+        "process_observed": True,
         "launcher_exit": run["launcher_exit"],
         "blank_screen": blank,
         "udp_7240": bindings,
@@ -387,9 +467,7 @@ def verify(directory, profile):
             line for line in engine.splitlines() if "Starting map " in line
         ],
         "gates": unverified_gates(),
-        "probe": summarize_probe(
-            profile, {**run, "udp_7240": bindings}, engine, run.get("windows", {"titles": []})
-        ),
+        "probe": probe,
     }
 
 
@@ -400,4 +478,7 @@ if __name__ == "__main__":
     elif sys.argv[1] == "--capture":
         capture(sys.argv[2])
     else:
-        print(json.dumps(verify(Path(sys.argv[1]), sys.argv[2]), indent=2))
+        try:
+            print(json.dumps(verify(Path(sys.argv[1]), sys.argv[2]), indent=2))
+        except (ValueError, OSError) as error:
+            sys.exit(str(error))
