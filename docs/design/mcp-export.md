@@ -174,7 +174,9 @@ produce `scene.sco` and leave all gates NOT VERIFIED. G2 through G5 remain
 NOT VERIFIED in every MCP export report. This test does not launch Warband or
 assess playability. A separate live run of an edited Native export established
 G2; see [the staged Battle load record](staged-battle-load.md#live-g2-result).
-G3 through G5 remain unverified.
+A separate staged-export live run with observer-reviewed both-team spawns
+established [G3](../evidence/g3-battle-and-both-teams.json). G4 and G5 remain
+unverified.
 
 ## Replay the Native checks
 

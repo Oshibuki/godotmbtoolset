@@ -82,5 +82,7 @@
     "G4_dedicated_server": "NOT VERIFIED",
     "G5_native_or_wse2_battle": "NOT VERIFIED"
   },
-  "boundary": "Live diagnostic run for one staged no-steam WSE2 export. The WSE2 input fix and Battle entry are verified; G3 is not satisfied because team 2 was not observed in the world. Evidence PNGs and the private run remain in the operator cache; only hashes are recorded here. This record grants no gate credit beyond the G1 field copied from the export validation."
+  "boundary": "Live diagnostic run for one staged no-steam WSE2 export. The WSE2 input fix and Battle entry are verified; G3 is not satisfied because team 2 was not observed in the world. Evidence PNGs and the private run remain in the operator cache; only hashes are recorded here. This record grants no gate credit beyond the G1 field copied from the export validation.",
+  "superseded_by": "docs/evidence/g3-battle-and-both-teams.json",
+  "superseded_note": "The earlier partial diagnostic was completed after the human observer identified a team 2 bot on the distant hillside in shot_advance4.png; strict replay passed and the positive G3 record is in the superseding evidence file."
 }

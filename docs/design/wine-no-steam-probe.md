@@ -53,7 +53,8 @@ Multiplayer, Host a Game, Battle, and Start Map.
 - Engine log reached `Starting map multi_scene_1 in mode multiplayer_bt`.
 - UDP 7240 bound: `00000000:1C48`.
 - No leftover processes after cleanup.
-- No spawn lines were observed; G3 both-team spawn is still unverified.
+- No spawn lines were observed in the stock probe; G3 spawn evidence comes from
+  the separate staged-export observer review below.
 
 The structured summary is in
 [`docs/evidence/wine-no-steam-probe.json`](../evidence/wine-no-steam-probe.json).
@@ -106,12 +107,17 @@ For the 2026-12-29 staged-export live run
 `22a56bed-1325-4545-b741-be392087e85b`, the private thread overrides made the
 planned clicks work and the run entered `Starting map multi_scene_1 in mode
 multiplayer_bt` on export run `797f6f61-7c9d-4919-aaee-b6440944e199`,
-revision 1. A human observer identified the player on team 1 as Swadia from
-the troop's distinctive clothing and equipment. Enemy bots on team 2 were too
-far away to see in the candidate world frames. No team 2 actor was identified,
-so no review JSON was written and strict replay was not run for G3. The
-[diagnostic record](../evidence/g3-battle-spawn-diagnostic.json) records the
-partial observation and leaves G3 NOT VERIFIED.
+revision 1. The human observer identified the team 1 player as Swadia from the
+troop's distinctive clothing and equipment in `shot_spawn.png`, and a team 2
+bot on the distant hillside in `shot_advance4.png`; friendly team bots carried
+overhead faction flag markers while the enemy bot did not. Strict replay
+accepted the review JSON and reported `probe.reviewed_spawns` for both teams.
+The probe replay still keeps all gate fields `NOT VERIFIED` by design; the
+separate [G3 evidence record](../evidence/g3-battle-and-both-teams.json) marks
+G3 PASS for this staged export, with G1 PASS, G2 NOT VERIFIED for this export,
+and G4/G5 NOT VERIFIED. The earlier partial
+[diagnostic record](../evidence/g3-battle-spawn-diagnostic.json) is historical
+and marked superseded.
 
 ### Replay a reviewed capture
 

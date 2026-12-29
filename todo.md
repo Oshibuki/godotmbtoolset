@@ -111,7 +111,7 @@ the next specification.
 - [x] Verify the WSE2 launcher or WSE2 executable in a private prefix and record the selected path.
 - [x] Verify the standard launcher's prefix environment and Wine executable in an offline test.
 - [ ] Start the isolated 32-bit and x64 WSE2 dedicated servers and record each bind, module, and log state.
-- [ ] Drive a Battle client through module selection, scene load, and both-team spawn evidence.
+- [x] Drive a Battle client through module selection, scene load, and both-team spawn evidence.
 - [x] Run synthetic positive and tamper-negative replay checks for the four standard Wine profiles.
 - [ ] Replay a real positive capture in the standard Wine format and verify its expected inputs.
 
@@ -167,7 +167,7 @@ the next specification.
 - [x] Replace the full-object `read` dump with bounded read tools (limit, region, kind, or stable-ID filters) and revision-keyed incremental deltas, per the [tool contract](docs/design/mcp-export.md#tool-contract).
 - [x] Verify the staged export that Warband will load and carry its identity into the runtime record.
 - [x] Load the verified export in Warband for G2.
-- [ ] Verify that both teams spawn in Battle on the exported map for G3.
+- [x] Verify that both teams spawn in Battle on the exported map for G3.
 
 ## Godot map GUI prototype
 

@@ -94,7 +94,8 @@ showed the single tall ruin pillar shifted to the right, consistent with the
 +6 m Y move. The
 [G2 evidence record](../evidence/g2-staged-battle-load.json) ties the export
 identity, scene revision, staged and mounted hashes, runtime identities, and
-view digest to that run. G2 is PASS for this export; G3, G4 and G5 remain
+view digest to that run. G2 is PASS for this export; G3 is recorded separately
+for a later staged export, and G4 and G5 remain
 NOT VERIFIED.
 
 > AI生成

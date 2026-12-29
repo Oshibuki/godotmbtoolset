@@ -111,7 +111,9 @@ current G1 evidence to that milestone at G4.
   passed G1 and loaded in an isolated no-steam WSE2 client for G2. The launcher
   mounted the verified staged bytes read-only before launch and recorded the
   expected Battle map-start line and a post-load view. The AI mesh stayed
-  stale. G3 through G5 remain unverified.
+  stale. The MCP export report itself leaves G2 through G5 NOT VERIFIED;
+  separate live records establish G2 and, for one staged export, G3, while
+  G4 and G5 remain unverified.
 - The [headless C# map core](design/map-core.md) imports a scene, previews
   and commits prop moves, resumes saved edits, and persists LIFO undo.
   The [Native sample replay](evidence/map-core.json) restored the original
@@ -127,7 +129,8 @@ current G1 evidence to that milestone at G4.
   probe reached `Starting map multi_scene_1 in mode multiplayer_bt` and bound
   UDP 7240 under wined3d software rendering. This probe used a stock map
   and satisfies no acceptance gate. Native client, dedicated server, and
-  both-team spawn evidence are still open.
+  G4/G5 evidence are still open; G3 is separately recorded for one staged
+  no-steam WSE2 export with both-team observer review.
 - The [standard Wine replay](evidence/wine-acceptance-replay.json) passed
   offline checks on synthetic captures for all four profiles. A real
   positive record in the standard format remains pending. The stock WSE2

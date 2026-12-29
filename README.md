@@ -10,8 +10,10 @@ Godot. Multiplayer Battle is the first end-to-end target.
 The headless workflow edits and exports a Native Battle scene. A staged
 revision 1 export passed G1 and then loaded in an isolated no-steam WSE2
 client for [G2](docs/design/staged-battle-load.md#live-g2-result).
-G3 through G5 remain unverified. See the [roadmap](docs/roadmap.md) for the
-work needed to reach the first playable milestone at G4.
+G3 is verified for one staged no-steam WSE2 Battle export by separate human observer review
+([G3 evidence](docs/evidence/g3-battle-and-both-teams.json)); G4 and G5 remain
+unverified. See the [roadmap](docs/roadmap.md) for the work needed to reach the
+first playable milestone at G4.
 A [Godot map GUI prototype](docs/design/godot-map-gui.md) now projects the
 actual Native scene objects and commits, undoes and exports edits through
 MapCore over MCP. It is a derived projection prototype, not the production
@@ -94,8 +96,10 @@ Run `bash tests/Mcp/run.sh` for the end-to-end replay. The
 The server reparsed the staged SCO and checked its structure and hash.
 The edit marked the AI mesh stale. The MCP export report leaves G2 through G5
 NOT VERIFIED; the separate live G2 result is recorded under
-[staged Battle load](docs/design/staged-battle-load.md#live-g2-result), and
-G3 through G5 remain unverified.
+[staged Battle load](docs/design/staged-battle-load.md#live-g2-result). A
+separate staged-export live run with an observer-reviewed both-team spawn
+record established [G3](docs/evidence/g3-battle-and-both-teams.json); G4 and
+G5 remain unverified.
 
 ## Open the map in the Godot GUI prototype
 
