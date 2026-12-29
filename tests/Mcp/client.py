@@ -86,7 +86,7 @@ class Client:
         assert sorted(t["name"] for t in tools) == [
             "catalog", "commit", "decode_terrain", "export", "history", "inspect", "mesh", "preview", "probe",
             "read", "read_delta", "read_objects", "redo", "resources", "resume", "risk_report", "savepoint",
-            "terrain", "undo", "validate"
+            "savepoints", "terrain", "undo", "validate"
         ]
         for tool in tools:
             schema = tool["inputSchema"]

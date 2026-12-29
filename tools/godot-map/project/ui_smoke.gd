@@ -340,5 +340,92 @@ func _run() -> void:
 		_fail("recent private projects were not listed")
 		return
 
+	# Command palette: Ctrl+K opens, filter narrows, Enter executes.
+	main._show_command_palette()
+	checks["palette_visible"] = main.command_palette.visible
+	if not checks["palette_visible"]:
+		_fail("command palette did not open")
+		return
+	main.command_search.text = "undo"
+	main._on_command_search_changed("undo")
+	checks["palette_filtered"] = main.command_list.item_count == 1 and main.command_list.get_item_text(0).contains("Undo")
+	if not checks["palette_filtered"]:
+		_fail("command palette did not filter to Undo")
+		return
+	main.command_list.select(0)
+	main._on_command_selected(0)
+	checks["palette_hidden_after_select"] = not main.command_palette.visible
+	checks["palette_undo_status"] = main.status_label.text.contains("Undo")
+	if not checks["palette_hidden_after_select"] or not checks["palette_undo_status"]:
+		_fail("command palette did not execute Undo")
+		return
+
+	# Camera presets move the camera without canonical mutation.
+	var center_before: Vector3 = main.orbit_center
+	main._camera_preset("topdown")
+	checks["preset_topdown_pitch"] = main.orbit_pitch > 1.4
+	main._camera_preset("overview")
+	checks["preset_overview_center"] = main.orbit_center.distance_to(main.overview_center) < 0.01
+	if not checks["preset_topdown_pitch"] or not checks["preset_overview_center"]:
+		_fail("camera presets did not move the camera")
+		return
+	checks["preset_no_mutation"] = main.revision == 8
+
+	# Bookmark add + jump.
+	main._on_bookmark_add_pressed()
+	checks["bookmark_added"] = main._bookmarks.size() == 1 and main.bookmark_list_container.item_count == 1
+	var saved_center: Vector3 = main.orbit_center
+	main.orbit_center = main.overview_center
+	main._on_bookmark_jump_pressed()
+	checks["bookmark_jump"] = main.orbit_center.distance_to(saved_center) < 0.01
+	if not checks["bookmark_added"] or not checks["bookmark_jump"]:
+		_fail("bookmark add/jump did not work")
+		return
+
+	# Multi-select: additive Shift+click toggles into selected_objects.
+	var prop_ids: Array = []
+	for item in main.objects:
+		if str(item.get("kind", "")) == "Prop":
+			prop_ids.append(str(item["id"]))
+			if prop_ids.size() >= 2:
+				break
+	main._toggle_multi_select(prop_ids[0])
+	main._toggle_multi_select(prop_ids[1])
+	checks["multi_select_count"] = main.selected_objects.size() == 2
+	if not checks["multi_select_count"]:
+		_fail("multi-select did not accumulate 2 Props")
+		return
+
+	# Batch preview shows ghosts for the selected Props without mutation.
+	var rev_before_batch: int = main.revision
+	main._on_batch_preview_pressed()
+	var ghost_visible_count := 0
+	for node in main.batch_ghosts:
+		if node != null and node.visible:
+			ghost_visible_count += 1
+	checks["batch_preview_ghosts"] = ghost_visible_count == 2 and main.revision == rev_before_batch
+	if not checks["batch_preview_ghosts"]:
+		_fail("batch preview did not show 2 ghosts without mutation")
+		return
+
+	# Batch commit advances revision by 2 (one per Prop) with new hash.
+	main._on_batch_commit_pressed()
+	await _wait(3)
+	checks["batch_commit_revision"] = main.revision
+	checks["batch_commit_advanced"] = main.revision == rev_before_batch + 2
+	if not checks["batch_commit_advanced"]:
+		_fail("batch commit did not advance revision by 2")
+		return
+
+	# Savepoint browser: create a savepoint then refresh the browser list.
+	main._select_object(prop_id)
+	main._on_savepoint_create_pressed()
+	await _wait(2)
+	checks["savepoint_browser_has_item"] = main.savepoint_browser_list.item_count >= 1
+	if not checks["savepoint_browser_has_item"]:
+		_fail("savepoint browser did not list the created savepoint")
+		return
+	checks["savepoint_browser_no_mutation"] = main.revision == rev_before_batch + 2
+
 	print("UI_SMOKE_PASS=" + JSON.stringify(checks))
 	quit(0)

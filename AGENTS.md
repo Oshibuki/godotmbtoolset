@@ -42,6 +42,21 @@ The cached SDK at `~/.cache/godotmbtoolset/spike-451/sdk` is symlinked to
 appears, the symlink is missing — recreate it with
 `ln -sf ~/.cache/godotmbtoolset/spike-451/sdk/dotnet ~/.local/bin/dotnet`.
 
+### GDScript API notes
+
+- `DirAccess.make_dir()` and `DirAccess.dir_exists()` are **instance** methods, not
+  static. Use `var da := DirAccess.open(parent)` then `da.make_dir(name)`.
+- `JSON.stringify(data, "", 2)` — the indent argument must be a `String`, not `null`.
+- Godot 4.5 rejects mixed tab/space indentation and `:=` type-inference in
+  some contexts; the `check.sh --fast` GDScript parse step catches these.
+
+### MapCore scope boundary
+
+MapCore's `SceneModel.Apply` only supports **Prop position moves** — object
+add/remove (duplicate/delete) requires extending `ScoFormat` with object
+insertion/removal, which is a deeper format change. See `todo.md` for the
+blocked item.
+
 ## Project direction
 
 Read `docs/product-scope.md` before making product or architecture decisions.

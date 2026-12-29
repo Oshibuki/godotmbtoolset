@@ -62,6 +62,11 @@ var object_nodes: Dictionary = {}
 var object_kinds: Dictionary = {}
 var selected_id := ""
 var selected_object: Dictionary = {}
+var selected_objects: Array = []
+var marquee_active := false
+var marquee_start := Vector2.ZERO
+var marquee_current := Vector2.ZERO
+var marquee_rect: Control = null
 var last_export: Dictionary = {}
 
 var revision := 0
@@ -194,9 +199,16 @@ var export_center_list: ItemList
 var export_center_summary: Label
 var savepoint_id_input: LineEdit
 var savepoint_status: Label
+var savepoint_browser_list: ItemList
 var import_source_input: LineEdit
 var import_status: Label
 var recent_list: ItemList
+var command_palette: PanelContainer
+var command_search: LineEdit
+var command_list: ItemList
+var bookmark_list_container: ItemList
+var _bookmarks: Array = []
+var _hud_visible_before_capture := true
 var _staged_runs: Array = []
 var status_label: Label
 var export_label: Label
@@ -216,6 +228,9 @@ var drag_pending_native := Vector2.ZERO
 var pending_preview_hash := ""
 var pending_preview_valid := false
 var pending_preview_checked := false
+var batch_spin_y: SpinBox
+var batch_status_label: Label
+var batch_ghosts: Array = []
 
 # Layer toggles (presentation-only) and the top-down mini-map overlay.
 var layer_checks: Dictionary = {}
@@ -533,6 +548,138 @@ func _build_viewport(body: HBoxContainer) -> void:
 	_ignore_mouse_recursive(overlay)
 
 	_build_minimap(stack)
+	_build_command_palette(self)
+
+
+func _build_command_palette(root: Control) -> void:
+	command_palette = PanelContainer.new()
+	command_palette.visible = false
+	command_palette.anchor_left = 0.0
+	command_palette.anchor_right = 1.0
+	command_palette.anchor_top = 0.0
+	command_palette.anchor_bottom = 0.55
+	command_palette.offset_left = 80
+	command_palette.offset_right = -80
+	command_palette.offset_top = 40
+	command_palette.offset_bottom = -40
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.02, 0.04, 0.07, 0.96)
+	style.border_color = C_ACCENT
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(6)
+	command_palette.add_theme_stylebox_override("panel", style)
+	root.add_child(command_palette)
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 6)
+	command_palette.add_child(vbox)
+	var title := _label("命令面板  Command Palette  (Ctrl+K to close)", 12, C_ACCENT)
+	vbox.add_child(title)
+	command_search = LineEdit.new()
+	command_search.placeholder_text = "输入命令名称 / Type a command..."
+	command_search.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	command_search.text_changed.connect(_on_command_search_changed)
+	vbox.add_child(command_search)
+	command_list = ItemList.new()
+	command_list.custom_minimum_size = Vector2(0, 180)
+	command_list.select_mode = ItemList.SELECT_SINGLE
+	command_list.item_selected.connect(_on_command_selected)
+	vbox.add_child(command_list)
+	_populate_commands("")
+
+
+func _command_entries() -> Array:
+	return [
+		{"label": "总览相机  Overview", "action": "overview"},
+		{"label": "聚焦选中  Focus selected", "action": "focus"},
+		{"label": "撤销  Undo", "action": "undo"},
+		{"label": "重做  Redo", "action": "redo"},
+		{"label": "刷新快照  Refresh snapshot", "action": "refresh"},
+		{"label": "导出  Export", "action": "export"},
+		{"label": "图层: 地形  Terrain", "action": "layer:terrain"},
+		{"label": "图层: Prop  Props", "action": "layer:props"},
+		{"label": "图层: Plant  Plants", "action": "layer:plants"},
+		{"label": "图层: Entry  Entries", "action": "layer:entries"},
+		{"label": "图层: AI mesh  AIMesh", "action": "layer:ai_mesh"},
+		{"label": "图层: Entry points  EntryPoints", "action": "layer:entry_points"},
+		{"label": "导入新项目  Import project", "action": "import"},
+		{"label": "最近项目  Recent projects", "action": "recent"},
+	]
+
+
+func _populate_commands(filter_text: String) -> void:
+	if command_list == null:
+		return
+	command_list.clear()
+	var filter := filter_text.strip_edges().to_lower()
+	for entry in _command_entries():
+		var label := str(entry["label"])
+		if filter != "" and not label.to_lower().contains(filter):
+			continue
+		var index := command_list.add_item(label)
+		command_list.set_item_metadata(index, str(entry["action"]))
+
+
+func _on_command_search_changed(_text: String) -> void:
+	_populate_commands(_text if command_search != null else "")
+
+
+func _on_command_selected(index: int) -> void:
+	_hide_command_palette()
+	var action := str(command_list.get_item_metadata(index))
+	match action:
+		"overview":
+			_overview()
+		"focus":
+			_focus_selected()
+		"undo":
+			_on_undo_pressed()
+		"redo":
+			_on_redo_pressed()
+		"refresh":
+			_set_status("Refreshing snapshot...", C_MUTED)
+			var response := _run_backend(["snapshot"])
+			_after_backend_response(response, "snapshot")
+		"export":
+			_on_export_pressed()
+		"layer:terrain":
+			_toggle_layer("terrain")
+		"layer:props":
+			_toggle_layer("props")
+		"layer:plants":
+			_toggle_layer("plants")
+		"layer:entries":
+			_toggle_layer("entries")
+		"layer:ai_mesh":
+			_toggle_layer("ai_mesh")
+		"layer:entry_points":
+			_toggle_layer("entry_points")
+		"import":
+			if import_source_input != null:
+				import_source_input.grab_focus()
+		"recent":
+			if recent_list != null:
+				recent_list.grab_focus()
+
+
+func _toggle_layer(key: String) -> void:
+	if layer_checks.has(key):
+		var checkbox: CheckBox = layer_checks[key]
+		checkbox.button_pressed = not checkbox.button_pressed
+		_on_layer_toggled(checkbox.button_pressed, key)
+
+
+func _show_command_palette() -> void:
+	if command_palette != null:
+		command_palette.visible = true
+		if command_search != null:
+			command_search.text = ""
+			command_search.grab_focus()
+		_populate_commands("")
+
+
+func _hide_command_palette() -> void:
+	if command_palette != null:
+		command_palette.visible = false
 
 
 func _build_minimap(stack: Control) -> void:
@@ -601,6 +748,7 @@ func _build_side_panel(body: HBoxContainer) -> void:
 	_build_banner(col)
 	_build_layer_toggles(col)
 	_build_scene_section(col)
+	_build_camera_section(col)
 	_build_preflight_section(col)
 	_build_change_list_section(col)
 	_build_history_section(col)
@@ -611,6 +759,7 @@ func _build_side_panel(body: HBoxContainer) -> void:
 	_build_export_center_section(col)
 	_build_savepoint_section(col)
 	_build_import_section(col)
+	_build_help_section(col)
 
 
 func _build_banner(parent: VBoxContainer) -> void:
@@ -677,6 +826,56 @@ func _build_scene_section(parent: VBoxContainer) -> void:
 	revision_label = _info_row(grid, "REVISION", "--")
 	hash_label = _info_row(grid, "CONTENT HASH", "--")
 	validation_label = _info_row(grid, "VALIDATION", "--")
+
+
+func _build_camera_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("CAMERA PRESETS  /  BOOKMARKS  /  SCREENSHOT", C_CYAN))
+	var card := _panel(Color("#0b1622"), Color("#2a425a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	var presets := HBoxContainer.new()
+	presets.add_theme_constant_override("separation", 6)
+	col.add_child(presets)
+	var preset_labels := [
+		["总览", "overview"], ["顶视", "topdown"], ["队伍A", "team_a"],
+		["队伍B", "team_b"], ["入口点", "entry_points"],
+	]
+	for entry in preset_labels:
+		var btn := _button(entry[0], Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.pressed.connect(_on_camera_preset_pressed.bind(entry[1]))
+		presets.add_child(btn)
+	var bookmark_row := HBoxContainer.new()
+	bookmark_row.add_theme_constant_override("separation", 6)
+	col.add_child(bookmark_row)
+	var add_bookmark := _button("添加书签  Add bookmark", Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
+	add_bookmark.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_bookmark.pressed.connect(_on_bookmark_add_pressed)
+	bookmark_row.add_child(add_bookmark)
+	var jump_bookmark := _button("跳转书签  Jump bookmark", Color("#3a2a12"), Color("#5a4322"), C_TEXT, Color("#6d5326"))
+	jump_bookmark.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	jump_bookmark.pressed.connect(_on_bookmark_jump_pressed)
+	bookmark_row.add_child(jump_bookmark)
+	var bookmark_list := ItemList.new()
+	bookmark_list.custom_minimum_size = Vector2(0, 60)
+	bookmark_list.select_mode = ItemList.SELECT_SINGLE
+	bookmark_list.item_selected.connect(_on_bookmark_selected)
+	bookmark_row.add_child(bookmark_list)
+	bookmark_list_container = bookmark_list
+	var shot_row := HBoxContainer.new()
+	shot_row.add_theme_constant_override("separation", 6)
+	col.add_child(shot_row)
+	var shot_with_hud := _button("截图含HUD  Shot+", Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
+	shot_with_hud.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shot_with_hud.pressed.connect(_on_screenshot_pressed.bind(true))
+	shot_row.add_child(shot_with_hud)
+	var shot_no_hud := _button("截图无HUD  Shot-", Color("#3a2a12"), Color("#5a4322"), C_TEXT, Color("#6d5326"))
+	shot_no_hud.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shot_no_hud.pressed.connect(_on_screenshot_pressed.bind(false))
+	shot_row.add_child(shot_no_hud)
 
 
 func _build_preflight_section(parent: VBoxContainer) -> void:
@@ -1125,6 +1324,30 @@ func _build_edit_section(parent: VBoxContainer) -> void:
 	minus_y.pressed.connect(_on_minus_y_pressed)
 	quick.add_child(minus_y)
 
+	var batch := HBoxContainer.new()
+	batch.add_theme_constant_override("separation", 8)
+	parent.add_child(batch)
+	var batch_caption := _label("Batch dY:", 11, C_MUTED)
+	batch_caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	batch.add_child(batch_caption)
+	batch_spin_y = SpinBox.new()
+	batch_spin_y.min_value = -10000.0
+	batch_spin_y.max_value = 10000.0
+	batch_spin_y.step = 0.5
+	batch_spin_y.value = 5.0
+	batch_spin_y.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	batch.add_child(batch_spin_y)
+	var batch_preview := _button("预览批量  Preview", Color("#3a2a12"), Color("#5a4322"), C_TEXT, Color("#6d5326"))
+	batch_preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	batch_preview.pressed.connect(_on_batch_preview_pressed)
+	batch.add_child(batch_preview)
+	var batch_commit := _button("提交批量  Commit", Color("#1769aa"), Color("#227fd0"), Color.WHITE, Color("#3b91d8"))
+	batch_commit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	batch_commit.pressed.connect(_on_batch_commit_pressed)
+	batch.add_child(batch_commit)
+	batch_status_label = _wrap_label("Multi-select: Shift+click or Shift+drag marquee on Props. Selected: 0.", 11, C_MUTED, true)
+	parent.add_child(batch_status_label)
+
 
 func _offset_cell(parent: HBoxContainer, caption: String) -> SpinBox:
 	var cell := VBoxContainer.new()
@@ -1196,7 +1419,7 @@ func _build_export_center_section(parent: VBoxContainer) -> void:
 
 
 func _build_savepoint_section(parent: VBoxContainer) -> void:
-	parent.add_child(_section_header("SAVEPOINTS  (create / resume)", C_CYAN))
+	parent.add_child(_section_header("SAVEPOINTS  (create / resume / browser)", C_CYAN))
 	var card := _panel(Color("#0b1622"), Color("#2a425a"), 7, 9)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(card)
@@ -1226,6 +1449,19 @@ func _build_savepoint_section(parent: VBoxContainer) -> void:
 	resume_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	resume_button.pressed.connect(_on_savepoint_resume_pressed)
 	resume_row.add_child(resume_button)
+	var browser_row := HBoxContainer.new()
+	browser_row.add_theme_constant_override("separation", 8)
+	col.add_child(browser_row)
+	var refresh_sp := _button("刷新  Refresh", Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
+	refresh_sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	refresh_sp.pressed.connect(_on_savepoint_refresh_pressed)
+	browser_row.add_child(refresh_sp)
+	savepoint_browser_list = ItemList.new()
+	savepoint_browser_list.custom_minimum_size = Vector2(0, 70)
+	savepoint_browser_list.select_mode = ItemList.SELECT_SINGLE
+	savepoint_browser_list.item_selected.connect(_on_savepoint_browser_selected)
+	col.add_child(savepoint_browser_list)
+	_refresh_savepoint_browser()
 
 
 func _on_savepoint_create_pressed() -> void:
@@ -1253,6 +1489,7 @@ func _on_savepoint_create_pressed() -> void:
 		id.substr(0, 8), result.get("revision", "?"), str(result.get("candidate_hash", "")).substr(0, 12)]
 	savepoint_status.add_theme_color_override("font_color", C_GREEN)
 	_set_status("Savepoint created: %s | revision %s | no canonical mutation yet." % [id.substr(0, 8), result.get("revision", "?")], C_GREEN)
+	_refresh_savepoint_browser()
 
 
 func _on_savepoint_resume_pressed() -> void:
@@ -1271,6 +1508,43 @@ func _on_savepoint_resume_pressed() -> void:
 		str(result.get("candidate_hash", "")).substr(0, 12), result.get("object_count", "?")]
 	savepoint_status.add_theme_color_override("font_color", C_ACCENT)
 	_set_status("Resume inspected the savepoint candidate; canonical state unchanged (revision %d)." % revision, C_MUTED)
+
+
+func _on_savepoint_refresh_pressed() -> void:
+	_refresh_savepoint_browser()
+
+
+func _refresh_savepoint_browser() -> void:
+	if savepoint_browser_list == null:
+		return
+	savepoint_browser_list.clear()
+	var response := _run_backend(["list-savepoints"])
+	if response.get("ok", false) != true:
+		return
+	var result: Dictionary = response.get("result", {}) if typeof(response.get("result", {})) == TYPE_DICTIONARY else {}
+	var points_value: Variant = result.get("savepoints", [])
+	if typeof(points_value) != TYPE_ARRAY:
+		return
+	for point_value in points_value:
+		if typeof(point_value) != TYPE_DICTIONARY:
+			continue
+		var point: Dictionary = point_value
+		var label := "savepoint %s | rev %s | %d move(s)" % [
+			str(point.get("savepoint_id", "")).substr(0, 8), point.get("revision", "?"),
+			int(point.get("move_count", 0))]
+		var index := savepoint_browser_list.add_item(label)
+		savepoint_browser_list.set_item_metadata(index, str(point.get("savepoint_id", "")))
+
+
+func _on_savepoint_browser_selected(index: int) -> void:
+	if savepoint_browser_list == null:
+		return
+	var id := str(savepoint_browser_list.get_item_metadata(index))
+	if id == "":
+		return
+	if savepoint_id_input != null:
+		savepoint_id_input.text = id
+	_set_status("Selected savepoint %s. Click Resume to inspect its candidate (no canonical mutation)." % id.substr(0, 8), C_MUTED)
 
 
 func _build_import_section(parent: VBoxContainer) -> void:
@@ -1346,6 +1620,40 @@ func _on_import_pressed() -> void:
 		int(new_snapshot.get("object_count", 0))]
 	import_status.add_theme_color_override("font_color", C_GREEN)
 	_set_status("Imported a fresh private project; source SCO is read-only.", C_GREEN)
+
+
+func _build_help_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("HELP  /  SHORTCUTS  (快捷键)", C_ACCENT))
+	var card := _panel(Color("#0b1622"), Color("#22364b"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	card.add_child(col)
+	var shortcuts := [
+		["F", "聚焦选中对象 / Focus selected"],
+		["Home", "总览相机 / Overview camera"],
+		["Ctrl+Z", "撤销 / Undo"],
+		["Ctrl+Y", "重做 / Redo"],
+		["Ctrl+K", "命令面板 / Command palette"],
+		["Ctrl+S", "刷新快照 / Refresh snapshot"],
+		["Ctrl+E", "导出 / Export"],
+		["1-6", "图层开关 / Layer toggles"],
+		["Esc", "取消拖拽 / Cancel drag"],
+		["右键拖拽", "旋转相机 / Orbit camera"],
+		["滚轮", "缩放 / Zoom"],
+	]
+	for entry in shortcuts:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		col.add_child(row)
+		var key_label := _label(entry[0], 11, C_ACCENT)
+		key_label.custom_minimum_size = Vector2(80, 0)
+		key_label.add_theme_color_override("font_color", C_ACCENT)
+		row.add_child(key_label)
+		var desc_label := _label(entry[1], 11, C_MUTED)
+		desc_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(desc_label)
 
 
 func _refresh_recent() -> void:
@@ -1435,6 +1743,7 @@ func _find_object(object_id: String) -> Dictionary:
 
 func _apply_snapshot(snap: Dictionary, reset_view: bool) -> void:
 	snapshot = snap
+	selected_objects.clear()
 	objects = snap.get("objects", [])
 	revision = int(snap.get("revision", 0))
 	content_hash = str(snap.get("content_hash", ""))
@@ -1466,6 +1775,11 @@ func _apply_snapshot(snap: Dictionary, reset_view: bool) -> void:
 		drag_ghost.visible = false
 	if drag_arrow != null and not dragging:
 		drag_arrow.visible = false
+	for node in batch_ghosts:
+		if node != null:
+			node.visible = false
+	if marquee_rect != null:
+		marquee_rect.visible = false
 	if pending_drag_label != null and not dragging:
 		pending_drag_label.text = "no pending drag"
 	_refresh_project_info()
@@ -1571,6 +1885,10 @@ func _on_search_result_selected(index: int) -> void:
 	if index < 0 or index >= search_page_ids.size():
 		return
 	var object_id := str(search_page_ids[index])
+	if Input.is_key_pressed(KEY_SHIFT):
+		_toggle_multi_select(object_id)
+		_sync_search_selection()
+		return
 	_select_object(object_id)
 	_focus_selected()
 
@@ -1670,6 +1988,8 @@ func _sync_search_selection() -> void:
 
 
 func _refresh_selection_panel() -> void:
+	if batch_status_label != null:
+		batch_status_label.text = "Multi-select: Shift+click or Shift+drag marquee on Props. Selected: %d." % selected_objects.size()
 	if selected_object.is_empty():
 		sel_title.text = "No object selected"
 		sel_title.add_theme_color_override("font_color", C_MUTED)
@@ -1875,6 +2195,16 @@ func _build_world_scene() -> void:
 
 	drag_root = Node3D.new()
 	world_root.add_child(drag_root)
+	# Batch transform preview ghosts (one per selected Prop, shown during batch preview).
+	for _i in range(32):
+		var ghost := MeshInstance3D.new()
+		var ghost_mesh := BoxMesh.new()
+		ghost_mesh.size = Vector3(0.7, 1.1, 0.7)
+		ghost.mesh = ghost_mesh
+		ghost.material_override = _unshaded_material(Color(0.95, 0.55, 0.25, 0.30))
+		ghost.visible = false
+		drag_root.add_child(ghost)
+		batch_ghosts.append(ghost)
 	drag_ghost = MeshInstance3D.new()
 	var ghost_box := BoxMesh.new()
 	ghost_box.size = Vector3(0.7, 1.1, 0.7)
@@ -1894,6 +2224,17 @@ func _build_world_scene() -> void:
 
 	camera.position = overview_center + Vector3(12, 14, 12)
 	camera.look_at(overview_center, Vector3.UP)
+
+	# Marquee selection rectangle (2D overlay inside the subviewport).
+	marquee_rect = Control.new()
+	marquee_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var marquee_style := StyleBoxFlat.new()
+	marquee_style.bg_color = Color(0.30, 0.64, 1.0, 0.12)
+	marquee_style.border_color = Color(0.55, 0.82, 1.0, 0.9)
+	marquee_style.set_border_width_all(1)
+	marquee_rect.add_theme_stylebox_override("panel", marquee_style)
+	marquee_rect.visible = false
+	subviewport.add_child(marquee_rect)
 
 
 func _setup_object_resources() -> void:
@@ -2916,6 +3257,172 @@ func _zoom(factor: float) -> void:
 	_update_camera()
 
 
+func _camera_preset(preset: String) -> void:
+	match preset:
+		"overview":
+			orbit_center = overview_center
+			orbit_yaw = 0.72
+			orbit_pitch = 0.62
+			orbit_distance = _fit_distance(orbit_center, orbit_yaw, orbit_pitch)
+		"topdown":
+			orbit_center = overview_center
+			orbit_yaw = 0.0
+			orbit_pitch = 1.45
+			orbit_distance = _fit_distance(orbit_center, orbit_yaw, orbit_pitch) * 1.1
+		"team_a", "team_b":
+			var entries := []
+			for item in objects:
+				if str(item.get("kind", "")) == "Entry":
+					entries.append(item)
+			var anchor: Dictionary
+			if preset == "team_a":
+				anchor = entries[0] if entries.size() > 0 else {}
+			else:
+				anchor = entries[entries.size() - 1] if entries.size() > 1 else {}
+			if anchor.is_empty():
+				orbit_center = overview_center
+				orbit_yaw = 0.72
+				orbit_pitch = 0.62
+				orbit_distance = _fit_distance(orbit_center, orbit_yaw, orbit_pitch)
+			else:
+				orbit_center = _marker_center(anchor)
+				orbit_yaw = 0.72
+				orbit_pitch = 0.62
+				orbit_distance = 7.5
+		"entry_points":
+			var first_entry: Dictionary = {}
+			for item in objects:
+				if str(item.get("kind", "")) == "Entry":
+					first_entry = item
+					break
+			if first_entry.is_empty():
+				orbit_center = overview_center
+				orbit_yaw = 0.72
+				orbit_pitch = 0.62
+				orbit_distance = _fit_distance(orbit_center, orbit_yaw, orbit_pitch)
+			else:
+				orbit_center = _marker_center(first_entry)
+				orbit_yaw = 0.72
+				orbit_pitch = 0.62
+				orbit_distance = 9.0
+	_update_camera()
+	_set_status("Camera preset: %s | revision %d (view-only, no canonical mutation)." % [preset, revision], C_MUTED)
+
+
+func _on_camera_preset_pressed(preset: String) -> void:
+	_camera_preset(preset)
+
+
+func _on_bookmark_add_pressed() -> void:
+	var name_suffix := "%d" % _bookmarks.size()
+	_bookmarks.append({
+		"name": "书签 %s" % name_suffix,
+		"center": orbit_center, "yaw": orbit_yaw, "pitch": orbit_pitch, "distance": orbit_distance,
+	})
+	_refresh_bookmarks()
+	_set_status("Bookmark added: %s | revision %d." % ["书签 %s" % name_suffix, revision], C_GREEN)
+
+
+func _on_bookmark_jump_pressed() -> void:
+	if bookmark_list_container == null or bookmark_list_container.item_count == 0:
+		_set_status("No bookmarks yet. Add one first.", C_ORANGE)
+		return
+	var selected := bookmark_list_container.get_selected_items()
+	if selected.is_empty():
+		_set_status("Select a bookmark to jump.", C_ORANGE)
+		return
+	_on_bookmark_selected(selected[0])
+
+
+func _on_bookmark_selected(index: int) -> void:
+	var bookmark: Dictionary = _bookmarks[index]
+	orbit_center = bookmark["center"]
+	orbit_yaw = bookmark["yaw"]
+	orbit_pitch = bookmark["pitch"]
+	orbit_distance = bookmark["distance"]
+	_update_camera()
+	_set_status("Jumped to bookmark: %s (revision %d, view-only)." % [str(bookmark["name"]), revision], C_MUTED)
+
+
+func _refresh_bookmarks() -> void:
+	if bookmark_list_container == null:
+		return
+	bookmark_list_container.clear()
+	for bookmark_value in _bookmarks:
+		if typeof(bookmark_value) != TYPE_DICTIONARY:
+			continue
+		var bookmark: Dictionary = bookmark_value
+		bookmark_list_container.add_item(str(bookmark["name"]))
+
+
+func _ensure_dir(path: String) -> void:
+	if path == "" or path == ".":
+		return
+	var parent := path.get_base_dir()
+	if parent != path:
+		_ensure_dir(parent)
+	var da := DirAccess.open(parent)
+	if da != null:
+		da.make_dir(path.get_file())
+
+
+func _on_screenshot_pressed(with_hud: bool) -> void:
+	var viewport_texture: Texture2D = get_viewport().get_texture()
+	if viewport_texture == null:
+		_set_status("Screenshot failed: viewport texture is null.", C_RED)
+		return
+	var image := viewport_texture.get_image()
+	if image == null:
+		_set_status("Screenshot failed: could not read viewport image.", C_RED)
+		return
+	if not with_hud:
+		_hide_hud_for_capture()
+		await get_tree().process_frame
+		image = get_viewport().get_texture().get_image()
+	_show_hud_after_capture()
+	var dir_path := "docs/evidence"
+	_ensure_dir(dir_path)
+	var timestamp := Time.get_datetime_string_from_system(false, true).replace(":", "-").replace(" ", "_")
+	var filename := "%s/gui-screenshot-%s-rev%d-%s.png" % [
+		dir_path, timestamp, revision, "hud" if with_hud else "nohud"]
+	var err := image.save_png(filename)
+	if err != OK:
+		_set_status("Screenshot save failed (code %d)." % err, C_RED)
+		return
+	var meta := {
+		"schema_version": 1, "revision": revision, "content_hash": content_hash,
+		"camera": {"center": [orbit_center.x, orbit_center.y, orbit_center.z],
+			"yaw": orbit_yaw, "pitch": orbit_pitch, "distance": orbit_distance},
+		"with_hud": with_hud, "object_count": object_count, "artifact": filename,
+	}
+	var meta_path := filename.replace(".png", ".json")
+	var meta_file := FileAccess.open(meta_path, FileAccess.WRITE)
+	if meta_file != null:
+		meta_file.store_string(JSON.stringify(meta, "", 2))
+		meta_file.close()
+	_set_status("Screenshot saved: %s | revision %d | HUD=%s | metadata: %s" % [
+		filename, revision, _bool_text(with_hud), meta_path], C_GREEN)
+
+
+func _hide_hud_for_capture() -> void:
+	var tree := get_tree() as SceneTree
+	if tree == null:
+		return
+	_hud_visible_before_capture = true
+	for child in get_children():
+		if child is PanelContainer or child is VBoxContainer or child is ItemList or child is LineEdit or child is SpinBox or child is CheckBox or child is OptionButton or child is Button:
+			child.visible = false
+
+
+func _show_hud_after_capture() -> void:
+	var tree := get_tree() as SceneTree
+	if tree == null or not _hud_visible_before_capture:
+		return
+	for child in get_children():
+		if child is PanelContainer or child is VBoxContainer or child is ItemList or child is LineEdit or child is SpinBox or child is CheckBox or child is OptionButton or child is Button:
+			child.visible = true
+
+
 func _subviewport_point(local_position: Vector2) -> Vector2:
 	if viewport_wrap.size.x <= 1.0 or viewport_wrap.size.y <= 1.0 or subviewport.size.x <= 0:
 		return local_position
@@ -2924,7 +3431,7 @@ func _subviewport_point(local_position: Vector2) -> Vector2:
 		float(subviewport.size.y) / float(viewport_wrap.size.y))
 
 
-func _pick_at(local_position: Vector2) -> void:
+func _pick_at(local_position: Vector2, additive: bool = false) -> void:
 	var point := _subviewport_point(local_position)
 	var best_id := ""
 	var best_distance := 1e9
@@ -2941,12 +3448,34 @@ func _pick_at(local_position: Vector2) -> void:
 		if distance < best_distance and distance <= 28.0:
 			best_distance = distance
 			best_id = str(item.get("id", ""))
-	_select_object(best_id)
+	if additive:
+		_toggle_multi_select(best_id)
+	else:
+		_select_object(best_id)
+
+
+func _toggle_multi_select(object_id: String) -> void:
+	if object_id == "":
+		return
+	var idx := selected_objects.find(object_id)
+	if idx >= 0:
+		selected_objects.remove_at(idx)
+	else:
+		selected_objects.append(object_id)
+	if selected_objects.is_empty():
+		selected_id = ""
+		selected_object = {}
+	else:
+		_select_object(object_id)
+	_update_highlight()
+	_refresh_selection_panel()
 
 
 func _select_object(object_id: String) -> void:
 	selected_id = object_id
 	selected_object = _find_object(object_id) if selected_id != "" else {}
+	if not selected_objects.has(object_id) and object_id != "":
+		selected_objects = [object_id]
 	_update_highlight()
 	_refresh_selection_panel()
 	_sync_search_selection()
@@ -3057,12 +3586,21 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 			viewport_wrap.accept_event()
 		elif button.button_index == MOUSE_BUTTON_LEFT and button.pressed:
 			viewport_wrap.grab_focus()
-			_pick_at(button.position)
-			if selected_id != "" and str(selected_object.get("kind", "")) == "Prop":
-				_begin_drag()
+			if Input.is_key_pressed(KEY_SHIFT):
+				# Shift+drag = marquee multi-select; Shift+click = additive toggle.
+				marquee_active = true
+				marquee_start = button.position
+				marquee_current = button.position
+				_update_marquee_rect()
+			else:
+				_pick_at(button.position)
+				if selected_id != "" and str(selected_object.get("kind", "")) == "Prop":
+					_begin_drag()
 			viewport_wrap.accept_event()
 		elif button.button_index == MOUSE_BUTTON_LEFT and not button.pressed:
-			if dragging:
+			if marquee_active:
+				_finish_marquee()
+			elif dragging:
 				_end_drag()
 			viewport_wrap.accept_event()
 	elif event is InputEventMouseMotion and orbiting:
@@ -3073,16 +3611,114 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 		orbit_pitch = clampf(orbit_pitch + delta.y * 0.006, 0.12, 1.45)
 		_update_camera()
 		viewport_wrap.accept_event()
+	elif event is InputEventMouseMotion and marquee_active:
+		marquee_current = (event as InputEventMouseMotion).position
+		_update_marquee_rect()
+		viewport_wrap.accept_event()
 	elif event is InputEventMouseMotion and dragging:
 		_update_drag_to((event as InputEventMouseMotion).position)
 		viewport_wrap.accept_event()
 
 
+func _update_marquee_rect() -> void:
+	if marquee_rect == null:
+		return
+	var rect := Rect2(marquee_start, (marquee_current - marquee_start).abs()).abs()
+	marquee_rect.position = rect.position
+	marquee_rect.size = rect.size
+	marquee_rect.visible = true
+
+
+func _finish_marquee() -> void:
+	marquee_active = false
+	if marquee_rect != null:
+		marquee_rect.visible = false
+	var rect := Rect2(marquee_start, (marquee_current - marquee_start).abs()).abs()
+	if rect.size.x < 6.0 and rect.size.y < 6.0:
+		# Treat as a Shift+click additive toggle on the nearest object.
+		_pick_at(marquee_start, true)
+		return
+	var top_left := _subviewport_point(rect.position)
+	var bottom_right := _subviewport_point(rect.position + rect.size)
+	var min_x := minf(top_left.x, bottom_right.x)
+	var max_x := maxf(top_left.x, bottom_right.x)
+	var min_y := minf(top_left.y, bottom_right.y)
+	var max_y := maxf(top_left.y, bottom_right.y)
+	selected_objects.clear()
+	for item in objects:
+		if str(item.get("kind", "")) != "Prop":
+			continue
+		var center := _marker_center(item)
+		if camera.is_position_behind(center):
+			continue
+		var projected := camera.unproject_position(center)
+		if projected.x >= min_x and projected.x <= max_x and projected.y >= min_y and projected.y <= max_y:
+			selected_objects.append(str(item.get("id", "")))
+	if not selected_objects.is_empty():
+		if not selected_objects.has(selected_id):
+			_select_object(str(selected_objects[0]))
+	_update_highlight()
+	_refresh_selection_panel()
+	_set_status("Marquee selected %d Prop(s) | revision %d (selection only, no canonical mutation)." % [
+		selected_objects.size(), revision], C_MUTED)
+
+
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var key := event as InputEventKey
+		if key.pressed and not key.echo:
+			# Command palette captures all keys when open.
+			if command_palette != null and command_palette.visible:
+				if key.keycode == KEY_ESCAPE or (key.keycode == KEY_K and key.control):
+					_hide_command_palette()
+					get_viewport().set_input_as_handled()
+				elif key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:
+					if command_list != null and command_list.item_count > 0 and command_list.get_selected_items().size() > 0:
+						_on_command_selected(command_list.get_selected_items()[0])
+					get_viewport().set_input_as_handled()
+				elif key.keycode == KEY_DOWN or key.keycode == KEY_UP:
+					if command_list != null and command_list.item_count > 0:
+						var current := command_list.get_selected_items()
+						var next_idx := 0 if current.is_empty() else (current[0] + (-1 if key.keycode == KEY_UP else 1))
+						next_idx = clampi(next_idx, 0, command_list.item_count - 1)
+						command_list.select(next_idx)
+					get_viewport().set_input_as_handled()
+				_handle_shortcut(key)
+				get_viewport().set_input_as_handled()
+				return
 	if event is InputEventMouseButton:
 		var button := event as InputEventMouseButton
 		if button.button_index == MOUSE_BUTTON_RIGHT and not button.pressed:
 			orbiting = false
+		if command_palette != null and command_palette.visible:
+			_hide_command_palette()
+
+
+func _handle_shortcut(key: InputEventKey) -> void:
+	if key.keycode == KEY_K and key.control:
+		_show_command_palette()
+		return
+	if key.keycode == KEY_Z and key.control:
+		_on_undo_pressed()
+		return
+	if key.keycode == KEY_Y and key.control:
+		_on_redo_pressed()
+		return
+	if key.keycode == KEY_S and key.control:
+		_set_status("Refreshing snapshot...", C_MUTED)
+		var response := _run_backend(["snapshot"])
+		_after_backend_response(response, "snapshot")
+		return
+	if key.keycode == KEY_E and key.control:
+		_on_export_pressed()
+		return
+	if not key.control and key.keycode >= KEY_1 and key.keycode <= KEY_6:
+		var layer_keys := ["terrain", "props", "plants", "entries", "ai_mesh", "entry_points"]
+		var idx := key.keycode - KEY_1
+		if idx < layer_keys.size():
+			_toggle_layer(layer_keys[idx])
+		return
+	# Fall through to _unhandled_key_input for F/Home/Esc.
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -3277,11 +3913,55 @@ func _run_backend(arguments: Array) -> Dictionary:
 func _friendly_error(response: Dictionary) -> String:
 	var error: Variant = response.get("error", {})
 	if typeof(error) != TYPE_DICTIONARY:
-		return "ERROR [unknown]: The backend reported an unknown failure."
+		return "错误 [未知]: 后端报告了未知失败。\n下一步: 检查后端日志并重试。"
 	var details: Dictionary = error
 	var code := str(details.get("code", "error"))
-	var message := str(details.get("message", "The backend reported an unknown failure."))
-	return "ERROR [%s] %s" % [code, message]
+	var message := str(details.get("message", "后端报告了未知失败。"))
+	# Chinese guidance with next action for common domain errors.
+	var guidance := _error_guidance(code)
+	if guidance != "":
+		return "错误 [%s] %s\n%s" % [code, message, guidance]
+	return "错误 [%s] %s" % [code, message]
+
+
+func _error_guidance(code: String) -> String:
+	match code:
+		"invalid_operation":
+			return "引导: 此操作在当前状态下不可用。\n下一步: 检查选中对象类型或撤销后重试。"
+		"stale_revision":
+			return "引导: 场景已被其他会话或操作更新,当前 revision 已过期。\n下一步: 点击刷新获取最新快照,然后重试操作。"
+		"export_blocked":
+			return "引导: 导出被阻止,存在未知字节风险或 AI mesh 过期。\n下一步: 先查看 preflight 面板,处理未解析资源或重新导出 AI mesh。"
+		"no_undo":
+			return "引导: 没有可撤销的操作。\n下一步: 当前已是初始状态,无需撤销。"
+		"no_redo":
+			return "引导: 没有可重做的操作。\n下一步: 当前没有已撤销的条目可重做。"
+		"unknown_object":
+			return "引导: 选中的对象不存在或已被删除。\n下一步: 重新搜索或刷新快照后选择有效对象。"
+		"invalid_object_id":
+			return "引导: 对象 ID 格式无效。\n下一步: 从检查器复制正确的 UUID。"
+		"invalid_position":
+			return "引导: 目标坐标不是有效数值。\n下一步: 检查输入是否为有限数字。"
+		"not_owner":
+			return "引导: 另一个会话正在占用此项目。\n下一步: 等待对方释放锁,或切换到最近项目。"
+		"run_missing":
+			return "引导: 找不到该 staged run。\n下一步: 点击刷新 runs 列表获取当前可用导出。"
+		"manifest_missing", "manifest_invalid":
+			return "引导: staged 验证清单缺失或损坏。\n下一步: 重新导出以生成有效清单。"
+		"artifact_missing":
+			return "引导: staged SCO 文件不存在。\n下一步: 重新导出或检查磁盘空间。"
+		"missing_source":
+			return "引导: 源 SCO 文件不存在或不可读。\n下一步: 粘贴有效的 .sco 文件路径后重试。"
+		"project_exists":
+			return "引导: 目标项目目录已存在。\n下一步: 选择新路径或删除旧项目。"
+		"source_mismatch":
+			return "引导: 导入源哈希不匹配。\n下一步: 确认 SCO 文件未被修改。"
+		"texture_decode_failed":
+			return "引导: DDS 纹理转换失败(可能磁盘空间不足)。\n下一步: 清理 ~/.cache/godotmbtoolset/textures/ 后重试。"
+		"":
+			return ""
+		_:
+			return "引导: 后端返回了未分类错误。\n下一步: 查看状态栏详情,必要时重试或检查后端日志。"
 
 
 func _after_backend_response(response: Dictionary, action: String) -> void:
@@ -3337,6 +4017,63 @@ func _commit_move(dx: float, dy: float, dz: float) -> void:
 		"--dx", "%.6f" % dx, "--dy", "%.6f" % dy, "--dz", "%.6f" % dz,
 	])
 	_after_backend_response(response, "commit")
+
+
+func _selected_props() -> Array:
+	var props := []
+	for object_id in selected_objects:
+		var obj := _find_object(str(object_id))
+		if not obj.is_empty() and str(obj.get("kind", "")) == "Prop":
+			props.append(obj)
+	return props
+
+
+func _on_batch_preview_pressed() -> void:
+	var props := _selected_props()
+	if props.is_empty():
+		_set_status("Batch preview: select Props first (Shift+click or marquee).", C_ORANGE)
+		return
+	var dy := batch_spin_y.value if batch_spin_y != null else 0.0
+	for index in range(batch_ghosts.size()):
+		if index < props.size():
+			var obj: Dictionary = props[index]
+			var base := _obj_base(obj)
+			batch_ghosts[index].visible = true
+			batch_ghosts[index].position = Vector3(base.x, base.y, base.z + dy)
+		else:
+			batch_ghosts[index].visible = false
+	_set_status("Batch preview: %d Prop(s) at dY=%+.2f | revision %d (preview only, no canonical mutation)." % [
+		props.size(), dy, revision], C_ORANGE)
+
+
+func _on_batch_commit_pressed() -> void:
+	var props := _selected_props()
+	if props.is_empty():
+		_set_status("Batch commit: select Props first (Shift+click or marquee).", C_ORANGE)
+		return
+	if batch_spin_y == null or batch_spin_y.value == 0.0:
+		_set_status("Batch commit: set a non-zero dY first.", C_RED)
+		return
+	var dy := batch_spin_y.value
+	var count := props.size()
+	_set_status("Batch commit: committing %d Prop(s) at dY=%+.2f via MCP..." % [count, dy], C_MUTED)
+	for index in range(count):
+		var obj: Dictionary = props[index]
+		var object_id := str(obj.get("id", ""))
+		var response := _run_backend([
+			"commit-move", "--object-id", object_id,
+			"--dx", "0.000000", "--dy", "%.6f" % dy, "--dz", "0.000000",
+		])
+		if response.get("ok", false) != true:
+			_set_status("Batch commit stopped at object %d/%d: %s" % [
+				index + 1, count, _friendly_error(response)], C_RED)
+			return
+		_after_backend_response(response, "commit")
+	for node in batch_ghosts:
+		if node != null:
+			node.visible = false
+	_set_status("Batch commit done: %d Prop(s) committed at dY=%+.2f | revision %d." % [
+		count, dy, revision], C_GREEN)
 
 
 func _on_commit_pressed() -> void:

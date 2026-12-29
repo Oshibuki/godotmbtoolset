@@ -96,6 +96,12 @@ public sealed class MapProject
         return Publish(state, top.Before, [], top.Revision);
     }
 
+    public ImmutableArray<Checkpoint> ReadSavepoints(long? expectedRevision = null)
+    {
+        var state = Load(expectedRevision);
+        return state.Journal.Savepoints;
+    }
+
     public SceneSnapshot Redo(long expectedRevision)
     {
         using var writer = store.LockWriter();
