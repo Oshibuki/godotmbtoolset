@@ -32,6 +32,16 @@ MapCore/MCP/Wine compatibility, and `--godot` for Godot projection/acceptance.
 For multi-line GitHub issue bodies or comments, pass a file (`--body-file` or
 `gh api --input`) instead of an inline shell string.
 
+### Godot .NET runtime
+
+Godot's mono module needs the .NET SDK 8.0+ on PATH or via `DOTNET_ROOT`.
+The cached SDK at `~/.cache/godotmbtoolset/spike-451/sdk` is symlinked to
+`~/.local/bin/dotnet` so Godot finds it automatically. Use
+`bash tools/godot-map/godot.sh` (or `godot-mb` on PATH) to launch Godot with
+`DOTNET_ROOT` set explicitly. If the "Failed to load .NET runtime" popup
+appears, the symlink is missing — recreate it with
+`ln -sf ~/.cache/godotmbtoolset/spike-451/sdk/dotnet ~/.local/bin/dotnet`.
+
 ## Project direction
 
 Read `docs/product-scope.md` before making product or architecture decisions.
@@ -43,3 +53,5 @@ scene model.
 
 Keep credentials, private keys, personal data, and private source content
 out of project notes and handoff files.
+
+> AI生成
