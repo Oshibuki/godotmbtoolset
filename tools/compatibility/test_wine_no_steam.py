@@ -8,9 +8,18 @@ import tempfile
 import unittest
 from copy import deepcopy
 from pathlib import Path
+from unittest import mock
 
 from PIL import Image
-from wine_no_steam import SCENE, digest, summarize_probe, unverified_gates, verify
+from wine_no_steam import (
+    SCENE,
+    apply_wse2_private_config,
+    digest,
+    look_relative,
+    summarize_probe,
+    unverified_gates,
+    verify,
+)
 
 BATTLE = "Starting map multi_scene_1 in mode multiplayer_bt"
 
@@ -434,3 +443,68 @@ class SpawnReviewTest(unittest.TestCase):
         self.teams["1"]["sha256"] = "b" * 64
         with self.assertRaisesRegex(ValueError, "team 1"):
             self.replay()
+
+    def test_reviewed_spawns_never_promote_gates(self):
+        result = self.replay()
+        self.assertEqual(result["probe"]["reviewed_spawns"], self.teams)
+        self.assertEqual(result["gates"], unverified_gates())
+        self.assertEqual(result["gates"]["G3_battle_and_both_teams"], "NOT VERIFIED")
+
+
+class PrivateConfigTest(unittest.TestCase):
+    def test_disables_threads_and_preserves_other_lines(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "rgl_config.ini"
+            path.write_text(
+                "first=true\nbThreadedRenderer=true\niNumTaskThreads=8\nlast=keep\n"
+            )
+            self.assertTrue(apply_wse2_private_config(path))
+            text = path.read_text()
+            self.assertIn("first=true\n", text)
+            self.assertIn("last=keep\n", text)
+            self.assertIn("bThreadedRenderer=false\n", text)
+            self.assertIn("iNumTaskThreads=1\n", text)
+            self.assertIn("bUseWSE2Effect=false\n", text)
+            self.assertNotIn("true\niNumTaskThreads", text)
+            self.assertTrue(apply_wse2_private_config(path))
+            self.assertEqual(path.read_text(), text)
+
+    def test_missing_config_is_untouched(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "missing.ini"
+            self.assertFalse(apply_wse2_private_config(path))
+            self.assertFalse(path.exists())
+
+
+class LookActionTest(unittest.TestCase):
+    def test_relative_motion_uses_xtest(self):
+        events = []
+
+        class FakeDisplay:
+            pass
+
+        def fake_cdll(name):
+            lib = mock.MagicMock()
+
+            def motion(display, dx, dy, delay):
+                events.append((name, display, dx, dy, delay))
+
+            lib.XTestFakeRelativeMotionEvent.side_effect = motion
+            if name == "libX11.so.6":
+                lib.XOpenDisplay.return_value = FakeDisplay()
+            return lib
+
+        with mock.patch("wine_no_steam.ctypes.CDLL", side_effect=fake_cdll):
+            look_relative(300, 0)
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0][0], "libXtst.so.6")
+        self.assertEqual(events[0][2:], (300, 0, 0))
+
+    def test_validation_and_display_requirement(self):
+        for value in ((1.5, 0), (0, "1"), (True, 0), (2049, 0)):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "look"):
+                look_relative(*value)
+        with mock.patch("wine_no_steam.ctypes.CDLL") as cdll:
+            cdll.return_value.XOpenDisplay.return_value = None
+            with self.assertRaisesRegex(RuntimeError, "X display"):
+                look_relative(1, 2)
