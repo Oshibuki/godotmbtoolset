@@ -179,6 +179,11 @@ var search_page_ids: Array = []
 const SEARCH_PAGE_SIZE := 20
 var sel_y_value: Label
 var sel_z_value: Label
+var sel_name_value: Label
+var sel_entry_no_value: Label
+var sel_menu_entry_no_value: Label
+var sel_rotation_value: Label
+var sel_scale_value: Label
 var status_label: Label
 var export_label: Label
 var spin_x: SpinBox
@@ -769,6 +774,15 @@ func _build_selection_section(parent: VBoxContainer) -> void:
 	sel_y_value = _coord_cell(xyz, "Native Y")
 	sel_z_value = _coord_cell(xyz, "Native Z")
 
+	var detail := VBoxContainer.new()
+	detail.add_theme_constant_override("separation", 2)
+	col.add_child(detail)
+	sel_name_value = _detail_row(detail, "Name")
+	sel_entry_no_value = _detail_row(detail, "EntryNo")
+	sel_menu_entry_no_value = _detail_row(detail, "MenuEntryNo")
+	sel_rotation_value = _detail_row(detail, "Rotation (3x3)")
+	sel_scale_value = _detail_row(detail, "Scale (x,y,z)")
+
 	var hint := HBoxContainer.new()
 	hint.add_theme_constant_override("separation", 8)
 	parent.add_child(hint)
@@ -798,6 +812,19 @@ func _coord_cell(parent: HBoxContainer, caption: String) -> Label:
 	var value := _label("--", 13, C_TEXT)
 	cell.add_child(value)
 	return value
+
+
+func _detail_row(parent: VBoxContainer, caption: String) -> Label:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	parent.add_child(row)
+	var key := _label(caption, 10, C_MUTED)
+	key.custom_minimum_size = Vector2(92, 0)
+	row.add_child(key)
+	var val := _wrap_label("--", 11, C_TEXT, true)
+	val.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(val)
+	return val
 
 
 func _build_edit_section(parent: VBoxContainer) -> void:
@@ -1152,6 +1179,11 @@ func _refresh_selection_panel() -> void:
 		sel_x_value.text = "--"
 		sel_y_value.text = "--"
 		sel_z_value.text = "--"
+		sel_name_value.text = "--"
+		sel_entry_no_value.text = "--"
+		sel_menu_entry_no_value.text = "--"
+		sel_rotation_value.text = "--"
+		sel_scale_value.text = "--"
 		return
 	var object_id := str(selected_object.get("id", ""))
 	var kind := str(selected_object.get("kind", ""))
@@ -1177,6 +1209,23 @@ func _refresh_selection_panel() -> void:
 	sel_x_value.text = "%.4f" % float(position.get("x", 0.0))
 	sel_y_value.text = "%.4f" % float(position.get("y", 0.0))
 	sel_z_value.text = "%.4f" % float(position.get("z", 0.0))
+	sel_name_value.text = str(selected_object.get("name", "")) if str(selected_object.get("name", "")) != "" else "(unnamed)"
+	sel_entry_no_value.text = "%d" % int(selected_object.get("entry_no", 0))
+	sel_menu_entry_no_value.text = "%d" % int(selected_object.get("menu_entry_no", 0))
+	var rotation_value: Variant = selected_object.get("rotation", [])
+	if typeof(rotation_value) == TYPE_ARRAY and (rotation_value as Array).size() == 9:
+		var rot: Array = rotation_value
+		sel_rotation_value.text = "%.3f %.3f %.3f | %.3f %.3f %.3f | %.3f %.3f %.3f" % [
+			float(rot[0]), float(rot[1]), float(rot[2]), float(rot[3]), float(rot[4]), float(rot[5]),
+			float(rot[6]), float(rot[7]), float(rot[8])]
+	else:
+		sel_rotation_value.text = "identity"
+	var scale_value: Variant = selected_object.get("scale", [])
+	if typeof(scale_value) == TYPE_ARRAY and (scale_value as Array).size() == 3:
+		var sc: Array = scale_value
+		sel_scale_value.text = "%.3f, %.3f, %.3f" % [float(sc[0]), float(sc[1]), float(sc[2])]
+	else:
+		sel_scale_value.text = "1.0, 1.0, 1.0"
 
 
 func _refresh_export_label() -> void:
