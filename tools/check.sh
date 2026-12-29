@@ -49,8 +49,14 @@ tools_cs = Path("src/Mcp/Tools.cs").read_text(encoding="utf-8")
 catalog_names = set(re.findall(r'new\("(\w+)"', tools_cs))
 
 backend_py = Path("tools/godot-map/backend.py").read_text(encoding="utf-8")
-backend_block = backend_py[backend_py.index("MCP_TOOLS = ["):]
-backend_block = backend_block[:backend_block.index("\n]") + 2]
+if "MCP_TOOLS = sorted([" in backend_py:
+    backend_marker = "MCP_TOOLS = sorted(["
+    backend_close_marker = "\n])"
+else:
+    backend_marker = "MCP_TOOLS = ["
+    backend_close_marker = "\n]"
+backend_block = backend_py[backend_py.index(backend_marker):]
+backend_block = backend_block[:backend_block.index(backend_close_marker) + len(backend_close_marker)]
 backend_names = set(re.findall(r'"(\w+)"', backend_block))
 
 client_py = Path("tests/Mcp/client.py").read_text(encoding="utf-8")

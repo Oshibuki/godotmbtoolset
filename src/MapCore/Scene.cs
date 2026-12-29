@@ -32,11 +32,18 @@ public sealed record SceneSnapshot(
 
 public readonly record struct PropMove(Guid ObjectId, NativePosition Position);
 
+public sealed record ObjectAdd(
+    Guid Id, ObjectKind Kind, uint NativeId, string Name, uint EntryNo, uint MenuEntryNo,
+    NativePosition Position, double[] Rotation, double[] Scale);
+
+public readonly record struct ObjectRemove(Guid ObjectId);
+
 public sealed record HistoryMove(Guid ObjectId, string Kind, NativePosition Before, NativePosition After);
 public sealed record HistoryEntry(long Revision, string BeforeHash, string AfterHash, long? UndoOf, ImmutableArray<HistoryMove> Moves);
 
 public sealed record JournalEntry(
-    long Revision, string BeforeHash, string AfterHash, ImmutableArray<PropMove> Moves, long? UndoOf);
+    long Revision, string BeforeHash, string AfterHash, ImmutableArray<PropMove> Moves, long? UndoOf,
+    ImmutableArray<ObjectAdd>? Additions = null, ImmutableArray<ObjectRemove>? Removals = null);
 
 public sealed class StaleRevisionException(long expected, long actual)
     : InvalidOperationException($"Expected revision {expected}, current revision is {actual}.")

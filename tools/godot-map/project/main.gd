@@ -239,6 +239,10 @@ var _ai_plan: Dictionary = {}
 var evidence_gates_list: ItemList
 var evidence_summary: Label
 var test_launcher_status: Label
+var duplicate_status: Label
+var confirm_delete_check: CheckBox
+var array_spin_y: SpinBox
+var array_count_spin: SpinBox
 
 # Layer toggles (presentation-only) and the top-down mini-map overlay.
 var layer_checks: Dictionary = {}
@@ -769,6 +773,7 @@ func _build_side_panel(body: HBoxContainer) -> void:
 	_build_import_section(col)
 	_build_help_section(col)
 	_build_ai_section(col)
+	_build_duplicate_section(col)
 	_build_evidence_section(col)
 	_build_test_launcher_section(col)
 
@@ -1843,6 +1848,124 @@ func _parse_ai_request(text: String) -> Dictionary:
 				"after_z": float(item.get("position", {}).get("z", 0.0)) + dz,
 			}]}
 	return {}
+
+
+func _build_duplicate_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("DUPLICATE / DELETE  /  ARRAY", C_ORANGE))
+	var card := _panel(Color("#0b1622"), Color("#5a3a1a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 8)
+	col.add_child(actions)
+	var dup_btn := _button("复制选中  Duplicate", Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
+	dup_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dup_btn.pressed.connect(_on_duplicate_pressed)
+	actions.add_child(dup_btn)
+	var del_btn := _button("删除选中  Delete", Color("#3a1515"), Color("#5a2230"), C_TEXT, Color("#6d3040"))
+	del_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	del_btn.pressed.connect(_on_delete_pressed)
+	actions.add_child(del_btn)
+	var confirm_del := CheckBox.new()
+	confirm_del.text = "确认删除 / Confirm delete"
+	col.add_child(confirm_del)
+	confirm_delete_check = confirm_del
+	var array_row := HBoxContainer.new()
+	array_row.add_theme_constant_override("separation", 8)
+	col.add_child(array_row)
+	var array_caption := _label("阵列 dY / Array dY:", 11, C_MUTED)
+	array_caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	array_row.add_child(array_caption)
+	array_spin_y = SpinBox.new()
+	array_spin_y.min_value = -1000.0
+	array_spin_y.max_value = 1000.0
+	array_spin_y.step = 1.0
+	array_spin_y.value = 5.0
+	array_spin_y.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	array_row.add_child(array_spin_y)
+	var count_spin := SpinBox.new()
+	count_spin.min_value = 1.0
+	count_spin.max_value = 100.0
+	count_spin.step = 1.0
+	count_spin.value = 3.0
+	count_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	array_row.add_child(count_spin)
+	array_count_spin = count_spin
+	var array_btn := _button("阵列放置  Array Place", Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
+	array_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	array_btn.pressed.connect(_on_array_pressed)
+	col.add_child(array_btn)
+	duplicate_status = _wrap_label("Duplicate: select a Prop, click Duplicate. Array: select a Prop, set dY + count, click Array Place.", 11, C_MUTED, true)
+	col.add_child(duplicate_status)
+
+
+func _on_duplicate_pressed() -> void:
+	if selected_object.is_empty() or str(selected_object.get("kind", "")) != "Prop":
+		_set_status("Duplicate: select a Prop first.", C_ORANGE)
+		return
+	var pos: Dictionary = selected_object.get("position", {})
+	_set_status("Duplicating %s via MCP..." % selected_id.substr(0, 8), C_MUTED)
+	var response := _run_backend(["duplicate", "--object-id", selected_id])
+	if response.get("ok", false) != true:
+		duplicate_status.text = "Duplicate failed: " + _friendly_error(response)
+		duplicate_status.add_theme_color_override("font_color", C_RED)
+		return
+	_after_backend_response(response, "duplicate")
+	var result: Dictionary = response.get("result", {}) if typeof(response.get("result", {})) == TYPE_DICTIONARY else {}
+	var new_id := str(result.get("new_object_id", ""))
+	_refresh_selection_panel()
+	_set_status("Duplicated %s -> %s | revision %d." % [selected_id.substr(0, 8), new_id.substr(0, 8), revision], C_GREEN)
+
+
+func _on_delete_pressed() -> void:
+	if selected_object.is_empty() or str(selected_object.get("kind", "")) != "Prop":
+		_set_status("Delete: select a Prop first.", C_ORANGE)
+		return
+	if confirm_delete_check == null or not confirm_delete_check.button_pressed:
+		_set_status("Delete: tick the confirm checkbox first.", C_ORANGE)
+		return
+	var object_id := selected_id
+	_set_status("Deleting %s via MCP..." % object_id.substr(0, 8), C_MUTED)
+	var response := _run_backend(["delete", "--object-id", object_id])
+	if response.get("ok", false) != true:
+		duplicate_status.text = "Delete failed: " + _friendly_error(response)
+		duplicate_status.add_theme_color_override("font_color", C_RED)
+		return
+	_after_backend_response(response, "delete")
+	selected_id = ""
+	selected_object = {}
+	selected_objects.clear()
+	_refresh_selection_panel()
+	_set_status("Deleted %s | revision %d." % [object_id.substr(0, 8), revision], C_GREEN)
+
+
+func _on_array_pressed() -> void:
+	if selected_object.is_empty() or str(selected_object.get("kind", "")) != "Prop":
+		_set_status("Array: select a Prop first.", C_ORANGE)
+		return
+	var base_pos: Dictionary = selected_object.get("position", {})
+	var dy := array_spin_y.value if array_spin_y != null else 0.0
+	var count := int(array_count_spin.value) if array_count_spin != null else 3
+	var base_x := float(base_pos.get("x", 0.0))
+	var base_y := float(base_pos.get("y", 0.0))
+	_set_status("Array placing %d copies at dY=%+.1f via MCP..." % [count, dy], C_MUTED)
+	var committed := 0
+	for index in range(count):
+		var new_x := base_x + float(index)
+		var response := _run_backend([
+			"duplicate", "--object-id", selected_id,
+			"--dx", "%.6f" % (new_x - base_x), "--dy", "%.6f" % dy, "--dz", "0.000000",
+		])
+		if response.get("ok", false) != true:
+			_set_status("Array stopped at copy %d/%d: %s" % [index + 1, count, _friendly_error(response)], C_RED)
+			return
+		_after_backend_response(response, "duplicate")
+		committed += 1
+	_refresh_selection_panel()
+	_set_status("Array placed %d copies | revision %d." % [committed, revision], C_GREEN)
 
 
 func _build_evidence_section(parent: VBoxContainer) -> void:
@@ -4290,6 +4413,12 @@ func _after_backend_response(response: Dictionary, action: String) -> void:
 		_set_status(
 			"%s committed. Revision %d | restored content hash %s." % [
 				"Redo" if action == "redo" else "Undo", revision, _short_hash()],
+			C_GREEN)
+	elif action == "duplicate" or action == "delete":
+		_set_status(
+			"%s done. Revision %d | content hash %s | %d objects." % [
+				"Duplicate" if action == "duplicate" else "Delete",
+				revision, _short_hash(), object_count],
 			C_GREEN)
 	elif action == "export":
 		last_export = result_dict

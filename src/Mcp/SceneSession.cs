@@ -84,6 +84,10 @@ if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project);
                 return Close(project.Redo(revision));
             case "savepoint":
                 return Savepoint(revision, args.Identifier("object_id"), args.Position());
+            case "duplicate":
+                return DuplicateResult(revision, args.Identifier("object_id"), args.Position());
+            case "delete":
+                return Close(Delete(revision, args.Identifier("object_id")));
             case "export":
                 return exporter.Publish(revision);
             default:
@@ -395,6 +399,32 @@ if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project);
             content_hash = candidate.ContentHash, validation = candidate.Validation,
             object_count = candidate.Objects.Length,
         };
+    }
+
+    private object DuplicateResult(long revision, Guid objectId, NativePosition offset)
+    {
+        var scene = project.Read(revision);
+        var source = scene.Objects.FirstOrDefault(o => o.Id == objectId)
+            ?? throw new ToolFailure("unknown_object");
+        if (source.Kind != ObjectKind.Prop) throw new ToolFailure("invalid_operation");
+        var newId = Guid.NewGuid();
+        var nativeId = unchecked((uint)newId.GetHashCode());
+        var add = new ObjectAdd(newId, ObjectKind.Prop, nativeId, source.Name + "_copy",
+            source.EntryNo, source.MenuEntryNo,
+            new NativePosition(source.Position.X + offset.X, source.Position.Y + offset.Y, source.Position.Z + offset.Z),
+            source.Rotation.ToArray(), source.Scale.ToArray());
+        var result = project.DuplicateObject(revision, objectId, add);
+        return new
+        {
+            revision = result.Revision, content_hash = result.ContentHash,
+            object_id = newId, object_count = result.Objects.Length,
+            validation = result.Validation,
+        };
+    }
+
+    private SceneSnapshot Delete(long revision, Guid objectId)
+    {
+        return project.DeleteObject(revision, objectId);
     }
 
     private object Close(SceneSnapshot committed)

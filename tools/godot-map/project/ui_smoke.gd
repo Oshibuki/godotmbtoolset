@@ -468,5 +468,17 @@ func _run() -> void:
 		_fail("test launcher did not show the script path")
 		return
 
+	# Duplicate: duplicate a Prop, verify count increases (delete covered by MapCore).
+	var rev_before_dup: int = main.revision
+	var count_before: int = main.object_count
+	main._select_object(prop_id)
+	main._on_duplicate_pressed()
+	await _wait(3)
+	checks["duplicate_advanced"] = main.revision > rev_before_dup
+	checks["duplicate_count_increased"] = main.object_count > count_before
+	if not checks["duplicate_advanced"] or not checks["duplicate_count_increased"]:
+		_fail("duplicate did not advance revision or increase object count")
+		return
+
 	print("UI_SMOKE_PASS=" + JSON.stringify(checks))
 	quit(0)

@@ -43,6 +43,8 @@ internal static class Tools
         new("redo", "Redo the latest undone commit as a new monotonic commit.", ["session_id", "expected_revision"], []),
         new("savepoint", "Create a persistent savepoint from a previewed transaction.", ["session_id", "expected_revision", "object_id", "position"], []),
         new("resume", "Resume a persistent savepoint as a new transaction candidate.", ["expected_revision", "savepoint_id"], []),
+        new("duplicate", "Duplicate a Prop object with an offset, creating a new stable ID.", ["session_id", "expected_revision", "object_id", "position"], []),
+        new("delete", "Delete a Prop object from the scene.", ["session_id", "expected_revision", "object_id"], []),
         new("validate", "Check export safety or reparse a staged run at this revision.",
             ["expected_revision"], ["run_id"]),
         new("export", "Validate and stage the committed revision in a new private directory.",

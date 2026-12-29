@@ -25,11 +25,11 @@ INITIALIZE = {
     "capabilities": {},
     "clientInfo": {"name": "godot-map-prototype", "version": "1"},
 }
-MCP_TOOLS = [
+MCP_TOOLS = sorted([
     "catalog", "commit", "decode_terrain", "export", "history", "inspect", "mesh", "preview",
     "probe", "read", "read_delta", "read_objects", "redo", "resources", "resume", "risk_report",
-    "savepoint", "savepoints", "terrain", "undo", "validate",
-]
+    "savepoint", "savepoints", "duplicate", "delete", "terrain", "undo", "validate",
+])
 NATIVE_SOURCE_SHA = "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f"
 PAGE_LIMIT = 200
 TERRAIN_PAGE_LIMIT = 2048
@@ -1016,6 +1016,63 @@ def command_resume(options, project, source):
     }}
 
 
+def command_duplicate(options, project, source):
+    """Duplicate a Prop object with an offset through the real MCP duplicate tool."""
+    if not all(math.isfinite(value) for value in (options.dx, options.dy, options.dz)):
+        raise BackendError("invalid_position", "The duplicate offset must be finite.")
+    try:
+        object_id = str(uuid.UUID(options.object_id))
+    except (ValueError, AttributeError):
+        raise BackendError("invalid_object_id", "The object ID is not a valid UUID.")
+    with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
+        session.initialize()
+        scene = session.call_tool("read")
+        owner = scene["session_id"]
+        revision = scene["revision"]
+        result = session.call_tool("duplicate", {
+            "session_id": owner, "expected_revision": revision,
+            "object_id": object_id, "position": {"x": options.dx, "y": options.dy, "z": options.dz},
+        })
+        snapshot = snapshot_from_session(session, project, source)
+    return {
+        "snapshot": snapshot,
+        "result": {
+            "revision_before": revision, "revision_after": snapshot["revision"],
+            "new_object_id": result.get("object_id", ""),
+            "content_hash_before": scene["content_hash"],
+            "content_hash_after": snapshot["content_hash"],
+            "mcp_session": owner,
+        },
+    }
+
+
+def command_delete(options, project, source):
+    """Delete a Prop object through the real MCP delete tool."""
+    try:
+        object_id = str(uuid.UUID(options.object_id))
+    except (ValueError, AttributeError):
+        raise BackendError("invalid_object_id", "The object ID is not a valid UUID.")
+    with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
+        session.initialize()
+        scene = session.call_tool("read")
+        owner = scene["session_id"]
+        revision = scene["revision"]
+        result = session.call_tool("delete", {
+            "session_id": owner, "expected_revision": revision, "object_id": object_id,
+        })
+        snapshot = snapshot_from_session(session, project, source)
+    return {
+        "snapshot": snapshot,
+        "result": {
+            "revision_before": revision, "revision_after": snapshot["revision"],
+            "deleted_object_id": object_id,
+            "content_hash_before": scene["content_hash"],
+            "content_hash_after": snapshot["content_hash"],
+            "mcp_session": owner,
+        },
+    }
+
+
 def command_export(options, project, source):
     with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
         session.initialize()
@@ -1084,6 +1141,13 @@ def build_parser():
     commands.add_parser("init", help="Create a fresh random project via MCP --import and fetch the full snapshot")
     commands.add_parser("snapshot", help="Read a bounded, paginated snapshot in a fresh MCP session")
     commands.add_parser("evidence-dashboard", help="Read G1-G5 evidence status from docs/evidence (read-only)")
+    dup = commands.add_parser("duplicate", help="Duplicate a Prop object with an offset via MCP")
+    dup.add_argument("--object-id", required=True, help="Source Prop UUID")
+    dup.add_argument("--dx", type=float, default=0.0, help="Copy offset X")
+    dup.add_argument("--dy", type=float, default=0.0, help="Copy offset Y")
+    dup.add_argument("--dz", type=float, default=0.0, help="Copy offset Z")
+    delete_parser = commands.add_parser("delete", help="Delete a Prop object via MCP")
+    delete_parser.add_argument("--object-id", required=True, help="Prop UUID to delete")
     commands.add_parser("list-savepoints", help="List persistent savepoints in the journal (read-only)")
     commands.add_parser("recent", help="List recent private MapCore project directories (read-only)")
     commands.add_parser("import", help="Create a fresh private project from a chosen source SCO")
@@ -1130,6 +1194,8 @@ def main():
         "savepoint": command_savepoint,
         "resume": command_resume,
         "list-savepoints": command_list_savepoints,
+        "duplicate": command_duplicate,
+        "delete": command_delete,
         "evidence-dashboard": command_evidence_dashboard,
         "import": command_import,
         "recent": command_recent,

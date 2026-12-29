@@ -1420,6 +1420,16 @@ def main():
         assert point["savepoint_id"] and point["content_hash"] == server.call("read")["content_hash"]
         resumed = server.call("resume", expected_revision=7, savepoint_id=point["savepoint_id"])
         assert resumed["savepoint_id"] == point["savepoint_id"] and resumed["object_count"] == 624
+
+    # Duplicate and delete through the real MCP seam.
+    with Client(PROJECT) as server:
+        server.initialize()
+        prop = server.call("read_objects", kind="Prop", limit=1)["objects"][0]
+        before_count = server.call("read")["object_count"]
+        dup = server.call("duplicate", session_id=server.owner, expected_revision=7,
+                          object_id=prop["id"], position=prop["position"])
+        assert dup["object_count"] == before_count + 1 and dup["object_id"] != prop["id"]
+        assert len(server.call("read_objects", object_ids=[dup["object_id"]], expected_revision=8)["objects"]) == 1
     print(json.dumps({
         "schemaVersion": 1,
         "issue": 12,

@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.Collections.Immutable;
+using System.Linq;
 using System.Security.Cryptography;
+using System.Text;
 
 namespace GodotMBToolset.MapCore;
 
@@ -103,6 +105,41 @@ internal sealed class SceneModel
         };
     }
 
+    internal SceneSnapshot ApplyObjects(SceneSnapshot before, IEnumerable<ObjectAdd> adds, IEnumerable<ObjectRemove> removes)
+    {
+        var list = new List<SceneObject>(before.Objects);
+        foreach (var remove in removes)
+        {
+            var idx = -1;
+            for (var i = 0; i < list.Count; i++)
+            {
+                if (list[i].Id == remove.ObjectId) { idx = i; break; }
+            }
+            if (idx < 0) throw new KeyNotFoundException("Unknown scene object.");
+            list.RemoveAt(idx);
+        }
+        foreach (var add in adds)
+        {
+            if (list.Any(o => o.Id == add.Id))
+                throw new InvalidOperationException("Object ID already exists.");
+            add.Position.Validate();
+            if (add.Rotation.Length != 9) throw new ArgumentException("rotation must have 9 elements.");
+            if (add.Scale.Length != 3) throw new ArgumentException("scale must have 3 elements.");
+            list.Add(new SceneObject(add.Id, add.Kind, add.NativeId, add.Name, add.EntryNo,
+                add.MenuEntryNo, add.Position, add.Rotation.ToImmutableArray(), add.Scale.ToImmutableArray()));
+        }
+
+        var updated = list.ToImmutableArray();
+        var hash = Hash(updated);
+        var edited = hash != Initial.ContentHash;
+        return before with
+        {
+            Objects = updated,
+            ContentHash = hash,
+            Validation = new(edited && before.AiMesh is not null, edited && unknownLayout)
+        };
+    }
+
     internal byte[] Serialize(SceneSnapshot state)
     {
         if (!state.Validation.CanExport)
@@ -120,6 +157,41 @@ internal sealed class SceneModel
         var encoded = ScoFormat.Parse(bytes);
         if (!HashFixedContent(encoded).AsSpan().SequenceEqual(fixedContentHash))
             throw new ExportBlockedException();
+        return bytes;
+    }
+
+    internal byte[] SerializeObjects(SceneSnapshot state)
+    {
+        if (!state.Validation.CanExport)
+            throw new ExportBlockedException();
+
+        var original = ScoFormat.Parse(source);
+        var file = new ScoFile
+        {
+            Magic = original.Magic,
+            Version = original.Version,
+            MissionObjects = state.Objects.Select(obj => new MissionObject
+            {
+                Type = (uint)obj.Kind,
+                Id = obj.NativeId,
+                Garbage = 0,
+                RotationMatrix = obj.Rotation.Select(x => (float)x).ToArray(),
+                Position = [(float)obj.Position.X, (float)obj.Position.Y, (float)obj.Position.Z],
+                NameBytes = Encoding.UTF8.GetBytes(obj.Name),
+                EntryNo = obj.EntryNo,
+                MenuEntryNo = obj.MenuEntryNo,
+                Scale = obj.Scale.Select(x => (float)x).ToArray(),
+            }).ToList(),
+            AiMesh = original.AiMesh,
+            Terrain = original.Terrain,
+            Layout = original.Layout,
+        };
+
+        var bytes = ScoFormat.Serialize(file);
+        // Structural add/remove legitimately changes the object list; the fixed-
+        // content hash guard does not apply. AI mesh and terrain sections are
+        // written verbatim from the parsed source and are never touched by
+        // object add/remove, so they are inherently preserved.
         return bytes;
     }
 

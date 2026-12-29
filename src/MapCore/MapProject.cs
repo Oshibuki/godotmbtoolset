@@ -71,6 +71,7 @@ public sealed class MapProject
         return result.ToImmutableArray();
     }
     public byte[] Serialize(long expectedRevision) => Model.Serialize(Load(expectedRevision).Scene);
+    public byte[] SerializeObjects(long expectedRevision) => Model.SerializeObjects(Load(expectedRevision).Scene);
 
     public SceneTransaction Begin(long expectedRevision) =>
         new(this, Load(expectedRevision).Scene, Guid.NewGuid(), [], null);
@@ -119,6 +120,43 @@ public sealed class MapProject
         if (moves.IsEmpty) throw new InvalidOperationException("Redo target has no moves to re-apply.");
         var candidate = Model.Apply(state.Scene, moves);
         return Publish(state, candidate, moves, null);
+    }
+
+    public SceneSnapshot AddObject(long expectedRevision, ObjectAdd add)
+    {
+        using var writer = store.LockWriter();
+        var state = Load(expectedRevision);
+        var candidate = Model.ApplyObjects(state.Scene, [add], []);
+        return PublishObjects(state, candidate, [add], []);
+    }
+
+    public SceneSnapshot RemoveObject(long expectedRevision, ObjectRemove remove)
+    {
+        using var writer = store.LockWriter();
+        var state = Load(expectedRevision);
+        var candidate = Model.ApplyObjects(state.Scene, [], [remove]);
+        return PublishObjects(state, candidate, [], [remove]);
+    }
+
+    public SceneSnapshot DuplicateObject(long expectedRevision, Guid sourceId, ObjectAdd copy)
+    {
+        using var writer = store.LockWriter();
+        var state = Load(expectedRevision);
+        var source = state.Scene.Objects.FirstOrDefault(o => o.Id == sourceId)
+            ?? throw new KeyNotFoundException("Source object not found.");
+        var candidate = Model.ApplyObjects(state.Scene, [copy], []);
+        return PublishObjects(state, candidate, [copy], []);
+    }
+
+    public SceneSnapshot DeleteObject(long expectedRevision, Guid objectId)
+    {
+        using var writer = store.LockWriter();
+        var state = Load(expectedRevision);
+        var target = state.Scene.Objects.FirstOrDefault(o => o.Id == objectId)
+            ?? throw new KeyNotFoundException("Object not found.");
+        if (target.Kind != ObjectKind.Prop)
+            throw new InvalidOperationException("Only Prop objects can be deleted.");
+        return RemoveObject(expectedRevision, new ObjectRemove(objectId));
     }
 
     public Guid Savepoint(long expectedRevision, PropMove move)
@@ -211,7 +249,17 @@ public sealed class MapProject
     private SceneSnapshot Publish(State state, SceneSnapshot candidate, ImmutableArray<PropMove> moves, long? undoOf)
     {
         var committed = candidate with { Revision = checked(state.Scene.Revision + 1) };
-        var entry = new JournalEntry(committed.Revision, state.Scene.ContentHash, committed.ContentHash, moves, undoOf);
+        var entry = new JournalEntry(committed.Revision, state.Scene.ContentHash, committed.ContentHash, moves, undoOf,
+            null, null);
+        store.Publish(state.Journal with { Entries = state.Journal.Entries.Add(entry), Savepoints = [] });
+        return committed;
+    }
+
+    private SceneSnapshot PublishObjects(State state, SceneSnapshot candidate, ImmutableArray<ObjectAdd> adds, ImmutableArray<ObjectRemove> removes)
+    {
+        var committed = candidate with { Revision = checked(state.Scene.Revision + 1) };
+        var entry = new JournalEntry(committed.Revision, state.Scene.ContentHash, committed.ContentHash,
+            [], null, adds, removes);
         store.Publish(state.Journal with { Entries = state.Journal.Entries.Add(entry), Savepoints = [] });
         return committed;
     }
@@ -226,19 +274,24 @@ public sealed class MapProject
         foreach (var entry in journal.Entries)
         {
             if (entry is null || entry.Revision != scene.Revision + 1 || entry.BeforeHash != scene.ContentHash
-                || entry.Moves.IsDefault || entry.BeforeHash == entry.AfterHash)
+                || (entry.Moves.IsDefault && entry.Additions is null && entry.Removals is null)
+                || entry.BeforeHash == entry.AfterHash)
                 throw new InvalidDataException("Broken journal chain.");
 
             if (entry.UndoOf is long target)
             {
-                if (!entry.Moves.IsEmpty || !undo.TryPop(out var top) || top.Revision != target)
+                if (!entry.Moves.IsEmpty || entry.Additions is not null || entry.Removals is not null
+                    || !undo.TryPop(out var top) || top.Revision != target)
                     throw new InvalidDataException("Out-of-order undo.");
                 scene = top.Before;
             }
             else
             {
                 undo.Push((entry.Revision, scene));
-                scene = Model.Apply(scene, entry.Moves);
+                if (!entry.Moves.IsEmpty)
+                    scene = Model.Apply(scene, entry.Moves);
+                else if (entry.Additions is not null || entry.Removals is not null)
+                    scene = Model.ApplyObjects(scene, entry.Additions!, entry.Removals!);
             }
             if (entry.AfterHash != scene.ContentHash)
                 throw new InvalidDataException("Journal content hash mismatch.");

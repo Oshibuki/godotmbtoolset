@@ -248,6 +248,21 @@ Check(seven.Revision == 7 && seven.ContentHash == one.ContentHash);
 var sevenHistory = MapProject.Open("primary").ReadHistory(7);
 Check(sevenHistory.Length == 7 && sevenHistory[^1].Revision == 7 && sevenHistory[^1].UndoOf is null);
 
+// Object duplicate (add) and delete through MapCore.
+var preCount = final.Read().Objects.Length;
+var propForDup = final.Read().Objects.First(o => o.Kind == ObjectKind.Prop);
+var dupId = Guid.NewGuid();
+var nativeId = unchecked((uint)dupId.GetHashCode());
+var added = final.AddObject(7, new ObjectAdd(dupId, ObjectKind.Prop, nativeId, propForDup.Name + "_copy",
+    propForDup.EntryNo, propForDup.MenuEntryNo,
+    new NativePosition(propForDup.Position.X + 1, propForDup.Position.Y, propForDup.Position.Z),
+    propForDup.Rotation.ToArray(), propForDup.Scale.ToArray()));
+Check(added.Revision == 8 && added.Objects.Length == preCount + 1);
+Check(added.Objects.First(o => o.Id == dupId).Name == propForDup.Name + "_copy");
+var deleted = final.RemoveObject(8, new ObjectRemove(dupId));
+Check(deleted.Revision == 9 && deleted.Objects.Length == preCount);
+Throws<InvalidOperationException>(() => final.DeleteObject(9, final.Read().Objects.First(o => o.Kind == ObjectKind.Entry).Id));
+
 static void CheckWriterRace(string input, string expectedHash)
 {
     var a = MapProject.Import("race", input);
