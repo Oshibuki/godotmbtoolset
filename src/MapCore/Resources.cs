@@ -737,7 +737,9 @@ internal static class BrfFormat
             normals[v * 3 + 2] = r.F32();
             if (!wbModel)
             {
-                r.Skip(16);
+                uvs[v * 2] = r.F32();
+                uvs[v * 2 + 1] = r.F32();
+                r.Skip(8);
             }
             else
             {
@@ -746,9 +748,9 @@ internal static class BrfFormat
                     r.Skip(12);
                     r.U8();
                 }
+                uvs[v * 2] = r.F32();
+                uvs[v * 2 + 1] = r.F32();
             }
-            uvs[v * 2] = r.F32();
-            uvs[v * 2 + 1] = r.F32();
         }
         var triangleCount = r.Count(12);
         if (triangleCount > 131072) throw new InvalidDataException("BRF mesh exceeds triangle bounds.");

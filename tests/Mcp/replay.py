@@ -17,6 +17,7 @@ JOURNAL = PROJECT / "journal.json"
 SOURCE_HASH = "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f"
 MOVED_HASH = "9c7ace09a82a8dc5d3ee5d31424d40ccba84d614701288dd7586b3bd647e31d7"
 GATES = {"G1": "PASS", **{f"G{i}": "NOT VERIFIED" for i in range(2, 6)}}
+RESOURCE_EVIDENCE = {}
 
 
 def digest(data):
@@ -234,7 +235,7 @@ def checked_protocol(server):
     server.call("preview", object_id=prop["id"], position=prop["position"], error=-32602)
     server.call("validate", expected_revision=0, run_id="../outside", error=-32602)
     server.write("export", 0, path="../outside", error=-32602)
-    server.write("export", 0, destination="/input/scene.sco", error=-32602)
+    server.write("export", 0, destination="/game/Modules/Native/SceneObj/scn_multi_scene_1.sco", error=-32602)
     server.write("export", -1, error=-32602)
     server.write("export", 0.5, error=-32602)
     server.line('{"jsonrpc":"2.0","id":0,"method":"tools/call","params":{"name":"validate",'
@@ -362,26 +363,66 @@ def check_resources(server, scene, objects):
         "module_files_scanned", "module_files_skipped", "mesh_group_count", "material_count", "objects"
     }
     assert page["revision"] == 0 and page["content_hash"] == scene["content_hash"]
-    assert page["module_status"] == "unavailable"
-    assert page["module_diagnostic_code"] == "module_unavailable"
-    assert isinstance(page["module_diagnostic"], str) and page["module_diagnostic"].strip()
-    assert page["module_files_scanned"] == 0 and page["module_files_skipped"] == 0
-    assert page["mesh_group_count"] == 0 and page["material_count"] == 0
-    assert {item["id"] for item in page["objects"]} == {prop["id"], entry["id"]}
+    assert page["module_status"] == "available"
+    assert page["module_diagnostic_code"] is None and page["module_diagnostic"] is None
+    assert page["module_files_scanned"] == 220 and page["module_files_skipped"] == 1
+    assert page["mesh_group_count"] == 2939 and page["material_count"] == 633
+    assert [item["id"] for item in page["objects"]] == [
+        obj["id"] for obj in objects if obj["id"] in {prop["id"], entry["id"]}
+    ]
+    by_id = {item["id"]: item for item in page["objects"]}
+    prop_item = by_id[prop["id"]]
+    entry_item = by_id[entry["id"]]
     for item in page["objects"]:
         assert set(item) == {
             "id", "kind", "name", "rotation", "scale", "status", "mesh_group",
             "submesh_count", "diagnostic_code", "diagnostic"
         }
-        assert item["status"] == "unresolved" and item["mesh_group"] is None
-        assert item["diagnostic_code"] == "module_unavailable"
-        assert isinstance(item["diagnostic"], str) and item["diagnostic"].strip()
-        assert len(item["rotation"]) == 9 and len(item["scale"]) == 3
-    assert [item["id"] for item in page["objects"]] == [
-        obj["id"] for obj in objects if obj["id"] in {prop["id"], entry["id"]}
-    ]
+        assert isinstance(item["name"], str) and len(item["rotation"]) == 9 and len(item["scale"]) == 3
+    assert prop_item["status"] == "resolved"
+    assert isinstance(prop_item["mesh_group"], str) and prop_item["mesh_group"]
+    assert prop_item["submesh_count"] > 0
+    assert prop_item["diagnostic_code"] is None and prop_item["diagnostic"] is None
+    assert entry_item["status"] == "unresolved" and entry_item["mesh_group"] is None
+    assert entry_item["submesh_count"] == 0
+    assert entry_item["diagnostic_code"] == "entry_point_no_mesh" and entry_item["diagnostic"].strip()
     many = server.call("resources", object_ids=[obj["id"] for obj in objects[:200]])
     assert len(many["objects"]) == 200
+    assert any(item["status"] == "resolved" for item in many["objects"])
+
+    group = prop_item["mesh_group"]
+    mesh = server.call("mesh", group=group, expected_revision=0)
+    assert set(mesh) == {"revision", "content_hash", "group", "status", "mesh_count", "meshes"}
+    assert mesh["revision"] == 0 and mesh["content_hash"] == scene["content_hash"]
+    assert mesh["group"] == group and mesh["status"] == "available"
+    assert mesh["mesh_count"] == prop_item["submesh_count"] == len(mesh["meshes"])
+    vertices = triangles = textures = 0
+    for submesh in mesh["meshes"]:
+        assert set(submesh) == {
+            "name", "material", "brf_file", "brf_sha256", "texture", "vertex_count", "triangle_count",
+            "position_count", "positions", "vertex_position_indices", "normals", "uvs", "colors",
+            "triangles", "diagnostic"
+        }
+        assert submesh["vertex_count"] > 0 and submesh["triangle_count"] > 0 and submesh["position_count"] > 0
+        assert len(submesh["positions"]) == submesh["position_count"] * 3
+        assert len(submesh["vertex_position_indices"]) == submesh["vertex_count"]
+        assert len(submesh["normals"]) == submesh["vertex_count"] * 3
+        assert len(submesh["uvs"]) == submesh["vertex_count"] * 2
+        assert len(submesh["colors"]) == submesh["vertex_count"]
+        assert len(submesh["triangles"]) == submesh["triangle_count"] * 3
+        assert all(0 <= index < submesh["position_count"] for index in submesh["vertex_position_indices"])
+        assert all(0 <= index < submesh["vertex_count"] for index in submesh["triangles"])
+        assert isinstance(submesh["brf_file"], str) and not submesh["brf_file"].startswith("/")
+        assert ".." not in submesh["brf_file"] and len(submesh["brf_sha256"]) == 64
+        assert submesh["diagnostic"] is None
+        texture = submesh["texture"]
+        assert isinstance(texture, dict) and texture["status"] == "resolved"
+        assert texture["relative_path"].startswith("Textures/")
+        assert Path(texture["path"]).is_file()
+        vertices += submesh["vertex_count"]
+        triangles += submesh["triangle_count"]
+        textures += 1
+
     server.call("resources", error=-32602)
     server.call("resources", object_ids=[], error=-32602)
     server.call("resources", object_ids=[prop["id"]] * 2, error=-32602)
@@ -389,12 +430,21 @@ def check_resources(server, scene, objects):
     server.call("resources", object_ids=[prop["id"]], expected_revision=1, error="stale_revision")
     server.call("resources", object_ids=[prop["id"]], unknown=True, error=-32602)
     invalid_json(server, "resources", '{"object_ids":["x"],"object_ids":["y"]}')
-    for group in ("", "../destroy", "a" * 129, 1, None):
-        server.call("mesh", group=group, error=-32602)
+    for bad_group in ("", "../destroy", "a" * 129, 1, None):
+        server.call("mesh", group=bad_group, error=-32602)
     server.call("mesh", error=-32602)
-    server.call("mesh", group="destroy_castle_b", expected_revision=0, error="module_unavailable")
-    server.call("mesh", group="destroy_castle_b", expected_revision=1, error="stale_revision")
-    server.call("mesh", group="destroy_castle_b", extra=True, error=-32602)
+    server.call("mesh", group="no_such_group", expected_revision=0, error="unknown_mesh_group")
+    server.call("mesh", group=group, expected_revision=1, error="stale_revision")
+    server.call("mesh", group=group, extra=True, error=-32602)
+    RESOURCE_EVIDENCE.update({
+        "moduleStatus": "available", "moduleFilesScanned": 220, "moduleFilesSkipped": 1,
+        "meshGroupCount": 2939, "materialCount": 633, "boundedObjectIds": 200,
+        "propName": prop_item["name"], "propStatus": prop_item["status"],
+        "propMeshGroup": group, "entryDiagnostic": entry_item["diagnostic_code"],
+        "meshGroup": group, "meshCount": mesh["mesh_count"], "meshSubmeshes": len(mesh["meshes"]),
+        "meshVertices": vertices, "meshTriangles": triangles, "meshTextures": textures,
+        "unknownGroupError": "unknown_mesh_group",
+    })
 
 
 def interrupt_commit():
@@ -725,16 +775,13 @@ def main():
             "materialWeights": TERRAIN_MATERIAL_WEIGHTS,
             "missingFixtureStatus": "missing", "incompatibleFixtureStatus": "incompatible"
         },
-        "resourceRead": {
-            "moduleStatus": "unavailable", "diagnosticCodes": ["module_unavailable"],
-            "resolvedObjects": 0, "boundedObjectIds": 200, "meshToolError": "module_unavailable"
-        },
+        "resourceRead": RESOURCE_EVIDENCE,
         "verified": [
             "stdio handshake and eleven-tool allowlist", "side-effect-free reads and previews",
             "bounded summary and stable filtered object pages", "revision-keyed collapsed deltas and undo",
             "bounded revision-keyed terrain pages with real elevation and surface layers",
             "missing and incompatible terrain diagnostics without fabricated geometry",
-            "bounded revision-keyed BRF resource resolution and mesh reads with machine-readable diagnostics",
+            "bounded revision-keyed BRF resource resolution and real mesh/texture reads with diagnostics",
             "exclusive process owner", "session and preview ownership", "stale revision rejection",
             "interrupted journal publication", "persistent LIFO undo", "unknown-byte export block",
             "fresh staging and failed write cleanup", "disk parse, structure, hash and manifest failures",

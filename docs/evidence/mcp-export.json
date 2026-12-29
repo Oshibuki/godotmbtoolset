@@ -97,13 +97,23 @@
     "incompatibleFixtureStatus": "incompatible"
   },
   "resourceRead": {
-    "moduleStatus": "unavailable",
-    "diagnosticCodes": [
-      "module_unavailable"
-    ],
-    "resolvedObjects": 0,
+    "moduleStatus": "available",
+    "moduleFilesScanned": 220,
+    "moduleFilesSkipped": 1,
+    "meshGroupCount": 2939,
+    "materialCount": 633,
     "boundedObjectIds": 200,
-    "meshToolError": "module_unavailable"
+    "propName": "spr_destroy_castle_b",
+    "propStatus": "resolved",
+    "propMeshGroup": "destroy_castle_b",
+    "entryDiagnostic": "entry_point_no_mesh",
+    "meshGroup": "destroy_castle_b",
+    "meshCount": 2,
+    "meshSubmeshes": 2,
+    "meshVertices": 733,
+    "meshTriangles": 796,
+    "meshTextures": 2,
+    "unknownGroupError": "unknown_mesh_group"
   },
   "verified": [
     "stdio handshake and eleven-tool allowlist",
@@ -112,7 +122,7 @@
     "revision-keyed collapsed deltas and undo",
     "bounded revision-keyed terrain pages with real elevation and surface layers",
     "missing and incompatible terrain diagnostics without fabricated geometry",
-    "bounded revision-keyed BRF resource resolution and mesh reads with machine-readable diagnostics",
+    "bounded revision-keyed BRF resource resolution and real mesh/texture reads with diagnostics",
     "exclusive process owner",
     "session and preview ownership",
     "stale revision rejection",

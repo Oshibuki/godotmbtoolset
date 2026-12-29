@@ -322,7 +322,82 @@ def convert_dds_to_png(source_path, png_path):
             pass
 
 
-def resources_from_session(session, project, revision, content_hash, objects):
+def module_signature(source_path):
+    module = module_root_for(source_path)
+    if module is None:
+        return None
+    try:
+        module_path = Path(module).resolve()
+        parent = module_path.parent
+        game = parent.parent if parent.name == "Modules" else module_path
+        entries = []
+        for path in (module_path / "module.ini", module_path / "scene_props.txt"):
+            if path.is_file():
+                stat = path.stat()
+                entries.append([path.relative_to(game).as_posix(), stat.st_size, stat.st_mtime_ns])
+        for directory in (module_path / "Resource", game / "CommonRes"):
+            if directory.is_dir():
+                for path in sorted(directory.glob("*.brf")):
+                    stat = path.stat()
+                    entries.append([path.relative_to(game).as_posix(), stat.st_size, stat.st_mtime_ns])
+        for directory in (module_path / "Textures", game / "Textures", game / "TexturesHD"):
+            if directory.is_dir():
+                entries.append([directory.relative_to(game).as_posix() + "/", -1, directory.stat().st_mtime_ns])
+        return hashlib.sha256(json.dumps(entries, separators=(",", ":")).encode("utf-8")).hexdigest()
+    except OSError:
+        return None
+
+
+def enrich_resource_objects(objects, resolutions):
+    enriched = []
+    groups = []
+    for obj in objects:
+        item = resolutions.get(obj["id"])
+        if not isinstance(item, dict):
+            return None, None
+        if item.get("status") == "resolved" and not item.get("mesh_group"):
+            return None, None
+        merged = dict(obj)
+        merged["name"] = item["name"]
+        merged["rotation"] = item["rotation"]
+        merged["scale"] = item["scale"]
+        merged["resource"] = {
+            key: item.get(key) for key in
+            ("status", "mesh_group", "submesh_count", "diagnostic_code", "diagnostic")
+        }
+        group = item.get("mesh_group")
+        if item["status"] == "resolved" and isinstance(group, str) and group not in groups:
+            groups.append(group)
+        enriched.append(merged)
+    return enriched, groups
+
+
+def resources_from_session(session, project, source_path, revision, content_hash, objects):
+    cache_dir = texture_cache_dir(project)
+    cache_path = cache_dir / "resource-cache.json"
+    cache_key = None
+    if source_path is not None:
+        signature = module_signature(source_path)
+        source_file = Path(project) / "source.sco"
+        if signature is not None and source_file.is_file():
+            cache_key = digest_file(source_file) + ":" + signature
+            if cache_path.is_file():
+                try:
+                    cached = json.loads(cache_path.read_text())
+                    cached_models = cached.get("models")
+                    cached_resolutions = cached.get("resolutions")
+                    cached_module = cached.get("module")
+                    if (cached.get("key") == cache_key and isinstance(cached_models, dict)
+                            and isinstance(cached_resolutions, dict) and isinstance(cached_module, dict)):
+                        if all(Path(sub["texture"]["png_path"]).is_file()
+                               for model in cached_models.values() for sub in model["submeshes"]
+                               if isinstance(sub.get("texture"), dict)
+                               and sub["texture"].get("status") == "resolved"):
+                            enriched, groups = enrich_resource_objects(objects, cached_resolutions)
+                            if enriched is not None and set(groups) == set(cached_models):
+                                return cached_module, enriched, cached_models
+                except (OSError, ValueError, KeyError, TypeError):
+                    pass
     resolutions = {}
     module = None
     for start in range(0, len(objects), PAGE_LIMIT):
@@ -344,24 +419,10 @@ def resources_from_session(session, project, revision, content_hash, objects):
     if len(resolutions) != len(objects):
         raise BackendError("inconsistent_read", "Resource resolution count does not match the object count.",
                            collected=len(resolutions), expected=len(objects))
-    enriched = []
-    groups = []
-    for obj in objects:
-        item = resolutions[obj["id"]]
-        merged = dict(obj)
-        merged["name"] = item["name"]
-        merged["rotation"] = item["rotation"]
-        merged["scale"] = item["scale"]
-        merged["resource"] = {
-            key: item.get(key) for key in
-            ("status", "mesh_group", "submesh_count", "diagnostic_code", "diagnostic")
-        }
-        group = item.get("mesh_group")
-        if item["status"] == "resolved" and isinstance(group, str) and group not in groups:
-            groups.append(group)
-        enriched.append(merged)
+    enriched, groups = enrich_resource_objects(objects, resolutions)
+    if enriched is None or groups is None:
+        raise BackendError("inconsistent_read", "Resource resolution metadata is incomplete.")
     models = {}
-    cache_dir = texture_cache_dir(project)
     cache_ready = False
     for group in groups:
         model = session.call_tool("mesh", {"group": group, "expected_revision": revision})
@@ -421,6 +482,24 @@ def resources_from_session(session, project, revision, content_hash, objects):
             "module_files_scanned": 0, "module_files_skipped": 0,
             "mesh_group_count": 0, "material_count": 0,
         }
+    if cache_key is not None:
+        try:
+            cache_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+            cached_resolutions = {
+                item["id"]: {
+                    key: item.get(key) for key in
+                    ("name", "rotation", "scale", "status", "mesh_group", "submesh_count",
+                     "diagnostic_code", "diagnostic")
+                }
+                for item in resolutions.values()
+            }
+            temporary = cache_path.with_name(cache_path.name + f".tmp-{os.getpid()}")
+            temporary.write_text(json.dumps({
+                "key": cache_key, "module": module, "resolutions": cached_resolutions, "models": models,
+            }, separators=(",", ":")))
+            os.replace(temporary, cache_path)
+        except OSError:
+            pass
     return module, enriched, models
 
 
@@ -456,7 +535,7 @@ def snapshot_from_session(session, project, source_path):
     if len({item["id"] for item in objects}) != len(objects):
         raise BackendError("inconsistent_read", "Paginated objects contain duplicate stable IDs.")
     terrain_data = terrain_from_session(session, revision, content_hash)
-    module_meta, objects, models = resources_from_session(session, project, revision, content_hash, objects)
+    module_meta, objects, models = resources_from_session(session, project, source_path, revision, content_hash, objects)
     source_file = Path(project) / "source.sco"
     source_sha = digest_file(source_file)
     if source_path is not None:

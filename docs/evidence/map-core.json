@@ -71,7 +71,8 @@
     "duplicate props",
     "same-revision content conflict",
     "terrain heightfield decode",
-    "missing and incompatible terrain fixtures"
+    "missing and incompatible terrain fixtures",
+    "BRF resource catalog resolution, mesh geometry and machine-readable diagnostics"
   ],
   "acceptanceGates": "G1-G5 NOT VERIFIED"
 }

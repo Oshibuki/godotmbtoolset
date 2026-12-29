@@ -47,7 +47,10 @@ the bounded `resources` and `mesh` tools, verifying every page's revision and
 content hash against the summary before writing the derived snapshot. DDS
 diffuse textures are read from the module's read-only texture directories and
 converted with Pillow to derived PNG files in an OS temporary cache keyed by
-the private project; the canonical project and game files are never modified.
+the private project; the canonical project and game files are never modified. Resource resolution and
+model snapshots are cached in that derived cache keyed by the project's source
+copy and the module resource signature, then reused across snapshot/commit/undo
+commands while the source and module files stay unchanged.
 Each launch creates a new random project under `.temp/godot-map/projects/`; the
 source file stays read-only and exports remain in that project's
 `staging-<run_id>/` directory.

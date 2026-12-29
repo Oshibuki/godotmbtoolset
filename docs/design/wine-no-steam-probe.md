@@ -136,6 +136,13 @@ outside the immutable evidence directory. Use a JSON object with these fields.
   `actor` (`player` or `bot`), `observation` (visual details), `shot` (PNG
   basename), and `sha256` (PNG digest).
 
+Build labeled candidate contact sheets, `candidate-shots.json` and a
+`review.template.json` from a capture before filling the review:
+
+```bash
+python3 -B tools/compatibility/spawn_contact_sheet.py "$run" --out-dir "$review_dir"
+```
+
 ```bash
 python3 -B tools/compatibility/wine_no_steam.py "$run" wse2 \
   --require-spawns "$revision" --spawn-review "$review"

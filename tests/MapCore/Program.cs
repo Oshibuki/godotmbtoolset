@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
+using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Reflection;
+using System.Text;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -172,6 +174,7 @@ CheckWriterRace(input, original.ContentHash);
 CheckIntegrity();
 CheckDuplicateProps();
 CheckTerrainFixtures();
+CheckResourceCatalog();
 
 Console.WriteLine(JsonSerializer.Serialize(new
 {
@@ -208,7 +211,8 @@ Console.WriteLine(JsonSerializer.Serialize(new
         "process exit and resume", "failed publication", "stale writes", "persistent IDs",
         "repeated and grouped moves", "LIFO undo", "unknown-byte guard",
         "concurrent writers", "savepoint ownership", "corrupt project rejection", "duplicate props",
-        "same-revision content conflict", "terrain heightfield decode", "missing and incompatible terrain fixtures"
+        "same-revision content conflict", "terrain heightfield decode", "missing and incompatible terrain fixtures",
+        "BRF resource catalog resolution, mesh geometry and machine-readable diagnostics"
     },
     acceptanceGates = "G1-G5 NOT VERIFIED"
 }, new JsonSerializerOptions { WriteIndented = true }));
@@ -248,6 +252,148 @@ static void CheckWriterRace(string input, string expectedHash)
     next.PreviewMove(prop.Id, Shift(prop, 3));
     Check(next.Commit().Revision == 3 && a.Undo(3).ContentHash == expectedHash);
     Throws<InvalidOperationException>(() => b.Undo(4));
+}
+
+
+static void CheckResourceCatalog()
+{
+    var root = Path.Combine(Path.GetTempPath(), "mapcore-brf-fixture-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(Path.Combine(root, "CommonRes"));
+    Directory.CreateDirectory(Path.Combine(root, "Textures"));
+    Directory.CreateDirectory(Path.Combine(root, "Resource"));
+    File.WriteAllText(Path.Combine(root, "module.ini"), "scan_module_textures = 0\n");
+    File.WriteAllText(Path.Combine(root, "scene_props.txt"), string.Join("\n",
+        "spr_test_prop 0 0 test_prop bo_test 0",
+        "spr_broken_prop 0 0 broken_prop bo_broken 0",
+        "spr_no_tex_prop 0 0 no_tex_prop bo_no_tex 0",
+        "spr_missing_prop 0 0 missing_mesh bo_missing 0") + "\n");
+    File.WriteAllBytes(Path.Combine(root, "Textures", "test_tex.dds"), "DDS "u8.ToArray().Concat(new byte[] { 0, 0, 0, 0 }).ToArray());
+    File.WriteAllBytes(Path.Combine(root, "CommonRes", "fixture.brf"), BuildResourceBrf());
+    try
+    {
+        var catalog = new ResourceCatalog(root);
+        Check(catalog.ScannedFiles == 1 && catalog.SkippedFiles == 0);
+        Check(catalog.MeshGroupCount == 3 && catalog.MaterialCount == 2);
+        Check(catalog.LoadModule() is null);
+        var rotation = ImmutableArray.Create(1d, 0d, 0d, 0d, 1d, 0d, 0d, 0d, 1d);
+        var scale = ImmutableArray.Create(1d, 1d, 1d);
+        SceneObject Obj(ObjectKind kind, string name) => new(Guid.NewGuid(), kind, 0, name, 0, 0,
+            new NativePosition(1, 2, 3), rotation, scale);
+
+        var prop = catalog.Resolve(Obj(ObjectKind.Prop, "spr_test_prop"));
+        Check(prop.Status == "resolved" && prop.MeshGroup == "test_prop" && prop.SubmeshCount == 2 && prop.Diagnostic is null);
+        var plant = catalog.Resolve(Obj(ObjectKind.Plant, "test_prop"));
+        Check(plant.Status == "resolved" && plant.MeshGroup == "test_prop");
+        var broken = catalog.Resolve(Obj(ObjectKind.Prop, "spr_broken_prop"));
+        Check(broken.Status == "unresolved" && broken.Diagnostic?.Code == "material_not_found");
+        var noTex = catalog.Resolve(Obj(ObjectKind.Prop, "spr_no_tex_prop"));
+        Check(noTex.Status == "unresolved" && noTex.Diagnostic?.Code == "texture_not_found");
+        var missing = catalog.Resolve(Obj(ObjectKind.Plant, "small_missing"));
+        Check(missing.Status == "unresolved" && missing.Diagnostic?.Code == "mesh_not_found");
+        var entry = catalog.Resolve(Obj(ObjectKind.Entry, ""));
+        Check(entry.Status == "unresolved" && entry.Diagnostic?.Code == "entry_point_no_mesh");
+        var unknownProp = catalog.Resolve(Obj(ObjectKind.Prop, "spr_unknown"));
+        Check(unknownProp.Status == "unresolved" && unknownProp.Diagnostic?.Code == "scene_prop_not_found");
+        var unavailable = new ResourceCatalog(null).Resolve(Obj(ObjectKind.Prop, "spr_test_prop"));
+        Check(unavailable.Status == "unresolved" && unavailable.Diagnostic?.Code == "module_unavailable");
+
+        var (model, problem) = catalog.LoadGroup("test_prop");
+        Check(problem is null && model is not null && model.Submeshes.Count == 2);
+        var submesh = model!.Submeshes[0];
+        Check(submesh.Name == "test_prop" && submesh.Material == "test_mat");
+        Check(submesh.Positions.Length == 9 && submesh.PositionIndices.Length == 3);
+        Check(submesh.Normals.Length == 9 && submesh.Uvs.Length == 6 && submesh.Colors.Length == 3);
+        Check(submesh.Triangles.Length == 3 && submesh.VertexCount == 3 && submesh.TriangleCount == 1);
+        Check(submesh.BrfFile == "CommonRes/fixture.brf" && submesh.BrfSha256.Length == 64);
+        Check(submesh.Texture?.Status == "resolved" && submesh.Texture.RelativePath == "Textures/test_tex.dds");
+        Check(File.Exists(submesh.Texture!.Path));
+        Check(catalog.LoadGroup("broken_prop").Problem?.Code == "material_not_found");
+        Check(catalog.LoadGroup("no_tex_prop").Problem?.Code == "texture_not_found");
+        Check(catalog.LoadGroup("missing_group").Problem?.Code == "unknown_mesh_group");
+    }
+    finally
+    {
+        try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+    }
+}
+
+static byte[] BuildResourceBrf()
+{
+    using var stream = new MemoryStream();
+    using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
+    void Tag(string value)
+    {
+        var bytes = Encoding.UTF8.GetBytes(value);
+        writer.Write((uint)bytes.Length);
+        writer.Write(bytes);
+    }
+    void Material(string name, string diffuse)
+    {
+        Tag(name);
+        writer.Write(0u);
+        Tag("test_shader");
+        Tag(diffuse);
+        Tag("");
+        Tag("");
+        Tag("");
+        Tag("");
+        writer.Write(1f);
+        writer.Write(1f);
+        writer.Write(1f);
+        writer.Write(1f);
+    }
+    void Mesh(string name, string material)
+    {
+        Tag(name);
+        writer.Write(0u); // Legacy vertex layout.
+        Tag(material);
+        writer.Write(3u);
+        foreach (var position in new[] { (0f, 0f, 0f), (1f, 0f, 0f), (0f, 0f, 1f) })
+        {
+            writer.Write(position.Item1);
+            writer.Write(position.Item2);
+            writer.Write(position.Item3);
+        }
+        writer.Write(0u); // bones
+        writer.Write(0u); // extra frames
+        writer.Write(3u); // vertices
+        for (var index = 0; index < 3; index++)
+        {
+            writer.Write(index);
+            writer.Write(0xffffffffu);
+            writer.Write(0f);
+            writer.Write(0f);
+            writer.Write(1f);
+            writer.Write(index == 1 ? 1f : 0f);
+            writer.Write(index == 2 ? 1f : 0f);
+            writer.Write(0f);
+            writer.Write(0f);
+        }
+        writer.Write(1u); // one triangle
+        writer.Write(0);
+        writer.Write(1);
+        writer.Write(2);
+    }
+
+    Tag("rfver ");
+    writer.Write(1u);
+    Tag("texture");
+    writer.Write(1u);
+    Tag("test_tex.dds");
+    writer.Write(0u);
+    Tag("material");
+    writer.Write(2u);
+    Material("test_mat", "test_tex");
+    Material("missing_tex_mat", "missing_tex");
+    Tag("mesh");
+    writer.Write(4u);
+    Mesh("test_prop.1", "test_mat");
+    Mesh("test_prop", "test_mat");
+    Mesh("broken_prop", "missing_mat");
+    Mesh("no_tex_prop", "missing_tex_mat");
+    Tag("end");
+    writer.Flush();
+    return stream.ToArray();
 }
 
 static void CheckIntegrity()

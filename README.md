@@ -184,7 +184,9 @@ captures and needs no game installation.
 python3 -B -m unittest discover -s tools/compatibility -p test_wine_no_steam.py -v
 ```
 
-For an existing capture, follow the [observer review instructions](docs/design/wine-no-steam-probe.md#replay-a-reviewed-capture).
+For an existing capture, generate labeled review aids with
+`python3 -B tools/compatibility/spawn_contact_sheet.py "$run"` and follow the
+[observer review instructions](docs/design/wine-no-steam-probe.md#replay-a-reviewed-capture).
 Ordinary replay omits `reviewed_spawns`. Strict replay requires the expected
 game process, no recorded launch error, and two independent observations.
 It checks the recorded actions against the captured plan through the last
@@ -194,6 +196,18 @@ time. A copied menu frame invalidates the review.
 If either observation fails, the command exits with an error and writes no
 partial report. The observer still has to identify both teams in the world.
 Synthetic replay leaves G1 through G5 unverified.
+
+## Repository checks
+
+Run the fast local gate before committing (also wired as the repository
+pre-commit hook via `git config core.hooksPath .githooks`):
+
+```bash
+bash tools/check.sh --fast
+```
+
+Use `--native` to add MapCore/MCP replays and `--godot` to add the full Godot
+GUI acceptance. The GitHub Actions workflow runs the fast gate.
 
 ## Engineering setup
 
