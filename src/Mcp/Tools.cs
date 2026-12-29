@@ -18,6 +18,8 @@ internal static class Tools
             ["code"], ["expected_revision"]),
         new("probe", "Probe a ground, water, nav or model surface at an XY coordinate with surface availability and missing-source reporting.",
             ["x", "y", "surface"], ["expected_revision", "code", "face", "model", "near_z"]),
+        new("risk_report", "Read an offline advisory risk report with all nine documented finding codes bound to the committed revision and stable object IDs.",
+            [], ["expected_revision", "code"]),
         new("preview", "Preview one absolute prop move. Replaces this session's previous preview.",
             ["session_id", "expected_revision", "object_id", "position"], []),
         new("commit", "Commit this session's current preview.",

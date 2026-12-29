@@ -8,7 +8,7 @@ namespace GodotMBToolset.Mcp;
 internal static class ReadTools
 {
     public static bool Handles(string name) =>
-        name is "read" or "inspect" or "catalog" or "decode_terrain" or "probe";
+        name is "read" or "inspect" or "catalog" or "decode_terrain" or "probe" or "risk_report";
 
     public static object Dispatch(string name, JsonElement args, MapProject project, Guid owner)
     {
@@ -21,6 +21,7 @@ internal static class ReadTools
             "catalog" => Catalog(scene),
             "decode_terrain" => DecodeTerrain(scene, args),
             "probe" => Probe(scene, project, args),
+            "risk_report" => RiskReport(scene, project, args),
             _ => throw RpcError.InvalidParams()
         };
     }
@@ -175,4 +176,8 @@ internal static class ReadTools
             advisory = true
         };
     }
+
+    private static object RiskReport(SceneSnapshot scene, MapProject project, JsonElement args) =>
+        GodotMBToolset.MapCore.RiskReport.Build(scene, project.Geometry,
+            args.TryGetProperty("code", out _) ? args.TerrainCode() : null);
 }
