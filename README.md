@@ -88,8 +88,12 @@ Run `bash tests/Mcp/run.sh --stdio` with the same prerequisites to open a
 disposable headless session. Follow the [JSON-RPC example](docs/design/mcp-export.md#start-a-session)
 to initialize the connection. Use `read` to get the session ID, revision, and
 bounded scene counts. Use `read_objects` to page or filter stable object IDs,
-and `read_delta` to synchronize committed changes by revision. Preview a prop
-move, commit it, then export the committed revision.
+and `read_delta` to synchronize committed changes by revision. `inspect` and
+`catalog` give session-free object details and resource counts bound to the
+committed revision. `decode_terrain`, `probe`, and `risk_report` answer
+spatial questions read-only; they never fabricate heights or bounds and grant
+no gate credit. Preview a prop move, commit it, then export the committed
+revision.
 Pass the returned run ID to `validate` to recheck the files on disk.
 The disposable session discards its project and exports at EOF.
 

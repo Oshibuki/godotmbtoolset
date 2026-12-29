@@ -22,6 +22,8 @@ public sealed class MapProject
     public static MapProject Open(string directory) => new(directory);
 
     public SceneSnapshot Read() => Load().Scene;
+    public SceneSnapshot Read(long expectedRevision) => Load(expectedRevision).Scene;
+    public SceneGeometry Geometry => Model.Geometry;
     public ImmutableArray<JournalEntry> ReadJournal() => Load().Journal.Entries;
     public TerrainModel ReadTerrain(long? expectedRevision = null)
     {

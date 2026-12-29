@@ -84,13 +84,35 @@ class Client:
         self.send("notifications/initialized", {})
         tools = self.rpc("tools/list")["tools"]
         assert sorted(t["name"] for t in tools) == [
-            "commit", "export", "mesh", "preview", "read", "read_delta", "read_objects", "resources", "terrain", "undo", "validate"
+            "catalog", "commit", "decode_terrain", "export", "inspect", "mesh", "preview", "probe",
+            "read", "read_delta", "read_objects", "resources", "risk_report", "terrain", "undo", "validate"
         ]
         for tool in tools:
             schema = tool["inputSchema"]
             assert schema["type"] == "object" and not schema["additionalProperties"]
             if tool["name"] in ("preview", "commit", "undo", "export"):
                 assert {"expected_revision", "session_id"} <= set(schema["required"])
+            if tool["name"] in ("read", "inspect", "catalog"):
+                assert not schema["required"]
+            if tool["name"] == "inspect":
+                assert set(schema["properties"]) == {"expected_revision", "object_id"}
+            if tool["name"] == "catalog":
+                assert set(schema["properties"]) == {"expected_revision"}
+            if tool["name"] == "decode_terrain":
+                assert schema["required"] == ["code"]
+                assert set(schema["properties"]) == {"code", "expected_revision"}
+                assert schema["properties"]["code"]["type"] == "string"
+            if tool["name"] == "probe":
+                assert schema["required"] == ["x", "y", "surface"]
+                assert set(schema["properties"]) == {
+                    "x", "y", "surface", "expected_revision", "code", "face"
+                }
+                assert schema["properties"]["surface"]["enum"] == ["ground", "water", "nav", "model"]
+                assert all(schema["properties"][key]["type"] == "number" for key in ("x", "y"))
+            if tool["name"] == "risk_report":
+                assert not schema["required"]
+                assert set(schema["properties"]) == {"expected_revision", "code"}
+                assert schema["properties"]["code"]["type"] == "string"
         scene = self.call("read")
         self.owner = scene["session_id"]
         uuid.UUID(self.owner)
@@ -106,7 +128,7 @@ class Client:
         assert result["content"][0]["type"] == "text"
         assert json.loads(result["content"][0]["text"]) == data
         if error is not None:
-            assert data["code"] == error and "gates" not in data, (name, error, data["code"])
+            assert data["code"] == error and "gates" not in data, (tool_name, error, data["code"])
         return data
 
     def write(self, name, revision, **args):

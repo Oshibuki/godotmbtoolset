@@ -18,6 +18,7 @@ feeds canonical state and staged exports.
 | G4 through G5 | Pending. The stock probe reached Battle and observed UDP 7240; its SCO hash starts with 75c0e449a7ef. G4 and G5 need separate dedicated-server playtesting, human checks and Steam-DLL evidence. [Stock probe](evidence/wine-no-steam-probe.json). |
 | Standard Wine replay | Synthetic records for all four profiles passed offline checks. A real positive capture in the standard format is pending. [Replay evidence](evidence/wine-acceptance-replay.json) |
 | Godot editor | A [real Native map GUI prototype](design/godot-map-gui.md) renders the SCO terrain heightfield, 624 objects and resolved real BRF meshes with DDS diffuse textures, selects an object, commits a preview move, undoes it and validates a staged export through MapCore over MCP. [GUI evidence](evidence/godot-map-gui.json) · The production adapter, normal-map/shader/animation fidelity, engine-verified coordinate/rotation mapping and remaining usability backlog slices are pending. [Bridge design](design/community-godot-mcp-adapter.md) · [Visual evidence](evidence/grouped-visual-evidence.json) |
+| S1 read-only capability | Done. `inspect`, `catalog`, `decode_terrain`, `probe`, and `risk_report` replay over all 20 Native scenes with no exported byte change; preview-only and missing-source cases stay explicit. [Read-only replay evidence](evidence/sco-native-multiplayer-read-replay.json) |
 
 ## Proposed sequence
 

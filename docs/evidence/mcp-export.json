@@ -130,8 +130,12 @@
     "pastEndEmpty": true
   },
   "verified": [
-    "stdio handshake and eleven-tool allowlist",
+    "stdio handshake and tool allowlist",
     "side-effect-free reads and previews",
+    "session-free read seam, scene inspection and resource catalog",
+    "terrain-code decoding and grid compatibility",
+    "height probing with surface availability and missing-source reporting",
+    "offline advisory risk report covering all nine documented finding codes",
     "bounded summary and stable filtered object pages",
     "revision-keyed collapsed deltas and undo",
     "bounded revision-keyed terrain pages with real elevation and surface layers",

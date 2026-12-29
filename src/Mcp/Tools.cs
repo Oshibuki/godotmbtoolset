@@ -21,6 +21,16 @@ internal static class Tools
             ["object_ids"], ["expected_revision"]),
         new("mesh", "Read one resolved BRF mesh group with bounded geometry and texture metadata.",
             ["group"], ["expected_revision"]),
+        new("inspect", "Read committed scene objects and stable IDs without session ownership.",
+            [], ["expected_revision", "object_id"]),
+        new("catalog", "Read the resource catalog of referenced kinds and modules without session ownership.",
+            [], ["expected_revision"]),
+        new("decode_terrain", "Decode a Terrain code into its packed words, named fields and SCO ground grid compatibility.",
+            ["code"], ["expected_revision"]),
+        new("probe", "Probe a ground, water, nav or model surface at an XY coordinate with surface availability and missing-source reporting.",
+            ["x", "y", "surface"], ["expected_revision", "code", "face"]),
+        new("risk_report", "Read an offline advisory risk report with all nine documented finding codes bound to the committed revision and stable object IDs.",
+            [], ["expected_revision", "code"]),
         new("preview", "Preview one absolute prop move. Replaces this session's previous preview.",
             ["session_id", "expected_revision", "object_id", "position"], []),
         new("commit", "Commit this session's current preview.",
@@ -51,6 +61,10 @@ internal static class Tools
     private static object Schema(string tool, string key) => key switch
     {
         "expected_revision" or "since_revision" => new { type = "integer", minimum = 0 },
+        "code" => new { type = "string" },
+        "x" or "y" => new { type = "number" },
+        "surface" => new { type = "string", @enum = new[] { "ground", "water", "nav", "model" } },
+        "face" => new { type = "integer", minimum = 0 },
         "limit" when tool == "terrain" => new { type = "integer", minimum = 1, maximum = 2048, @default = 512 },
         "limit" => new { type = "integer", minimum = 1, maximum = 200, @default = 100 },
         "offset" => new { type = "integer", minimum = 0, @default = 0 },
@@ -119,10 +133,56 @@ internal static class Tools
         return id;
     }
 
+    public static string TerrainCode(this JsonElement args)
+    {
+        var field = args.GetProperty("code");
+        if (field.ValueKind != JsonValueKind.String) throw RpcError.InvalidParams();
+        return field.GetString()!;
+    }
+
+    public static ProbeSurface Surface(this JsonElement args)
+    {
+        var field = args.GetProperty("surface");
+        if (field.ValueKind != JsonValueKind.String) throw RpcError.InvalidParams();
+        return field.GetString() switch
+        {
+            "ground" => ProbeSurface.Ground,
+            "water" => ProbeSurface.Water,
+            "nav" => ProbeSurface.Nav,
+            "model" => ProbeSurface.Model,
+            _ => throw RpcError.InvalidParams()
+        };
+    }
+
+    public static double Number(this JsonElement args, string name)
+    {
+        var field = args.GetProperty(name);
+        if (field.ValueKind != JsonValueKind.Number || !field.TryGetDouble(out var value)
+            || !double.IsFinite(value))
+            throw RpcError.InvalidParams();
+        return value;
+    }
+
+    public static int? OptionalFace(this JsonElement args)
+    {
+        if (!args.TryGetProperty("face", out _)) return null;
+        var field = args.GetProperty("face");
+        if (field.ValueKind != JsonValueKind.Number || !field.TryGetInt32(out var face) || face < 0)
+            throw RpcError.InvalidParams();
+        return face;
+    }
+
+    public static ProbeRequest ProbeRequest(this JsonElement args) =>
+        new(args.Number("x"), args.Number("y"), args.Surface(),
+            args.TryGetProperty("code", out _) ? args.TerrainCode() : null,
+            args.OptionalFace());
+
     public static long Revision(this JsonElement args) => Integer(args, "expected_revision", 0, long.MaxValue);
 
     public static long? ExpectedRevision(this JsonElement args) =>
         args.TryGetProperty("expected_revision", out _) ? args.Revision() : null;
+
+    public static long? OptionalRevision(this JsonElement args) => args.ExpectedRevision();
 
     public static long SinceRevision(this JsonElement args) => Integer(args, "since_revision", 0, long.MaxValue);
 

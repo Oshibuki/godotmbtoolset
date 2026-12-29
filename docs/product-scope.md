@@ -95,9 +95,13 @@ current G1 evidence to that milestone at G4.
 
 ## Existing evidence
 
-- The [headless MCP server](design/mcp-export.md) exposes eleven scene/resource tools:
-  a bounded summary, filtered object pages, revision-keyed deltas, preview,
-  commit, undo, validation, and export.
+- The [headless MCP server](design/mcp-export.md) exposes sixteen scene, resource,
+  and advisory tools: a bounded summary, filtered object pages, revision-keyed
+  deltas, bounded terrain pages, BRF resource and mesh reads, session-free
+  inspection and catalog, terrain-code decoding, surface probing, an offline
+  advisory risk report, preview, commit, undo, validation, and export.
+  The [read-only replay](evidence/sco-native-multiplayer-read-replay.json)
+  covers all 20 Native scenes with no exported byte change.
   The [staged Native export](evidence/mcp-export.json) passed G1 at revision 1
   after a prop move. The server reparsed the file and checked its structure
   and hash against the committed scene. The AI mesh is stale.

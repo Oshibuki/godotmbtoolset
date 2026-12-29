@@ -26,6 +26,7 @@ internal sealed class SceneSession(MapProject project, string directory, FileStr
 
     public object Call(string name, JsonElement args)
     {
+if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project);
         switch (name)
         {
             case "read":

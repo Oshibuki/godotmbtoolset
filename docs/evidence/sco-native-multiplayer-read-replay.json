@@ -1,0 +1,1850 @@
+{
+  "schemaVersion": 1,
+  "issue": 28,
+  "command": "bash tools/sco/sco_batch_roundtrip.sh",
+  "selection": {
+    "pattern": "scn_multi_scene_*.sco",
+    "sceneCount": 20
+  },
+  "baseline": {
+    "file": "docs/evidence/sco-native-multiplayer-batch.json",
+    "sha256": "6564819abe7b9f566732c1466aaa44c9805197435593c2f407926e27ffac3fad"
+  },
+  "readTools": [
+    "read",
+    "inspect",
+    "catalog",
+    "decode_terrain",
+    "probe",
+    "risk_report"
+  ],
+  "summary": {
+    "sceneCount": 20,
+    "byteIdentical": 20,
+    "stagedByteIdentical": 20,
+    "gatesUnchanged": true,
+    "tamperNegativeChecked": true
+  },
+  "scenes": [
+    {
+      "fileName": "scn_multi_scene_1.sco",
+      "revision": 0,
+      "contentHash": "218ff0e2b227c96fc8e7a718978d37be4a0e66f19af14fdec127e6118a87fe32",
+      "baselineSha256": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f",
+      "byteIdentical": true,
+      "stagedSha256": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f",
+      "gates": {
+        "G1": "PASS",
+        "G2": "NOT VERIFIED",
+        "G3": "NOT VERIFIED",
+        "G4": "NOT VERIFIED",
+        "G5": "NOT VERIFIED"
+      },
+      "surfaceAvailability": {
+        "ground": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "water": {
+          "available": true,
+          "status": "estimated",
+          "preview_only": false,
+          "estimated": true,
+          "missing_source": null
+        },
+        "nav": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "model": {
+          "available": false,
+          "status": "missing_bounds",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": "brf_model_bounds"
+        }
+      },
+      "previewOnly": {
+        "code": "0x00000001300389800003a4ea000058340000637a0000399b",
+        "grids_agree": false,
+        "preview_only": true,
+        "status": "preview_only"
+      },
+      "missingSource": {
+        "model": "missing_bounds",
+        "catalog": "missing_source",
+        "truncatedTerrain": "missing_source",
+        "truncatedAllBounds": "missing_source"
+      },
+      "findingCodes": [
+        "underwater",
+        "on_nav",
+        "steep",
+        "outside",
+        "missing_bounds",
+        "overlap",
+        "possible_overlap",
+        "spawn_overlap",
+        "blocked_entry"
+      ],
+      "findingSummary": {
+        "underwater": 4,
+        "on_nav": 102,
+        "steep": 17,
+        "outside": 2,
+        "missing_bounds": 624,
+        "overlap": 0,
+        "possible_overlap": 24,
+        "spawn_overlap": 20,
+        "blocked_entry": 3,
+        "total": 796,
+        "confirmed_intersections": 0,
+        "suspected_intersections": 24
+      },
+      "tamperNegative": {
+        "staleExpectedRevision": "stale_revision",
+        "malformedArguments": "-32602",
+        "invalidTerrainCode": "invalid_terrain_code",
+        "unsupportedTerrainCode": "unsupported_terrain_code",
+        "staleAfterCommit": "stale_revision",
+        "corruptJournal": "invalid_data",
+        "corruptImport": "unavailable"
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_2.sco",
+      "revision": 0,
+      "contentHash": "5a3c3c01fc041e0adb6566ad92cd330c9f9d2357e76b799145769d782aa5ec48",
+      "baselineSha256": "1af458f0dcb66ce118946d93adfecc07a8235d4903a6b224ea43e3a99d88c4ef",
+      "byteIdentical": true,
+      "stagedSha256": "1af458f0dcb66ce118946d93adfecc07a8235d4903a6b224ea43e3a99d88c4ef",
+      "gates": {
+        "G1": "NOT VERIFIED",
+        "G2": "NOT VERIFIED",
+        "G3": "NOT VERIFIED",
+        "G4": "NOT VERIFIED",
+        "G5": "NOT VERIFIED"
+      },
+      "surfaceAvailability": {
+        "ground": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "water": {
+          "available": true,
+          "status": "estimated",
+          "preview_only": false,
+          "estimated": true,
+          "missing_source": null
+        },
+        "nav": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "model": {
+          "available": false,
+          "status": "missing_bounds",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": "brf_model_bounds"
+        }
+      },
+      "previewOnly": {
+        "code": "0x00000001300389800003a4ea000058340000637a0000399b",
+        "grids_agree": false,
+        "preview_only": true,
+        "status": "preview_only"
+      },
+      "missingSource": {
+        "model": "missing_bounds",
+        "catalog": "missing_source",
+        "truncatedTerrain": "missing_source",
+        "truncatedAllBounds": "missing_source"
+      },
+      "findingCodes": [
+        "underwater",
+        "on_nav",
+        "steep",
+        "outside",
+        "missing_bounds",
+        "overlap",
+        "possible_overlap",
+        "spawn_overlap",
+        "blocked_entry"
+      ],
+      "findingSummary": {
+        "underwater": 0,
+        "on_nav": 173,
+        "steep": 0,
+        "outside": 4,
+        "missing_bounds": 1036,
+        "overlap": 4,
+        "possible_overlap": 152,
+        "spawn_overlap": 42,
+        "blocked_entry": 8,
+        "total": 1419,
+        "confirmed_intersections": 4,
+        "suspected_intersections": 152
+      },
+      "tamperNegative": {
+        "staleExpectedRevision": "stale_revision",
+        "malformedArguments": "-32602",
+        "invalidTerrainCode": "invalid_terrain_code",
+        "unsupportedTerrainCode": "unsupported_terrain_code",
+        "staleAfterCommit": "stale_revision",
+        "corruptJournal": "invalid_data",
+        "corruptImport": "unavailable"
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_3.sco",
+      "revision": 0,
+      "contentHash": "aa09b8dbdaac926a73283107f0c14b558b5e154c29c9413efab226e852711502",
+      "baselineSha256": "5cdbfae4fe08e6a6faeba4050492b40f99627aa84be18529515790d40744108d",
+      "byteIdentical": true,
+      "stagedSha256": "5cdbfae4fe08e6a6faeba4050492b40f99627aa84be18529515790d40744108d",
+      "gates": {
+        "G1": "NOT VERIFIED",
+        "G2": "NOT VERIFIED",
+        "G3": "NOT VERIFIED",
+        "G4": "NOT VERIFIED",
+        "G5": "NOT VERIFIED"
+      },
+      "surfaceAvailability": {
+        "ground": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "water": {
+          "available": true,
+          "status": "estimated",
+          "preview_only": false,
+          "estimated": true,
+          "missing_source": null
+        },
+        "nav": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "model": {
+          "available": false,
+          "status": "missing_bounds",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": "brf_model_bounds"
+        }
+      },
+      "previewOnly": {
+        "code": "0x00000001300389800003a4ea000058340000637a0000399b",
+        "grids_agree": false,
+        "preview_only": true,
+        "status": "preview_only"
+      },
+      "missingSource": {
+        "model": "missing_bounds",
+        "catalog": "missing_source",
+        "truncatedTerrain": "missing_source",
+        "truncatedAllBounds": "missing_source"
+      },
+      "findingCodes": [
+        "underwater",
+        "on_nav",
+        "steep",
+        "outside",
+        "missing_bounds",
+        "overlap",
+        "possible_overlap",
+        "spawn_overlap",
+        "blocked_entry"
+      ],
+      "findingSummary": {
+        "underwater": 1,
+        "on_nav": 119,
+        "steep": 2,
+        "outside": 24,
+        "missing_bounds": 592,
+        "overlap": 0,
+        "possible_overlap": 32,
+        "spawn_overlap": 19,
+        "blocked_entry": 6,
+        "total": 795,
+        "confirmed_intersections": 0,
+        "suspected_intersections": 32
+      },
+      "tamperNegative": {
+        "staleExpectedRevision": "stale_revision",
+        "malformedArguments": "-32602",
+        "invalidTerrainCode": "invalid_terrain_code",
+        "unsupportedTerrainCode": "unsupported_terrain_code",
+        "staleAfterCommit": "stale_revision",
+        "corruptJournal": "invalid_data",
+        "corruptImport": "unavailable"
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_4.sco",
+      "revision": 0,
+      "contentHash": "cd8fe2ee5fcb9d99e8044fc2743a3a8cdbc7547298821977a5800d6b8c810d6b",
+      "baselineSha256": "c232d6b0e152b0ba4c75364829e443dc63f19c3a4f3c7314dcfae168b2231864",
+      "byteIdentical": true,
+      "stagedSha256": "c232d6b0e152b0ba4c75364829e443dc63f19c3a4f3c7314dcfae168b2231864",
+      "gates": {
+        "G1": "NOT VERIFIED",
+        "G2": "NOT VERIFIED",
+        "G3": "NOT VERIFIED",
+        "G4": "NOT VERIFIED",
+        "G5": "NOT VERIFIED"
+      },
+      "surfaceAvailability": {
+        "ground": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "water": {
+          "available": true,
+          "status": "estimated",
+          "preview_only": false,
+          "estimated": true,
+          "missing_source": null
+        },
+        "nav": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "model": {
+          "available": false,
+          "status": "missing_bounds",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": "brf_model_bounds"
+        }
+      },
+      "previewOnly": {
+        "code": "0x00000001300389800003a4ea000058340000637a0000399b",
+        "grids_agree": false,
+        "preview_only": true,
+        "status": "preview_only"
+      },
+      "missingSource": {
+        "model": "missing_bounds",
+        "catalog": "missing_source",
+        "truncatedTerrain": "missing_source",
+        "truncatedAllBounds": "missing_source"
+      },
+      "findingCodes": [
+        "underwater",
+        "on_nav",
+        "steep",
+        "outside",
+        "missing_bounds",
+        "overlap",
+        "possible_overlap",
+        "spawn_overlap",
+        "blocked_entry"
+      ],
+      "findingSummary": {
+        "underwater": 3,
+        "on_nav": 72,
+        "steep": 2,
+        "outside": 26,
+        "missing_bounds": 621,
+        "overlap": 0,
+        "possible_overlap": 4,
+        "spawn_overlap": 29,
+        "blocked_entry": 3,
+        "total": 760,
+        "confirmed_intersections": 0,
+        "suspected_intersections": 4
+      },
+      "tamperNegative": {
+        "staleExpectedRevision": "stale_revision",
+        "malformedArguments": "-32602",
+        "invalidTerrainCode": "invalid_terrain_code",
+        "unsupportedTerrainCode": "unsupported_terrain_code",
+        "staleAfterCommit": "stale_revision",
+        "corruptJournal": "invalid_data",
+        "corruptImport": "unavailable"
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_5.sco",
+      "revision": 0,
+      "contentHash": "9e69b31fef5c955054aac53dc23eced080cb8489562236eef45284fe858b1119",
+      "baselineSha256": "648b98d5f9bf99258742838b3106fc102dafe7a9c391ca8d81dabfb5959adbc1",
+      "byteIdentical": true,
+      "stagedSha256": "648b98d5f9bf99258742838b3106fc102dafe7a9c391ca8d81dabfb5959adbc1",
+      "gates": {
+        "G1": "NOT VERIFIED",
+        "G2": "NOT VERIFIED",
+        "G3": "NOT VERIFIED",
+        "G4": "NOT VERIFIED",
+        "G5": "NOT VERIFIED"
+      },
+      "surfaceAvailability": {
+        "ground": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "water": {
+          "available": true,
+          "status": "estimated",
+          "preview_only": false,
+          "estimated": true,
+          "missing_source": null
+        },
+        "nav": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "model": {
+          "available": false,
+          "status": "missing_bounds",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": "brf_model_bounds"
+        }
+      },
+      "previewOnly": {
+        "code": "0x00000001300389800003a4ea000058340000637a0000399b",
+        "grids_agree": false,
+        "preview_only": true,
+        "status": "preview_only"
+      },
+      "missingSource": {
+        "model": "missing_bounds",
+        "catalog": "missing_source",
+        "truncatedTerrain": "missing_source",
+        "truncatedAllBounds": "missing_source"
+      },
+      "findingCodes": [
+        "underwater",
+        "on_nav",
+        "steep",
+        "outside",
+        "missing_bounds",
+        "overlap",
+        "possible_overlap",
+        "spawn_overlap",
+        "blocked_entry"
+      ],
+      "findingSummary": {
+        "underwater": 0,
+        "on_nav": 89,
+        "steep": 4,
+        "outside": 17,
+        "missing_bounds": 641,
+        "overlap": 0,
+        "possible_overlap": 4,
+        "spawn_overlap": 0,
+        "blocked_entry": 0,
+        "total": 755,
+        "confirmed_intersections": 0,
+        "suspected_intersections": 4
+      },
+      "tamperNegative": {
+        "staleExpectedRevision": "stale_revision",
+        "malformedArguments": "-32602",
+        "invalidTerrainCode": "invalid_terrain_code",
+        "unsupportedTerrainCode": "unsupported_terrain_code",
+        "staleAfterCommit": "stale_revision",
+        "corruptJournal": "invalid_data",
+        "corruptImport": "unavailable"
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_6.sco",
+      "revision": 0,
+      "contentHash": "b3c93026cd47005b77c4797a0433d9cd726e016e15d685a2b3e81cfb9f3a5df6",
+      "baselineSha256": "8073fc868a560d1a792ff9bb96673885a4620ceb94f304fe8a89864101a2bc80",
+      "byteIdentical": true,
+      "stagedSha256": "8073fc868a560d1a792ff9bb96673885a4620ceb94f304fe8a89864101a2bc80",
+      "gates": {
+        "G1": "NOT VERIFIED",
+        "G2": "NOT VERIFIED",
+        "G3": "NOT VERIFIED",
+        "G4": "NOT VERIFIED",
+        "G5": "NOT VERIFIED"
+      },
+      "surfaceAvailability": {
+        "ground": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "water": {
+          "available": true,
+          "status": "estimated",
+          "preview_only": false,
+          "estimated": true,
+          "missing_source": null
+        },
+        "nav": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "model": {
+          "available": false,
+          "status": "missing_bounds",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": "brf_model_bounds"
+        }
+      },
+      "previewOnly": {
+        "code": "0x00000001300389800003a4ea000058340000637a0000399b",
+        "grids_agree": false,
+        "preview_only": true,
+        "status": "preview_only"
+      },
+      "missingSource": {
+        "model": "missing_bounds",
+        "catalog": "missing_source",
+        "truncatedTerrain": "missing_source",
+        "truncatedAllBounds": "missing_source"
+      },
+      "findingCodes": [
+        "underwater",
+        "on_nav",
+        "steep",
+        "outside",
+        "missing_bounds",
+        "overlap",
+        "possible_overlap",
+        "spawn_overlap",
+        "blocked_entry"
+      ],
+      "findingSummary": {
+        "underwater": 1,
+        "on_nav": 72,
+        "steep": 2,
+        "outside": 12,
+        "missing_bounds": 729,
+        "overlap": 0,
+        "possible_overlap": 20,
+        "spawn_overlap": 26,
+        "blocked_entry": 1,
+        "total": 863,
+        "confirmed_intersections": 0,
+        "suspected_intersections": 20
+      },
+      "tamperNegative": {
+        "staleExpectedRevision": "stale_revision",
+        "malformedArguments": "-32602",
+        "invalidTerrainCode": "invalid_terrain_code",
+        "unsupportedTerrainCode": "unsupported_terrain_code",
+        "staleAfterCommit": "stale_revision",
+        "corruptJournal": "invalid_data",
+        "corruptImport": "unavailable"
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_7.sco",
+      "revision": 0,
+      "contentHash": "95c81474c53864d0854d9af8248dba41cb1b6069f0d4fdee8e65e4f1a2ad9f54",
+      "baselineSha256": "3417127471ae33b05f952dfc413bbe90a662bac27fdacdd04e8e001004b2823f",
+      "byteIdentical": true,
+      "stagedSha256": "3417127471ae33b05f952dfc413bbe90a662bac27fdacdd04e8e001004b2823f",
+      "gates": {
+        "G1": "NOT VERIFIED",
+        "G2": "NOT VERIFIED",
+        "G3": "NOT VERIFIED",
+        "G4": "NOT VERIFIED",
+        "G5": "NOT VERIFIED"
+      },
+      "surfaceAvailability": {
+        "ground": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "water": {
+          "available": true,
+          "status": "estimated",
+          "preview_only": false,
+          "estimated": true,
+          "missing_source": null
+        },
+        "nav": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "model": {
+          "available": false,
+          "status": "missing_bounds",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": "brf_model_bounds"
+        }
+      },
+      "previewOnly": {
+        "code": "0x00000001300389800003a4ea000058340000637a0000399b",
+        "grids_agree": false,
+        "preview_only": true,
+        "status": "preview_only"
+      },
+      "missingSource": {
+        "model": "missing_bounds",
+        "catalog": "missing_source",
+        "truncatedTerrain": "missing_source",
+        "truncatedAllBounds": "missing_source"
+      },
+      "findingCodes": [
+        "underwater",
+        "on_nav",
+        "steep",
+        "outside",
+        "missing_bounds",
+        "overlap",
+        "possible_overlap",
+        "spawn_overlap",
+        "blocked_entry"
+      ],
+      "findingSummary": {
+        "underwater": 51,
+        "on_nav": 86,
+        "steep": 59,
+        "outside": 0,
+        "missing_bounds": 940,
+        "overlap": 0,
+        "possible_overlap": 66,
+        "spawn_overlap": 5,
+        "blocked_entry": 1,
+        "total": 1208,
+        "confirmed_intersections": 0,
+        "suspected_intersections": 66
+      },
+      "tamperNegative": {
+        "staleExpectedRevision": "stale_revision",
+        "malformedArguments": "-32602",
+        "invalidTerrainCode": "invalid_terrain_code",
+        "unsupportedTerrainCode": "unsupported_terrain_code",
+        "staleAfterCommit": "stale_revision",
+        "corruptJournal": "invalid_data",
+        "corruptImport": "unavailable"
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_8.sco",
+      "revision": 0,
+      "contentHash": "b0585085e97bb30eb365c54d4c2797ccb6e94efb6c0fcac7014722d613ac9f00",
+      "baselineSha256": "f365a7bea4e98179cac395811fa42315280797b9868707e52dd9f4a9941b6c71",
+      "byteIdentical": true,
+      "stagedSha256": "f365a7bea4e98179cac395811fa42315280797b9868707e52dd9f4a9941b6c71",
+      "gates": {
+        "G1": "NOT VERIFIED",
+        "G2": "NOT VERIFIED",
+        "G3": "NOT VERIFIED",
+        "G4": "NOT VERIFIED",
+        "G5": "NOT VERIFIED"
+      },
+      "surfaceAvailability": {
+        "ground": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "water": {
+          "available": true,
+          "status": "estimated",
+          "preview_only": false,
+          "estimated": true,
+          "missing_source": null
+        },
+        "nav": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "model": {
+          "available": false,
+          "status": "missing_bounds",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": "brf_model_bounds"
+        }
+      },
+      "previewOnly": {
+        "code": "0x00000001300389800003a4ea000058340000637a0000399b",
+        "grids_agree": false,
+        "preview_only": true,
+        "status": "preview_only"
+      },
+      "missingSource": {
+        "model": "missing_bounds",
+        "catalog": "missing_source",
+        "truncatedTerrain": "missing_source",
+        "truncatedAllBounds": "missing_source"
+      },
+      "findingCodes": [
+        "underwater",
+        "on_nav",
+        "steep",
+        "outside",
+        "missing_bounds",
+        "overlap",
+        "possible_overlap",
+        "spawn_overlap",
+        "blocked_entry"
+      ],
+      "findingSummary": {
+        "underwater": 1,
+        "on_nav": 0,
+        "steep": 0,
+        "outside": 393,
+        "missing_bounds": 620,
+        "overlap": 0,
+        "possible_overlap": 74,
+        "spawn_overlap": 7,
+        "blocked_entry": 5,
+        "total": 1100,
+        "confirmed_intersections": 0,
+        "suspected_intersections": 74
+      },
+      "tamperNegative": {
+        "staleExpectedRevision": "stale_revision",
+        "malformedArguments": "-32602",
+        "invalidTerrainCode": "invalid_terrain_code",
+        "unsupportedTerrainCode": "unsupported_terrain_code",
+        "staleAfterCommit": "stale_revision",
+        "corruptJournal": "invalid_data",
+        "corruptImport": "unavailable"
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_9.sco",
+      "revision": 0,
+      "contentHash": "ae8f6e435220f2d033a1f676609f36ee933e017478d6b1b212ac1870910509cf",
+      "baselineSha256": "b48460fe744495b5f813fa76a4161f8c0bcdee03484deedc0a69c1a8ea056342",
+      "byteIdentical": true,
+      "stagedSha256": "b48460fe744495b5f813fa76a4161f8c0bcdee03484deedc0a69c1a8ea056342",
+      "gates": {
+        "G1": "NOT VERIFIED",
+        "G2": "NOT VERIFIED",
+        "G3": "NOT VERIFIED",
+        "G4": "NOT VERIFIED",
+        "G5": "NOT VERIFIED"
+      },
+      "surfaceAvailability": {
+        "ground": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "water": {
+          "available": true,
+          "status": "estimated",
+          "preview_only": false,
+          "estimated": true,
+          "missing_source": null
+        },
+        "nav": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "model": {
+          "available": false,
+          "status": "missing_bounds",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": "brf_model_bounds"
+        }
+      },
+      "previewOnly": {
+        "code": "0x00000001300389800003a4ea000058340000637a0000399b",
+        "grids_agree": false,
+        "preview_only": true,
+        "status": "preview_only"
+      },
+      "missingSource": {
+        "model": "missing_bounds",
+        "catalog": "missing_source",
+        "truncatedTerrain": "missing_source",
+        "truncatedAllBounds": "missing_source"
+      },
+      "findingCodes": [
+        "underwater",
+        "on_nav",
+        "steep",
+        "outside",
+        "missing_bounds",
+        "overlap",
+        "possible_overlap",
+        "spawn_overlap",
+        "blocked_entry"
+      ],
+      "findingSummary": {
+        "underwater": 3,
+        "on_nav": 0,
+        "steep": 10,
+        "outside": 132,
+        "missing_bounds": 160,
+        "overlap": 0,
+        "possible_overlap": 0,
+        "spawn_overlap": 1,
+        "blocked_entry": 1,
+        "total": 307,
+        "confirmed_intersections": 0,
+        "suspected_intersections": 0
+      },
+      "tamperNegative": {
+        "staleExpectedRevision": "stale_revision",
+        "malformedArguments": "-32602",
+        "invalidTerrainCode": "invalid_terrain_code",
+        "unsupportedTerrainCode": "unsupported_terrain_code",
+        "staleAfterCommit": "stale_revision",
+        "corruptJournal": "invalid_data",
+        "corruptImport": "unavailable"
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_10.sco",
+      "revision": 0,
+      "contentHash": "7a35d2b521a68d202ac41fd649bfdc138facd3e3eda589ce91f010e74ff7a02f",
+      "baselineSha256": "edaf3ac59250290e89cdd228cae3b9d9c4acbb1047cf56745a7c0e2e7124fab1",
+      "byteIdentical": true,
+      "stagedSha256": "edaf3ac59250290e89cdd228cae3b9d9c4acbb1047cf56745a7c0e2e7124fab1",
+      "gates": {
+        "G1": "NOT VERIFIED",
+        "G2": "NOT VERIFIED",
+        "G3": "NOT VERIFIED",
+        "G4": "NOT VERIFIED",
+        "G5": "NOT VERIFIED"
+      },
+      "surfaceAvailability": {
+        "ground": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "water": {
+          "available": true,
+          "status": "estimated",
+          "preview_only": false,
+          "estimated": true,
+          "missing_source": null
+        },
+        "nav": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "model": {
+          "available": false,
+          "status": "missing_bounds",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": "brf_model_bounds"
+        }
+      },
+      "previewOnly": {
+        "code": "0x00000001300389800003a4ea000058340000637a0000399b",
+        "grids_agree": false,
+        "preview_only": true,
+        "status": "preview_only"
+      },
+      "missingSource": {
+        "model": "missing_bounds",
+        "catalog": "missing_source",
+        "truncatedTerrain": "missing_source",
+        "truncatedAllBounds": "missing_source"
+      },
+      "findingCodes": [
+        "underwater",
+        "on_nav",
+        "steep",
+        "outside",
+        "missing_bounds",
+        "overlap",
+        "possible_overlap",
+        "spawn_overlap",
+        "blocked_entry"
+      ],
+      "findingSummary": {
+        "underwater": 0,
+        "on_nav": 194,
+        "steep": 6,
+        "outside": 0,
+        "missing_bounds": 570,
+        "overlap": 0,
+        "possible_overlap": 136,
+        "spawn_overlap": 25,
+        "blocked_entry": 7,
+        "total": 938,
+        "confirmed_intersections": 0,
+        "suspected_intersections": 136
+      },
+      "tamperNegative": {
+        "staleExpectedRevision": "stale_revision",
+        "malformedArguments": "-32602",
+        "invalidTerrainCode": "invalid_terrain_code",
+        "unsupportedTerrainCode": "unsupported_terrain_code",
+        "staleAfterCommit": "stale_revision",
+        "corruptJournal": "invalid_data",
+        "corruptImport": "unavailable"
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_11.sco",
+      "revision": 0,
+      "contentHash": "69f3b5c35ff1175b03472ba73c3f1661529fbc4f49202d25c1527b634c3945ee",
+      "baselineSha256": "6225f7f93cbf557b35456eb9c9b525c189d82d580289e56c2426d8343a81b0c0",
+      "byteIdentical": true,
+      "stagedSha256": "6225f7f93cbf557b35456eb9c9b525c189d82d580289e56c2426d8343a81b0c0",
+      "gates": {
+        "G1": "NOT VERIFIED",
+        "G2": "NOT VERIFIED",
+        "G3": "NOT VERIFIED",
+        "G4": "NOT VERIFIED",
+        "G5": "NOT VERIFIED"
+      },
+      "surfaceAvailability": {
+        "ground": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "water": {
+          "available": true,
+          "status": "estimated",
+          "preview_only": false,
+          "estimated": true,
+          "missing_source": null
+        },
+        "nav": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "model": {
+          "available": false,
+          "status": "missing_bounds",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": "brf_model_bounds"
+        }
+      },
+      "previewOnly": {
+        "code": "0x00000001300389800003a4ea000058340000637a0000399b",
+        "grids_agree": false,
+        "preview_only": true,
+        "status": "preview_only"
+      },
+      "missingSource": {
+        "model": "missing_bounds",
+        "catalog": "missing_source",
+        "truncatedTerrain": "missing_source",
+        "truncatedAllBounds": "missing_source"
+      },
+      "findingCodes": [
+        "underwater",
+        "on_nav",
+        "steep",
+        "outside",
+        "missing_bounds",
+        "overlap",
+        "possible_overlap",
+        "spawn_overlap",
+        "blocked_entry"
+      ],
+      "findingSummary": {
+        "underwater": 3,
+        "on_nav": 125,
+        "steep": 13,
+        "outside": 1,
+        "missing_bounds": 520,
+        "overlap": 0,
+        "possible_overlap": 16,
+        "spawn_overlap": 40,
+        "blocked_entry": 4,
+        "total": 722,
+        "confirmed_intersections": 0,
+        "suspected_intersections": 16
+      },
+      "tamperNegative": {
+        "staleExpectedRevision": "stale_revision",
+        "malformedArguments": "-32602",
+        "invalidTerrainCode": "invalid_terrain_code",
+        "unsupportedTerrainCode": "unsupported_terrain_code",
+        "staleAfterCommit": "stale_revision",
+        "corruptJournal": "invalid_data",
+        "corruptImport": "unavailable"
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_12.sco",
+      "revision": 0,
+      "contentHash": "2182dc01b7a2e7a5419ac7cd54cfac1888dcc3caa2581177b8f9a9fcba721f59",
+      "baselineSha256": "7ce8801ab851d82aafbcd5ca1f688b691f6b70c8d9800ab18bbaf9956182bb29",
+      "byteIdentical": true,
+      "stagedSha256": "7ce8801ab851d82aafbcd5ca1f688b691f6b70c8d9800ab18bbaf9956182bb29",
+      "gates": {
+        "G1": "NOT VERIFIED",
+        "G2": "NOT VERIFIED",
+        "G3": "NOT VERIFIED",
+        "G4": "NOT VERIFIED",
+        "G5": "NOT VERIFIED"
+      },
+      "surfaceAvailability": {
+        "ground": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "water": {
+          "available": true,
+          "status": "estimated",
+          "preview_only": false,
+          "estimated": true,
+          "missing_source": null
+        },
+        "nav": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "model": {
+          "available": false,
+          "status": "missing_bounds",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": "brf_model_bounds"
+        }
+      },
+      "previewOnly": {
+        "code": "0x00000001300389800003a4ea000058340000637a0000399b",
+        "grids_agree": false,
+        "preview_only": true,
+        "status": "preview_only"
+      },
+      "missingSource": {
+        "model": "missing_bounds",
+        "catalog": "missing_source",
+        "truncatedTerrain": "missing_source",
+        "truncatedAllBounds": "missing_source"
+      },
+      "findingCodes": [
+        "underwater",
+        "on_nav",
+        "steep",
+        "outside",
+        "missing_bounds",
+        "overlap",
+        "possible_overlap",
+        "spawn_overlap",
+        "blocked_entry"
+      ],
+      "findingSummary": {
+        "underwater": 86,
+        "on_nav": 207,
+        "steep": 4,
+        "outside": 69,
+        "missing_bounds": 912,
+        "overlap": 0,
+        "possible_overlap": 66,
+        "spawn_overlap": 38,
+        "blocked_entry": 2,
+        "total": 1384,
+        "confirmed_intersections": 0,
+        "suspected_intersections": 66
+      },
+      "tamperNegative": {
+        "staleExpectedRevision": "stale_revision",
+        "malformedArguments": "-32602",
+        "invalidTerrainCode": "invalid_terrain_code",
+        "unsupportedTerrainCode": "unsupported_terrain_code",
+        "staleAfterCommit": "stale_revision",
+        "corruptJournal": "invalid_data",
+        "corruptImport": "unavailable"
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_13.sco",
+      "revision": 0,
+      "contentHash": "1fef5260d83a5a32e0c96a999cdfa726850da4408feec8fdb95cc255fe7e0832",
+      "baselineSha256": "72ae08f0401c0879520a2a11067982caacb09ea949d9886ab6ed55d3db9f4a4f",
+      "byteIdentical": true,
+      "stagedSha256": "72ae08f0401c0879520a2a11067982caacb09ea949d9886ab6ed55d3db9f4a4f",
+      "gates": {
+        "G1": "NOT VERIFIED",
+        "G2": "NOT VERIFIED",
+        "G3": "NOT VERIFIED",
+        "G4": "NOT VERIFIED",
+        "G5": "NOT VERIFIED"
+      },
+      "surfaceAvailability": {
+        "ground": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "water": {
+          "available": true,
+          "status": "estimated",
+          "preview_only": false,
+          "estimated": true,
+          "missing_source": null
+        },
+        "nav": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "model": {
+          "available": false,
+          "status": "missing_bounds",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": "brf_model_bounds"
+        }
+      },
+      "previewOnly": {
+        "code": "0x0000000435078a0ac00320c8000000328000006400000064",
+        "grids_agree": false,
+        "preview_only": true,
+        "status": "preview_only"
+      },
+      "missingSource": {
+        "model": "missing_bounds",
+        "catalog": "missing_source",
+        "truncatedTerrain": "missing_source",
+        "truncatedAllBounds": "missing_source"
+      },
+      "findingCodes": [
+        "underwater",
+        "on_nav",
+        "steep",
+        "outside",
+        "missing_bounds",
+        "overlap",
+        "possible_overlap",
+        "spawn_overlap",
+        "blocked_entry"
+      ],
+      "findingSummary": {
+        "underwater": 0,
+        "on_nav": 121,
+        "steep": 4,
+        "outside": 2,
+        "missing_bounds": 488,
+        "overlap": 0,
+        "possible_overlap": 44,
+        "spawn_overlap": 22,
+        "blocked_entry": 3,
+        "total": 684,
+        "confirmed_intersections": 0,
+        "suspected_intersections": 44
+      },
+      "tamperNegative": {
+        "staleExpectedRevision": "stale_revision",
+        "malformedArguments": "-32602",
+        "invalidTerrainCode": "invalid_terrain_code",
+        "unsupportedTerrainCode": "unsupported_terrain_code",
+        "staleAfterCommit": "stale_revision",
+        "corruptJournal": "invalid_data",
+        "corruptImport": "unavailable"
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_14.sco",
+      "revision": 0,
+      "contentHash": "3b914f50c296bf9c7415d7704c7125ee6137b26581a472460048ce5a2edf28ae",
+      "baselineSha256": "014bd9ecd239c8913388297ed44e7eb7643c4e7b02a6e76ab495238d0af86f1d",
+      "byteIdentical": true,
+      "stagedSha256": "014bd9ecd239c8913388297ed44e7eb7643c4e7b02a6e76ab495238d0af86f1d",
+      "gates": {
+        "G1": "NOT VERIFIED",
+        "G2": "NOT VERIFIED",
+        "G3": "NOT VERIFIED",
+        "G4": "NOT VERIFIED",
+        "G5": "NOT VERIFIED"
+      },
+      "surfaceAvailability": {
+        "ground": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "water": {
+          "available": true,
+          "status": "estimated",
+          "preview_only": false,
+          "estimated": true,
+          "missing_source": null
+        },
+        "nav": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "model": {
+          "available": false,
+          "status": "missing_bounds",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": "brf_model_bounds"
+        }
+      },
+      "previewOnly": {
+        "code": "0x00000001300389800003a4ea000058340000637a0000399b",
+        "grids_agree": false,
+        "preview_only": true,
+        "status": "preview_only"
+      },
+      "missingSource": {
+        "model": "missing_bounds",
+        "catalog": "missing_source",
+        "truncatedTerrain": "missing_source",
+        "truncatedAllBounds": "missing_source"
+      },
+      "findingCodes": [
+        "underwater",
+        "on_nav",
+        "steep",
+        "outside",
+        "missing_bounds",
+        "overlap",
+        "possible_overlap",
+        "spawn_overlap",
+        "blocked_entry"
+      ],
+      "findingSummary": {
+        "underwater": 38,
+        "on_nav": 59,
+        "steep": 99,
+        "outside": 14,
+        "missing_bounds": 660,
+        "overlap": 0,
+        "possible_overlap": 42,
+        "spawn_overlap": 26,
+        "blocked_entry": 1,
+        "total": 939,
+        "confirmed_intersections": 0,
+        "suspected_intersections": 42
+      },
+      "tamperNegative": {
+        "staleExpectedRevision": "stale_revision",
+        "malformedArguments": "-32602",
+        "invalidTerrainCode": "invalid_terrain_code",
+        "unsupportedTerrainCode": "unsupported_terrain_code",
+        "staleAfterCommit": "stale_revision",
+        "corruptJournal": "invalid_data",
+        "corruptImport": "unavailable"
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_15.sco",
+      "revision": 0,
+      "contentHash": "cf9d08141b4e394a77cb73c5b02440fd38a1711646f581b9d504adf71eb391f1",
+      "baselineSha256": "85bbe01b3b659964bfa81a1e8e23bf20ff74d9c0e3746d91a74de5d19134db47",
+      "byteIdentical": true,
+      "stagedSha256": "85bbe01b3b659964bfa81a1e8e23bf20ff74d9c0e3746d91a74de5d19134db47",
+      "gates": {
+        "G1": "NOT VERIFIED",
+        "G2": "NOT VERIFIED",
+        "G3": "NOT VERIFIED",
+        "G4": "NOT VERIFIED",
+        "G5": "NOT VERIFIED"
+      },
+      "surfaceAvailability": {
+        "ground": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "water": {
+          "available": true,
+          "status": "estimated",
+          "preview_only": false,
+          "estimated": true,
+          "missing_source": null
+        },
+        "nav": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "model": {
+          "available": false,
+          "status": "missing_bounds",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": "brf_model_bounds"
+        }
+      },
+      "previewOnly": {
+        "code": "0x00000001300389800003a4ea000058340000637a0000399b",
+        "grids_agree": false,
+        "preview_only": true,
+        "status": "preview_only"
+      },
+      "missingSource": {
+        "model": "missing_bounds",
+        "catalog": "missing_source",
+        "truncatedTerrain": "missing_source",
+        "truncatedAllBounds": "missing_source"
+      },
+      "findingCodes": [
+        "underwater",
+        "on_nav",
+        "steep",
+        "outside",
+        "missing_bounds",
+        "overlap",
+        "possible_overlap",
+        "spawn_overlap",
+        "blocked_entry"
+      ],
+      "findingSummary": {
+        "underwater": 1,
+        "on_nav": 0,
+        "steep": 20,
+        "outside": 375,
+        "missing_bounds": 416,
+        "overlap": 0,
+        "possible_overlap": 34,
+        "spawn_overlap": 16,
+        "blocked_entry": 3,
+        "total": 865,
+        "confirmed_intersections": 0,
+        "suspected_intersections": 34
+      },
+      "tamperNegative": {
+        "staleExpectedRevision": "stale_revision",
+        "malformedArguments": "-32602",
+        "invalidTerrainCode": "invalid_terrain_code",
+        "unsupportedTerrainCode": "unsupported_terrain_code",
+        "staleAfterCommit": "stale_revision",
+        "corruptJournal": "invalid_data",
+        "corruptImport": "unavailable"
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_16.sco",
+      "revision": 0,
+      "contentHash": "f527d07acaecc11e06201ce3385b8a89ae30f9b1c9af47e01c6c22c30782be90",
+      "baselineSha256": "cfae3f5ff34e3a670b00b4045aee20dfb1cbea373ddd933b62396c8c5db53265",
+      "byteIdentical": true,
+      "stagedSha256": "cfae3f5ff34e3a670b00b4045aee20dfb1cbea373ddd933b62396c8c5db53265",
+      "gates": {
+        "G1": "NOT VERIFIED",
+        "G2": "NOT VERIFIED",
+        "G3": "NOT VERIFIED",
+        "G4": "NOT VERIFIED",
+        "G5": "NOT VERIFIED"
+      },
+      "surfaceAvailability": {
+        "ground": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "water": {
+          "available": true,
+          "status": "estimated",
+          "preview_only": false,
+          "estimated": true,
+          "missing_source": null
+        },
+        "nav": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "model": {
+          "available": false,
+          "status": "missing_bounds",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": "brf_model_bounds"
+        }
+      },
+      "previewOnly": {
+        "code": "0x00000001300389800003a4ea000058340000637a0000399b",
+        "grids_agree": false,
+        "preview_only": true,
+        "status": "preview_only"
+      },
+      "missingSource": {
+        "model": "missing_bounds",
+        "catalog": "missing_source",
+        "truncatedTerrain": "missing_source",
+        "truncatedAllBounds": "missing_source"
+      },
+      "findingCodes": [
+        "underwater",
+        "on_nav",
+        "steep",
+        "outside",
+        "missing_bounds",
+        "overlap",
+        "possible_overlap",
+        "spawn_overlap",
+        "blocked_entry"
+      ],
+      "findingSummary": {
+        "underwater": 0,
+        "on_nav": 89,
+        "steep": 18,
+        "outside": 24,
+        "missing_bounds": 623,
+        "overlap": 0,
+        "possible_overlap": 108,
+        "spawn_overlap": 19,
+        "blocked_entry": 3,
+        "total": 884,
+        "confirmed_intersections": 0,
+        "suspected_intersections": 108
+      },
+      "tamperNegative": {
+        "staleExpectedRevision": "stale_revision",
+        "malformedArguments": "-32602",
+        "invalidTerrainCode": "invalid_terrain_code",
+        "unsupportedTerrainCode": "unsupported_terrain_code",
+        "staleAfterCommit": "stale_revision",
+        "corruptJournal": "invalid_data",
+        "corruptImport": "unavailable"
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_17.sco",
+      "revision": 0,
+      "contentHash": "c09c17bb0dc7301d63c506ce3fa1d08541888d4132652ded83fb02741382b209",
+      "baselineSha256": "afd15e2519afa097d97c02a20be6034ae6a99cf23b9324fecd49d3cfd7e76e21",
+      "byteIdentical": true,
+      "stagedSha256": "afd15e2519afa097d97c02a20be6034ae6a99cf23b9324fecd49d3cfd7e76e21",
+      "gates": {
+        "G1": "NOT VERIFIED",
+        "G2": "NOT VERIFIED",
+        "G3": "NOT VERIFIED",
+        "G4": "NOT VERIFIED",
+        "G5": "NOT VERIFIED"
+      },
+      "surfaceAvailability": {
+        "ground": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "water": {
+          "available": true,
+          "status": "estimated",
+          "preview_only": false,
+          "estimated": true,
+          "missing_source": null
+        },
+        "nav": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "model": {
+          "available": false,
+          "status": "missing_bounds",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": "brf_model_bounds"
+        }
+      },
+      "previewOnly": {
+        "code": "0x00000001300389800003a4ea000058340000637a0000399b",
+        "grids_agree": false,
+        "preview_only": true,
+        "status": "preview_only"
+      },
+      "missingSource": {
+        "model": "missing_bounds",
+        "catalog": "missing_source",
+        "truncatedTerrain": "missing_source",
+        "truncatedAllBounds": "missing_source"
+      },
+      "findingCodes": [
+        "underwater",
+        "on_nav",
+        "steep",
+        "outside",
+        "missing_bounds",
+        "overlap",
+        "possible_overlap",
+        "spawn_overlap",
+        "blocked_entry"
+      ],
+      "findingSummary": {
+        "underwater": 0,
+        "on_nav": 107,
+        "steep": 0,
+        "outside": 5,
+        "missing_bounds": 765,
+        "overlap": 0,
+        "possible_overlap": 428,
+        "spawn_overlap": 70,
+        "blocked_entry": 17,
+        "total": 1392,
+        "confirmed_intersections": 0,
+        "suspected_intersections": 428
+      },
+      "tamperNegative": {
+        "staleExpectedRevision": "stale_revision",
+        "malformedArguments": "-32602",
+        "invalidTerrainCode": "invalid_terrain_code",
+        "unsupportedTerrainCode": "unsupported_terrain_code",
+        "staleAfterCommit": "stale_revision",
+        "corruptJournal": "invalid_data",
+        "corruptImport": "unavailable"
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_18.sco",
+      "revision": 0,
+      "contentHash": "748343d49f43de54d6b852d9bca48b50291c679a6d50657b58fae81334de99ed",
+      "baselineSha256": "9eb15e8c525f7a269bc0a2a14526517068c66ffec98da74a744e951edce8d208",
+      "byteIdentical": true,
+      "stagedSha256": "9eb15e8c525f7a269bc0a2a14526517068c66ffec98da74a744e951edce8d208",
+      "gates": {
+        "G1": "NOT VERIFIED",
+        "G2": "NOT VERIFIED",
+        "G3": "NOT VERIFIED",
+        "G4": "NOT VERIFIED",
+        "G5": "NOT VERIFIED"
+      },
+      "surfaceAvailability": {
+        "ground": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "water": {
+          "available": true,
+          "status": "estimated",
+          "preview_only": false,
+          "estimated": true,
+          "missing_source": null
+        },
+        "nav": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "model": {
+          "available": false,
+          "status": "missing_bounds",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": "brf_model_bounds"
+        }
+      },
+      "previewOnly": {
+        "code": "0x00000001300389800003a4ea000058340000637a0000399b",
+        "grids_agree": false,
+        "preview_only": true,
+        "status": "preview_only"
+      },
+      "missingSource": {
+        "model": "missing_bounds",
+        "catalog": "missing_source",
+        "truncatedTerrain": "missing_source",
+        "truncatedAllBounds": "missing_source"
+      },
+      "findingCodes": [
+        "underwater",
+        "on_nav",
+        "steep",
+        "outside",
+        "missing_bounds",
+        "overlap",
+        "possible_overlap",
+        "spawn_overlap",
+        "blocked_entry"
+      ],
+      "findingSummary": {
+        "underwater": 273,
+        "on_nav": 413,
+        "steep": 251,
+        "outside": 39,
+        "missing_bounds": 1243,
+        "overlap": 0,
+        "possible_overlap": 950,
+        "spawn_overlap": 224,
+        "blocked_entry": 28,
+        "total": 3421,
+        "confirmed_intersections": 0,
+        "suspected_intersections": 950
+      },
+      "tamperNegative": {
+        "staleExpectedRevision": "stale_revision",
+        "malformedArguments": "-32602",
+        "invalidTerrainCode": "invalid_terrain_code",
+        "unsupportedTerrainCode": "unsupported_terrain_code",
+        "staleAfterCommit": "stale_revision",
+        "corruptJournal": "invalid_data",
+        "corruptImport": "unavailable"
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_19.sco",
+      "revision": 0,
+      "contentHash": "b707e447a3c9dfac60652a92ed84256a9c61f12290f32642f3af921effae6996",
+      "baselineSha256": "bbf53f0f246a4316c31f707d49bbbea3cb50231f7061d283a6fc8c48cce74d31",
+      "byteIdentical": true,
+      "stagedSha256": "bbf53f0f246a4316c31f707d49bbbea3cb50231f7061d283a6fc8c48cce74d31",
+      "gates": {
+        "G1": "NOT VERIFIED",
+        "G2": "NOT VERIFIED",
+        "G3": "NOT VERIFIED",
+        "G4": "NOT VERIFIED",
+        "G5": "NOT VERIFIED"
+      },
+      "surfaceAvailability": {
+        "ground": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "water": {
+          "available": true,
+          "status": "estimated",
+          "preview_only": false,
+          "estimated": true,
+          "missing_source": null
+        },
+        "nav": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "model": {
+          "available": false,
+          "status": "missing_bounds",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": "brf_model_bounds"
+        }
+      },
+      "previewOnly": {
+        "code": "0x00000001300389800003a4ea000058340000637a0000399b",
+        "grids_agree": false,
+        "preview_only": true,
+        "status": "preview_only"
+      },
+      "missingSource": {
+        "model": "missing_bounds",
+        "catalog": "missing_source",
+        "truncatedTerrain": "missing_source",
+        "truncatedAllBounds": "missing_source"
+      },
+      "findingCodes": [
+        "underwater",
+        "on_nav",
+        "steep",
+        "outside",
+        "missing_bounds",
+        "overlap",
+        "possible_overlap",
+        "spawn_overlap",
+        "blocked_entry"
+      ],
+      "findingSummary": {
+        "underwater": 74,
+        "on_nav": 69,
+        "steep": 339,
+        "outside": 212,
+        "missing_bounds": 2535,
+        "overlap": 0,
+        "possible_overlap": 600,
+        "spawn_overlap": 60,
+        "blocked_entry": 8,
+        "total": 3897,
+        "confirmed_intersections": 0,
+        "suspected_intersections": 600
+      },
+      "tamperNegative": {
+        "staleExpectedRevision": "stale_revision",
+        "malformedArguments": "-32602",
+        "invalidTerrainCode": "invalid_terrain_code",
+        "unsupportedTerrainCode": "unsupported_terrain_code",
+        "staleAfterCommit": "stale_revision",
+        "corruptJournal": "invalid_data",
+        "corruptImport": "unavailable"
+      }
+    },
+    {
+      "fileName": "scn_multi_scene_20.sco",
+      "revision": 0,
+      "contentHash": "9aaa464e9341b862920c05f118a0027aaa23843cd3e09570696ddd50b407fc19",
+      "baselineSha256": "221deb2947f7c96d65f39b495abaeb32e2616c8352f0868ae4179eb40cdb4413",
+      "byteIdentical": true,
+      "stagedSha256": "221deb2947f7c96d65f39b495abaeb32e2616c8352f0868ae4179eb40cdb4413",
+      "gates": {
+        "G1": "NOT VERIFIED",
+        "G2": "NOT VERIFIED",
+        "G3": "NOT VERIFIED",
+        "G4": "NOT VERIFIED",
+        "G5": "NOT VERIFIED"
+      },
+      "surfaceAvailability": {
+        "ground": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "water": {
+          "available": true,
+          "status": "estimated",
+          "preview_only": false,
+          "estimated": true,
+          "missing_source": null
+        },
+        "nav": {
+          "available": true,
+          "status": "ok",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": null
+        },
+        "model": {
+          "available": false,
+          "status": "missing_bounds",
+          "preview_only": false,
+          "estimated": false,
+          "missing_source": "brf_model_bounds"
+        }
+      },
+      "previewOnly": {
+        "code": "0x00000001300389800003a4ea000058340000637a0000399b",
+        "grids_agree": false,
+        "preview_only": true,
+        "status": "preview_only"
+      },
+      "missingSource": {
+        "model": "missing_bounds",
+        "catalog": "missing_source",
+        "truncatedTerrain": "missing_source",
+        "truncatedAllBounds": "missing_source"
+      },
+      "findingCodes": [
+        "underwater",
+        "on_nav",
+        "steep",
+        "outside",
+        "missing_bounds",
+        "overlap",
+        "possible_overlap",
+        "spawn_overlap",
+        "blocked_entry"
+      ],
+      "findingSummary": {
+        "underwater": 0,
+        "on_nav": 160,
+        "steep": 0,
+        "outside": 9,
+        "missing_bounds": 675,
+        "overlap": 0,
+        "possible_overlap": 68,
+        "spawn_overlap": 61,
+        "blocked_entry": 6,
+        "total": 979,
+        "confirmed_intersections": 0,
+        "suspected_intersections": 68
+      },
+      "tamperNegative": {
+        "staleExpectedRevision": "stale_revision",
+        "malformedArguments": "-32602",
+        "invalidTerrainCode": "invalid_terrain_code",
+        "unsupportedTerrainCode": "unsupported_terrain_code",
+        "staleAfterCommit": "stale_revision",
+        "corruptJournal": "invalid_data",
+        "corruptImport": "unavailable"
+      }
+    }
+  ]
+}

@@ -170,13 +170,22 @@ the next specification.
 - [x] Load the verified export in Warband for G2.
 - [x] Verify that both teams spawn in Battle on the exported map for G3.
 
+## S1 read-only spatial capabilities
+
+- [x] Establish one shared read-only MCP dispatch seam with scene inspection and resource catalog (#24).
+- [x] Decode a Terrain code and report grid compatibility (#25).
+- [x] Probe ground, water, nav, and model surfaces with availability and missing-source reporting (#26).
+- [x] Emit an offline advisory Risk finding report (#27).
+- [x] Replay the read-only tool set over all 20 Native scenes with tamper-negative evidence (#28).
+- [x] Record the 20-scene read-only replay baseline with tamper-negative evidence (docs/evidence/sco-native-multiplayer-read-replay.json).
+
 ## Godot map GUI prototype
 
 - [x] Project all 624 real Native scene objects into a visible Godot 3D map interface through bounded MCP pages.
 - [x] Select objects with click/keyboard controls and display stable ID, kind and native coordinates.
 - [x] Drive preview-to-commit prop moves, undo and validated staged export through MapCore over MCP.
 - [x] Capture a real rendered GUI frame and record replayable evidence with source hash and gate boundaries.
-- [x] Project the SCO terrain heightfield and BRF models/diffuse textures (integrated on local `main` via merge `7febe0b`; remote push pending).
+- [x] Project the SCO terrain heightfield and BRF models/diffuse textures (integrated on `main` via merge `7febe0b`).
 - [ ] Verify production coordinate/rotation mapping and connect the replaceable Godot MCP adapter.
 
 ## Godot editor usability backlog (P0–P2)
@@ -228,5 +237,7 @@ No item grants G3–G5 credit.
 - [ ] Add portable Windows packaging, runtime/cache handling and cross-platform path compatibility.
 - [ ] Add a test/performance panel for object counts, frame timing, MCP round-trip timing and acceptance status.
 - [ ] Add a local HTTP/WebSocket adapter layer exposing the same bounded domain tools to other local clients.
+
+> AI生成
 
 > AI生成
