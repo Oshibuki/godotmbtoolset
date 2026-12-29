@@ -30,6 +30,82 @@ def first(scene, kind="Prop"):
     return next(obj for obj in scene["objects"] if obj["kind"] == kind)
 
 
+NATIVE_CODE = "0x00000001300389800003a4ea000058340000637a0000399b"
+COMPATIBLE_CODE = "0x0000000435078a0ac00320c8000000328000006400000064"
+
+
+def terrain_failure(server, code, expected):
+    result = server.call("decode_terrain", code=code, error=expected)
+    assert result == {"code": expected}, (code, result)
+    assert "revision" not in result and "content_hash" not in result
+    assert "fields" not in result and "words" not in result and "grid" not in result
+    assert "compatibility" not in result and "gates" not in result
+
+
+def check_terrain_code(server, scene, before):
+    native = server.call("decode_terrain", code=NATIVE_CODE)
+    assert native["revision"] == scene["revision"] and native["content_hash"] == scene["content_hash"]
+    assert native["code"] == NATIVE_CODE and native["advisory"] is True
+    assert native["words"] == ["0000399b", "0000637a", "00005834", "0003a4ea", "30038980", "00000001"]
+    assert native["fields"] == {
+        "terrain_seed": 14747, "river_seed": 25466, "flora_seed": 22580,
+        "deep_water": False, "place_river": False, "shade_occluded": False, "disable_grass": False,
+        "size_x": 234, "size_y": 233, "valley_size": 0, "hill_height": 19,
+        "ruggedness": 14, "vegetation": 0, "region_type": 3, "biome": "plain", "region_detail": 1
+    }
+    assert native["grid"] == {
+        "step": 3, "samples_x": 79, "samples_y": 78,
+        "sampling_range": {"clamp_min": 40, "clamp_max": 250, "min_samples": 41, "max_samples": 251}, "physical_x": 234, "physical_y": 231
+    }
+    assert native["compatibility"]["sco_ground_grid"] == {"width": 101, "height": 101, "layers": 13}
+    assert native["compatibility"]["grids_agree"] is False
+    assert native["compatibility"]["step_agreement"] == "unverified"
+    assert native["compatibility"]["preview_only"] is True
+    assert native["compatibility"]["reason"]
+
+    # Lowercase without 0x is the same code; a matching 101x101 grid is not preview-only.
+    assert server.call("decode_terrain", code=NATIVE_CODE[2:]) == native
+    matching = server.call("decode_terrain", code=COMPATIBLE_CODE)
+    assert matching["revision"] == scene["revision"] and matching["content_hash"] == scene["content_hash"]
+    assert matching["words"] == ["00000064", "80000064", "00000032", "c00320c8", "35078a0a", "00000004"]
+    assert matching["fields"] == {
+        "terrain_seed": 100, "river_seed": 100, "flora_seed": 50,
+        "deep_water": True, "place_river": True, "shade_occluded": True, "disable_grass": True,
+        "size_x": 200, "size_y": 200, "valley_size": 10, "hill_height": 20,
+        "ruggedness": 30, "vegetation": 40, "region_type": 3, "biome": "plain", "region_detail": 0
+    }
+    assert matching["grid"] == {
+        "step": 2, "samples_x": 101, "samples_y": 101,
+        "sampling_range": {"clamp_min": 40, "clamp_max": 250, "min_samples": 41, "max_samples": 251}, "physical_x": 200, "physical_y": 200
+    }
+    assert matching["compatibility"]["grids_agree"] is True
+    assert matching["compatibility"]["step_agreement"] == "unverified"
+    assert matching["compatibility"]["preview_only"] is False
+    assert server.call("decode_terrain", code=COMPATIBLE_CODE, expected_revision=scene["revision"]) == matching
+    assert server.call("decode_terrain", code=COMPATIBLE_CODE,
+                       expected_revision=scene["revision"] + 1, error="stale_revision")["actual_revision"] == scene["revision"]
+
+    server.call("decode_terrain", error=-32602)
+    server.call("decode_terrain", code=123, error=-32602)
+    server.call("decode_terrain", code=NATIVE_CODE, path="outside", error=-32602)
+    server.call("decode_terrain", code=NATIVE_CODE, expected_revision=-1, error=-32602)
+    server.call("decode_terrain", code=NATIVE_CODE, expected_revision="0", error=-32602)
+    server.line('{"jsonrpc":"2.0","id":"dup-terrain","method":"tools/call",'
+                '"params":{"name":"decode_terrain","arguments":{' +
+                '"code":"' + NATIVE_CODE + '","code":"' + NATIVE_CODE + '"}}}')
+    assert server.receive("dup-terrain")["error"]["code"] == -32602
+
+    terrain_failure(server, "0x00000001300389800003a4ea000058340000637a0000399g",
+                    "invalid_terrain_code")
+    terrain_failure(server, "0x" + "0" * 49, "invalid_terrain_code")
+    terrain_failure(server, "0x399b", "invalid_terrain_code")
+    terrain_failure(server, "0x00000004f5078a0ac00320c8000000328000006400000064",
+                    "unsupported_terrain_code")
+    terrain_failure(server, "0x0000000435078a0ac0000000000000328000006400000064",
+                    "unsupported_terrain_code")
+    assert snapshot() == before
+
+
 def check_read_seam(server, scene, before):
     read = server.call("read")
     inspect = server.call("inspect")
@@ -63,6 +139,7 @@ def check_read_seam(server, scene, before):
     assert server.call("catalog", expected_revision=scene["revision"] + 1, error="stale_revision")["actual_revision"] == scene["revision"]
     assert server.call("inspect", expected_revision=scene["revision"])["content_hash"] == scene["content_hash"]
     assert server.call("catalog", expected_revision=scene["revision"])["content_hash"] == scene["content_hash"]
+    check_terrain_code(server, scene, before)
     assert snapshot() == before
 
 
@@ -387,6 +464,7 @@ def main():
         "verified": [
             "stdio handshake and tool allowlist", "side-effect-free reads and previews",
             "session-free read seam, scene inspection and resource catalog",
+            "terrain-code decoding and grid compatibility",
             "exclusive process owner", "session and preview ownership", "stale revision rejection",
             "interrupted journal publication", "persistent LIFO undo", "unknown-byte export block",
             "fresh staging and failed write cleanup", "disk parse, structure, hash and manifest failures",

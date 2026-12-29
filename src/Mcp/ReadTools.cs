@@ -7,7 +7,7 @@ namespace GodotMBToolset.Mcp;
 // ownership and never touch the journal, savepoints, previews, or staged exports.
 internal static class ReadTools
 {
-    public static bool Handles(string name) => name is "read" or "inspect" or "catalog";
+    public static bool Handles(string name) => name is "read" or "inspect" or "catalog" or "decode_terrain";
 
     public static object Dispatch(string name, JsonElement args, MapProject project, Guid owner)
     {
@@ -18,6 +18,7 @@ internal static class ReadTools
             "read" => Read(scene, owner),
             "inspect" => Inspect(scene, args),
             "catalog" => Catalog(scene),
+            "decode_terrain" => DecodeTerrain(scene, args),
             _ => throw RpcError.InvalidParams()
         };
     }
@@ -88,6 +89,43 @@ internal static class ReadTools
             {
                 available = false, status = "missing_source",
                 reason = "Committed SCO state records resource names and native IDs only; module and BRF references are outside this state."
+            },
+            advisory = true
+        };
+    }
+
+    private static object DecodeTerrain(SceneSnapshot scene, JsonElement args)
+    {
+        var decoded = TerrainCode.Decode(args.TerrainCode(), scene.Terrain);
+        return new
+        {
+            scene.Revision, scene.ContentHash, decoded.Code,
+            words = decoded.Words.Select(word => word.ToString("x8", System.Globalization.CultureInfo.InvariantCulture)).ToArray(),
+            fields = new
+            {
+                decoded.Fields.TerrainSeed, decoded.Fields.RiverSeed, decoded.Fields.FloraSeed,
+                decoded.Fields.DeepWater, decoded.Fields.PlaceRiver, decoded.Fields.ShadeOccluded,
+                decoded.Fields.DisableGrass, decoded.Fields.SizeX, decoded.Fields.SizeY,
+                decoded.Fields.ValleySize, decoded.Fields.HillHeight, decoded.Fields.Ruggedness,
+                decoded.Fields.Vegetation, decoded.Fields.RegionType, decoded.Fields.Biome,
+                decoded.Fields.RegionDetail
+            },
+            grid = new
+            {
+                decoded.Grid.Step, decoded.Grid.SamplesX, decoded.Grid.SamplesY,
+                sampling_range = new
+                {
+                    clamp_min = decoded.Grid.SamplingMin, clamp_max = decoded.Grid.SamplingMax,
+                    min_samples = decoded.Grid.SamplingMin + 1, max_samples = decoded.Grid.SamplingMax + 1
+                },
+                decoded.Grid.PhysicalX, decoded.Grid.PhysicalY
+            },
+            compatibility = new
+            {
+                sco_ground_grid = decoded.Compatibility.ScoGroundGrid is { } ground
+                    ? new { ground.Width, ground.Height, ground.Layers } : null,
+                decoded.Compatibility.GridsAgree, decoded.Compatibility.StepAgreement,
+                decoded.Compatibility.PreviewOnly, decoded.Compatibility.Reason
             },
             advisory = true
         };
