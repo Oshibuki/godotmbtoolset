@@ -302,8 +302,9 @@ def module_root_for(source):
 
 
 def texture_cache_dir(project):
-    key = hashlib.sha256(str(Path(project).resolve()).encode("utf-8")).hexdigest()[:16]
-    return Path(tempfile.gettempdir()) / "godotmbtoolset-textures" / key
+    """Derive a stable, project-specific texture cache directory on persistent storage."""
+    project_hash = hashlib.sha256(str(Path(project).resolve()).encode("utf-8")).hexdigest()[:16]
+    return Path.home() / ".cache" / "godotmbtoolset" / "textures" / project_hash
 
 
 def convert_dds_to_png(source_path, png_path):
@@ -898,7 +899,7 @@ def command_import(options, project, source):
 
 
 def recent_registry_path():
-    return Path(tempfile.gettempdir()) / "godotmbtoolset-recent-projects.json"
+    return Path.home() / ".cache" / "godotmbtoolset" / "recent-projects.json"
 
 
 def command_recent(_options, _project, _source):

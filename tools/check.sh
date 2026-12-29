@@ -40,6 +40,66 @@ for path in files:
 print(f"compiled {len(files)} Python files")
 PY
 
+step "MCP tool catalog sync check"
+python3 -B - <<'PY'
+import re
+from pathlib import Path
+
+tools_cs = Path("src/Mcp/Tools.cs").read_text(encoding="utf-8")
+catalog_names = set(re.findall(r'new\("(\w+)"', tools_cs))
+
+backend_py = Path("tools/godot-map/backend.py").read_text(encoding="utf-8")
+backend_block = backend_py[backend_py.index("MCP_TOOLS = ["):]
+backend_block = backend_block[:backend_block.index("\n]") + 2]
+backend_names = set(re.findall(r'"(\w+)"', backend_block))
+
+client_py = Path("tests/Mcp/client.py").read_text(encoding="utf-8")
+client_start = client_py.index('assert sorted(t["name"] for t in tools) == [')
+client_block = client_py[client_start:]
+client_close = client_block.index("\n        ]")
+client_block = client_block[:client_close + len("\n        ]")]
+client_names = set(re.findall(r'"(\w+)"', client_block))
+
+missing_backend = catalog_names - backend_names
+missing_client = catalog_names - client_names
+if missing_backend:
+    print(f"ERROR: backend.py MCP_TOOLS missing: {sorted(missing_backend)}")
+    raise SystemExit(1)
+if missing_client:
+    print(f"ERROR: client.py tool assertion missing: {sorted(missing_client)}")
+    raise SystemExit(1)
+print(f"MCP tool catalog sync OK ({len(catalog_names)} tools)")
+PY
+
+step "GDScript parse check"
+python3 -B - <<'PY'
+import os, subprocess, sys
+from pathlib import Path
+
+godot = os.environ.get("GODOT_BINARY",
+    os.path.expanduser("~/.cache/godotmbtoolset/spike-451/engine/"
+                      "Godot_v4.5.1-stable_mono_linux_x86_64/"
+                      "Godot_v4.5.1-stable_mono_linux.x86_64"))
+gd_files = sorted(Path("tools/godot-map/project").rglob("*.gd"))
+if not gd_files:
+    print("no GDScript files")
+    raise SystemExit(0)
+if not os.path.isfile(godot):
+    print(f"GDScript parse skipped (Godot not found at {godot})")
+    raise SystemExit(0)
+env = dict(os.environ)
+env["DOTNET_ROOT"] = os.path.expanduser("~/.cache/godotmbtoolset/spike-451/sdk")
+env["DOTNET_NOLOGO"] = "1"
+result = subprocess.run(
+    [godot, "--headless", "--path", "tools/godot-map/project", "--quit"],
+    capture_output=True, text=True, timeout=120, env=env,
+)
+if result.returncode != 0:
+    print(result.stderr[-2000:] if result.stderr else result.stdout[-2000:])
+    raise SystemExit(1)
+print(f"GDScript parse OK ({len(gd_files)} files)")
+PY
+
 step "compatibility unittests"
 python3 -B -m unittest discover -s tools/compatibility -p 'test_*.py' -q
 
