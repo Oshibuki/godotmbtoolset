@@ -338,6 +338,15 @@ def capture(
         "probe": {},
         "gates": unverified_gates(),
     }
+    if Path('/selection.json').is_file():
+        from staged_battle import check_mount
+
+        if profile != 'wse2' or any(os.environ.get(key) != '1' for key in (
+                'PROTON_USE_WINED3D', 'LIBGL_ALWAYS_SOFTWARE')):
+            raise ValueError('staged Battle requires WSE2 with wined3d software rendering')
+        run['staged_export'] = check_mount(Path('/selection.json'), GAME_DIR / SCENE)
+        if run['staged_export']['export']['revision'] != scene_revision:
+            raise ValueError('mounted export revision mismatch')
     start = time.monotonic()
     deadline = start + timeout_s
     seen_processes = []
