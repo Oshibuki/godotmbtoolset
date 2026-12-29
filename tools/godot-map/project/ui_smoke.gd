@@ -360,5 +360,27 @@ func _run() -> void:
 		_fail("command palette did not execute Undo")
 		return
 
+	# Camera presets move the camera without canonical mutation.
+	var center_before: Vector3 = main.orbit_center
+	main._camera_preset("topdown")
+	checks["preset_topdown_pitch"] = main.orbit_pitch > 1.4
+	main._camera_preset("overview")
+	checks["preset_overview_center"] = main.orbit_center.distance_to(main.overview_center) < 0.01
+	if not checks["preset_topdown_pitch"] or not checks["preset_overview_center"]:
+		_fail("camera presets did not move the camera")
+		return
+	checks["preset_no_mutation"] = main.revision == 8
+
+	# Bookmark add + jump.
+	main._on_bookmark_add_pressed()
+	checks["bookmark_added"] = main._bookmarks.size() == 1 and main.bookmark_list_container.item_count == 1
+	var saved_center: Vector3 = main.orbit_center
+	main.orbit_center = main.overview_center
+	main._on_bookmark_jump_pressed()
+	checks["bookmark_jump"] = main.orbit_center.distance_to(saved_center) < 0.01
+	if not checks["bookmark_added"] or not checks["bookmark_jump"]:
+		_fail("bookmark add/jump did not work")
+		return
+
 	print("UI_SMOKE_PASS=" + JSON.stringify(checks))
 	quit(0)

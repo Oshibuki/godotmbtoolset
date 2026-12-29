@@ -200,6 +200,9 @@ var recent_list: ItemList
 var command_palette: PanelContainer
 var command_search: LineEdit
 var command_list: ItemList
+var bookmark_list_container: ItemList
+var _bookmarks: Array = []
+var _hud_visible_before_capture := true
 var _staged_runs: Array = []
 var status_label: Label
 var export_label: Label
@@ -736,6 +739,7 @@ func _build_side_panel(body: HBoxContainer) -> void:
 	_build_banner(col)
 	_build_layer_toggles(col)
 	_build_scene_section(col)
+	_build_camera_section(col)
 	_build_preflight_section(col)
 	_build_change_list_section(col)
 	_build_history_section(col)
@@ -813,6 +817,56 @@ func _build_scene_section(parent: VBoxContainer) -> void:
 	revision_label = _info_row(grid, "REVISION", "--")
 	hash_label = _info_row(grid, "CONTENT HASH", "--")
 	validation_label = _info_row(grid, "VALIDATION", "--")
+
+
+func _build_camera_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("CAMERA PRESETS  /  BOOKMARKS  /  SCREENSHOT", C_CYAN))
+	var card := _panel(Color("#0b1622"), Color("#2a425a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	var presets := HBoxContainer.new()
+	presets.add_theme_constant_override("separation", 6)
+	col.add_child(presets)
+	var preset_labels := [
+		["总览", "overview"], ["顶视", "topdown"], ["队伍A", "team_a"],
+		["队伍B", "team_b"], ["入口点", "entry_points"],
+	]
+	for entry in preset_labels:
+		var btn := _button(entry[0], Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.pressed.connect(_on_camera_preset_pressed.bind(entry[1]))
+		presets.add_child(btn)
+	var bookmark_row := HBoxContainer.new()
+	bookmark_row.add_theme_constant_override("separation", 6)
+	col.add_child(bookmark_row)
+	var add_bookmark := _button("添加书签  Add bookmark", Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
+	add_bookmark.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_bookmark.pressed.connect(_on_bookmark_add_pressed)
+	bookmark_row.add_child(add_bookmark)
+	var jump_bookmark := _button("跳转书签  Jump bookmark", Color("#3a2a12"), Color("#5a4322"), C_TEXT, Color("#6d5326"))
+	jump_bookmark.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	jump_bookmark.pressed.connect(_on_bookmark_jump_pressed)
+	bookmark_row.add_child(jump_bookmark)
+	var bookmark_list := ItemList.new()
+	bookmark_list.custom_minimum_size = Vector2(0, 60)
+	bookmark_list.select_mode = ItemList.SELECT_SINGLE
+	bookmark_list.item_selected.connect(_on_bookmark_selected)
+	bookmark_row.add_child(bookmark_list)
+	bookmark_list_container = bookmark_list
+	var shot_row := HBoxContainer.new()
+	shot_row.add_theme_constant_override("separation", 6)
+	col.add_child(shot_row)
+	var shot_with_hud := _button("截图含HUD  Shot+", Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
+	shot_with_hud.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shot_with_hud.pressed.connect(_on_screenshot_pressed.bind(true))
+	shot_row.add_child(shot_with_hud)
+	var shot_no_hud := _button("截图无HUD  Shot-", Color("#3a2a12"), Color("#5a4322"), C_TEXT, Color("#6d5326"))
+	shot_no_hud.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shot_no_hud.pressed.connect(_on_screenshot_pressed.bind(false))
+	shot_row.add_child(shot_no_hud)
 
 
 func _build_preflight_section(parent: VBoxContainer) -> void:
@@ -3084,6 +3138,172 @@ func _focus_selected() -> void:
 func _zoom(factor: float) -> void:
 	orbit_distance = clampf(orbit_distance * factor, 2.5, 140.0)
 	_update_camera()
+
+
+func _camera_preset(preset: String) -> void:
+	match preset:
+		"overview":
+			orbit_center = overview_center
+			orbit_yaw = 0.72
+			orbit_pitch = 0.62
+			orbit_distance = _fit_distance(orbit_center, orbit_yaw, orbit_pitch)
+		"topdown":
+			orbit_center = overview_center
+			orbit_yaw = 0.0
+			orbit_pitch = 1.45
+			orbit_distance = _fit_distance(orbit_center, orbit_yaw, orbit_pitch) * 1.1
+		"team_a", "team_b":
+			var entries := []
+			for item in objects:
+				if str(item.get("kind", "")) == "Entry":
+					entries.append(item)
+			var anchor: Dictionary
+			if preset == "team_a":
+				anchor = entries[0] if entries.size() > 0 else {}
+			else:
+				anchor = entries[entries.size() - 1] if entries.size() > 1 else {}
+			if anchor.is_empty():
+				orbit_center = overview_center
+				orbit_yaw = 0.72
+				orbit_pitch = 0.62
+				orbit_distance = _fit_distance(orbit_center, orbit_yaw, orbit_pitch)
+			else:
+				orbit_center = _marker_center(anchor)
+				orbit_yaw = 0.72
+				orbit_pitch = 0.62
+				orbit_distance = 7.5
+		"entry_points":
+			var first_entry: Dictionary = {}
+			for item in objects:
+				if str(item.get("kind", "")) == "Entry":
+					first_entry = item
+					break
+			if first_entry.is_empty():
+				orbit_center = overview_center
+				orbit_yaw = 0.72
+				orbit_pitch = 0.62
+				orbit_distance = _fit_distance(orbit_center, orbit_yaw, orbit_pitch)
+			else:
+				orbit_center = _marker_center(first_entry)
+				orbit_yaw = 0.72
+				orbit_pitch = 0.62
+				orbit_distance = 9.0
+	_update_camera()
+	_set_status("Camera preset: %s | revision %d (view-only, no canonical mutation)." % [preset, revision], C_MUTED)
+
+
+func _on_camera_preset_pressed(preset: String) -> void:
+	_camera_preset(preset)
+
+
+func _on_bookmark_add_pressed() -> void:
+	var name_suffix := "%d" % _bookmarks.size()
+	_bookmarks.append({
+		"name": "书签 %s" % name_suffix,
+		"center": orbit_center, "yaw": orbit_yaw, "pitch": orbit_pitch, "distance": orbit_distance,
+	})
+	_refresh_bookmarks()
+	_set_status("Bookmark added: %s | revision %d." % ["书签 %s" % name_suffix, revision], C_GREEN)
+
+
+func _on_bookmark_jump_pressed() -> void:
+	if bookmark_list_container == null or bookmark_list_container.item_count == 0:
+		_set_status("No bookmarks yet. Add one first.", C_ORANGE)
+		return
+	var selected := bookmark_list_container.get_selected_items()
+	if selected.is_empty():
+		_set_status("Select a bookmark to jump.", C_ORANGE)
+		return
+	_on_bookmark_selected(selected[0])
+
+
+func _on_bookmark_selected(index: int) -> void:
+	var bookmark: Dictionary = _bookmarks[index]
+	orbit_center = bookmark["center"]
+	orbit_yaw = bookmark["yaw"]
+	orbit_pitch = bookmark["pitch"]
+	orbit_distance = bookmark["distance"]
+	_update_camera()
+	_set_status("Jumped to bookmark: %s (revision %d, view-only)." % [str(bookmark["name"]), revision], C_MUTED)
+
+
+func _refresh_bookmarks() -> void:
+	if bookmark_list_container == null:
+		return
+	bookmark_list_container.clear()
+	for bookmark_value in _bookmarks:
+		if typeof(bookmark_value) != TYPE_DICTIONARY:
+			continue
+		var bookmark: Dictionary = bookmark_value
+		bookmark_list_container.add_item(str(bookmark["name"]))
+
+
+func _ensure_dir(path: String) -> void:
+	if path == "" or path == ".":
+		return
+	var parent := path.get_base_dir()
+	if parent != path:
+		_ensure_dir(parent)
+	var da := DirAccess.open(parent)
+	if da != null:
+		da.make_dir(path.get_file())
+
+
+func _on_screenshot_pressed(with_hud: bool) -> void:
+	var viewport_texture: Texture2D = get_viewport().get_texture()
+	if viewport_texture == null:
+		_set_status("Screenshot failed: viewport texture is null.", C_RED)
+		return
+	var image := viewport_texture.get_image()
+	if image == null:
+		_set_status("Screenshot failed: could not read viewport image.", C_RED)
+		return
+	if not with_hud:
+		_hide_hud_for_capture()
+		await get_tree().process_frame
+		image = get_viewport().get_texture().get_image()
+	_show_hud_after_capture()
+	var dir_path := "docs/evidence"
+	_ensure_dir(dir_path)
+	var timestamp := Time.get_datetime_string_from_system(false, true).replace(":", "-").replace(" ", "_")
+	var filename := "%s/gui-screenshot-%s-rev%d-%s.png" % [
+		dir_path, timestamp, revision, "hud" if with_hud else "nohud"]
+	var err := image.save_png(filename)
+	if err != OK:
+		_set_status("Screenshot save failed (code %d)." % err, C_RED)
+		return
+	var meta := {
+		"schema_version": 1, "revision": revision, "content_hash": content_hash,
+		"camera": {"center": [orbit_center.x, orbit_center.y, orbit_center.z],
+			"yaw": orbit_yaw, "pitch": orbit_pitch, "distance": orbit_distance},
+		"with_hud": with_hud, "object_count": object_count, "artifact": filename,
+	}
+	var meta_path := filename.replace(".png", ".json")
+	var meta_file := FileAccess.open(meta_path, FileAccess.WRITE)
+	if meta_file != null:
+		meta_file.store_string(JSON.stringify(meta, "", 2))
+		meta_file.close()
+	_set_status("Screenshot saved: %s | revision %d | HUD=%s | metadata: %s" % [
+		filename, revision, _bool_text(with_hud), meta_path], C_GREEN)
+
+
+func _hide_hud_for_capture() -> void:
+	var tree := get_tree() as SceneTree
+	if tree == null:
+		return
+	_hud_visible_before_capture = true
+	for child in get_children():
+		if child is PanelContainer or child is VBoxContainer or child is ItemList or child is LineEdit or child is SpinBox or child is CheckBox or child is OptionButton or child is Button:
+			child.visible = false
+
+
+func _show_hud_after_capture() -> void:
+	var tree := get_tree() as SceneTree
+	if tree == null or not _hud_visible_before_capture:
+		return
+	for child in get_children():
+		if child is PanelContainer or child is VBoxContainer or child is ItemList or child is LineEdit or child is SpinBox or child is CheckBox or child is OptionButton or child is Button:
+			child.visible = true
 
 
 func _subviewport_point(local_position: Vector2) -> Vector2:
