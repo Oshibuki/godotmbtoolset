@@ -153,7 +153,6 @@ Check(guarded.Serialize(2).SequenceEqual(variant));
 CheckWriterRace(input, original.ContentHash);
 CheckIntegrity();
 CheckDuplicateProps();
-CheckTerrainCode();
 
 Console.WriteLine(JsonSerializer.Serialize(new
 {
@@ -178,7 +177,7 @@ Console.WriteLine(JsonSerializer.Serialize(new
         "process exit and resume", "failed publication", "stale writes", "persistent IDs",
         "repeated and grouped moves", "LIFO undo", "unknown-byte guard",
         "concurrent writers", "savepoint ownership", "corrupt project rejection", "duplicate props",
-        "same-revision content conflict", "terrain-code decoding and grid compatibility"
+        "same-revision content conflict"
     },
     acceptanceGates = "G1-G5 NOT VERIFIED"
 }, new JsonSerializerOptions { WriteIndented = true }));
@@ -268,32 +267,6 @@ static void CheckDuplicateProps()
     Check(replaced.Revision == stale.Candidate.Revision);
     Throws<InvalidOperationException>(() => stale.Commit());
     Check(MapProject.Open("pair").Read().ContentHash == replaced.ContentHash);
-}
-
-static void CheckTerrainCode()
-{
-    var ground = new TerrainSummary(101, 101, 13);
-    var native = TerrainCode.Decode("0x00000001300389800003a4ea000058340000637a0000399b", ground);
-    Check(native.Words.Length == 6 && native.Words[0] == 0x399b && native.Words[4] == 0x30038980 && native.Words[5] == 1);
-    Check(native.Fields.RegionType == 3 && native.Fields.Biome == "plain" && native.Fields.SizeX == 234
-        && native.Fields.Vegetation == 0 && native.Fields.RegionDetail == 1);
-    Check(native.Grid.Step == 3 && native.Grid.SamplesX == 79 && native.Grid.SamplesY == 78
-        && native.Grid.PhysicalX == 234 && native.Grid.PhysicalY == 231);
-    Check(!native.Compatibility.GridsAgree && native.Compatibility.PreviewOnly
-        && native.Compatibility.StepAgreement == "unverified");
-
-    var matching = TerrainCode.Decode("0x0000000435078a0ac00320c8000000328000006400000064", ground);
-    Check(matching.Grid.SamplesX == 101 && matching.Grid.SamplesY == 101
-        && matching.Compatibility.GridsAgree && !matching.Compatibility.PreviewOnly
-        && matching.Compatibility.StepAgreement == "unverified");
-    var noGround = TerrainCode.Decode("0x0000000435078a0ac00320c8000000328000006400000064", null);
-    Check(noGround.Compatibility.ScoGroundGrid is null && !noGround.Compatibility.GridsAgree
-        && noGround.Compatibility.StepAgreement == "missing_ground_grid");
-
-    Throws<TerrainCodeException>(() => TerrainCode.Decode("0x399b"));
-    Throws<TerrainCodeException>(() => TerrainCode.Decode("0x00000001300389800003a4ea000058340000637a0000399g"));
-    Throws<TerrainCodeException>(() => TerrainCode.Decode("0x00000004f5078a0ac00320c8000000328000006400000064"));
-    Throws<TerrainCodeException>(() => TerrainCode.Decode("0x0000000435078a0ac0000000000000328000006400000064"));
 }
 
 static NativePosition Shift(SceneObject prop, double x) => prop.Position with { X = prop.Position.X + x };

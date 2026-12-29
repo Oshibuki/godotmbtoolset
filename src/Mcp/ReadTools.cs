@@ -145,34 +145,14 @@ internal static class ReadTools
         if (request.TerrainCode is not null)
             requestBinding["code"] = result.TerrainCodeCompatibility?.Code ?? request.TerrainCode;
         if (request.Face is int requestedFace) requestBinding["face"] = requestedFace;
-        if (request.ModelNativeId is uint nativeId) requestBinding["model"] = nativeId;
-        if (request.Interior) requestBinding["model"] = "interior";
-        if (request.NearZ is double nearZ) requestBinding["near_z"] = nearZ;
-
-        var surface = new Dictionary<string, object?>
-        {
-            ["kind"] = result.Kind,
-            ["available"] = result.Available,
-            ["preview_only"] = result.PreviewOnly,
-            ["estimated"] = result.Estimated,
-            ["status"] = result.Status,
-            ["source"] = result.Source,
-            ["missing_source"] = result.MissingSource,
-            ["reason"] = result.Reason,
-            ["sampling"] = result.Sampling
-        };
-        if (result.Height is double height) surface["height"] = height;
-        if (result.Bounds is not null) surface["bounds"] = result.Bounds;
-        if (result.Face is int face) surface["face"] = face;
-        if (result.FaceCandidates is not null) surface["face_candidates"] = result.FaceCandidates;
 
         return new
         {
             scene.Revision, scene.ContentHash,
             request = requestBinding,
-            surface,
+            surface = result.Describe(),
             preview_only = result.PreviewOnly,
-            terrain_code_compatibility = result.TerrainCodeCompatibility,
+            terrain_code_compatibility = result.DescribeCompatibility(),
             advisory = true
         };
     }

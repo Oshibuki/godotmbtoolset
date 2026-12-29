@@ -17,7 +17,7 @@ internal static class Tools
         new("decode_terrain", "Decode a Terrain code into its packed words, named fields and SCO ground grid compatibility.",
             ["code"], ["expected_revision"]),
         new("probe", "Probe a ground, water, nav or model surface at an XY coordinate with surface availability and missing-source reporting.",
-            ["x", "y", "surface"], ["expected_revision", "code", "face", "model", "near_z"]),
+            ["x", "y", "surface"], ["expected_revision", "code", "face"]),
         new("risk_report", "Read an offline advisory risk report with all nine documented finding codes bound to the committed revision and stable object IDs.",
             [], ["expected_revision", "code"]),
         new("preview", "Preview one absolute prop move. Replaces this session's previous preview.",
@@ -51,10 +51,9 @@ internal static class Tools
     {
         "expected_revision" => new { type = "integer", minimum = 0 },
         "code" => new { type = "string" },
-        "x" or "y" or "near_z" => new { type = "number" },
+        "x" or "y" => new { type = "number" },
         "surface" => new { type = "string", @enum = new[] { "ground", "water", "nav", "model" } },
         "face" => new { type = "integer", minimum = 0 },
-        "model" => new { type = new[] { "integer", "string" } },
         "position" => new
         {
             type = "object", additionalProperties = false, required = Axes,
@@ -128,12 +127,6 @@ internal static class Tools
         return value;
     }
 
-    public static double? OptionalNumber(this JsonElement args, string name)
-    {
-        if (!args.TryGetProperty(name, out _)) return null;
-        return args.Number(name);
-    }
-
     public static int? OptionalFace(this JsonElement args)
     {
         if (!args.TryGetProperty("face", out _)) return null;
@@ -143,24 +136,10 @@ internal static class Tools
         return face;
     }
 
-    public static (uint? NativeId, bool Interior) OptionalModel(this JsonElement args)
-    {
-        if (!args.TryGetProperty("model", out _)) return (null, false);
-        var field = args.GetProperty("model");
-        if (field.ValueKind == JsonValueKind.String && field.GetString() == "interior")
-            return (null, true);
-        if (field.ValueKind == JsonValueKind.Number && field.TryGetUInt32(out var nativeId))
-            return (nativeId, false);
-        throw RpcError.InvalidParams();
-    }
-
-    public static ProbeRequest ProbeRequest(this JsonElement args)
-    {
-        var (model, interior) = args.OptionalModel();
-        return new(args.Number("x"), args.Number("y"), args.Surface(),
+    public static ProbeRequest ProbeRequest(this JsonElement args) =>
+        new(args.Number("x"), args.Number("y"), args.Surface(),
             args.TryGetProperty("code", out _) ? args.TerrainCode() : null,
-            args.OptionalFace(), model, interior, args.OptionalNumber("near_z"));
-    }
+            args.OptionalFace());
 
     public static long Revision(this JsonElement args)
     {

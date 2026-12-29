@@ -1,3 +1,5 @@
+using ProbeTerrainCompatibility = GodotMBToolset.MapCore.TerrainCodeCompatibility;
+
 namespace GodotMBToolset.MapCore;
 
 // Offline advisory risk findings over the committed scene revision.
@@ -8,6 +10,7 @@ public static class RiskReport
 {
     private const string NotesSection = "docs/design/warband-map-making-notes.md section 7";
     private const string WaterNote = "docs/design/warband-map-making-notes.md section 5";
+    private const string OfflineProxies = "src/MapCore/RiskReport.cs";
     private const string Calibration =
         "Offline estimate only; unconfirmed on the target Warband build and subject to G4 calibration; not a game fact.";
     private const string AdvisoryScope =
@@ -15,7 +18,6 @@ public static class RiskReport
         + "in place of a live Warband load or human review.";
 
     private const double WaterTolerance = 0.05;
-    private const double EstimatedWaterZ = -0.30;
     private const double SlopeLimitDeg = 25.0;
     private const double PossibleOverlapRadius = 0.5;
     private const double SpawnOverlapRadius = 2.0;
@@ -45,7 +47,7 @@ public static class RiskReport
         long Revision, string ContentHash, bool Advisory, string AdvisoryScope, bool PreviewOnly,
         string[] FindingCodes, Dictionary<string, object> Thresholds,
         Dictionary<string, Dictionary<string, object?>> Sources,
-        ProbeTerrainCompatibility? TerrainCodeCompatibility,
+        Dictionary<string, object?>? TerrainCodeCompatibility,
         Dictionary<string, int> Summary,
         RiskFinding[] Findings,
         RiskFinding[] ConfirmedIntersections,
@@ -65,21 +67,26 @@ public static class RiskReport
         var summary = Codes.ToDictionary(code => code, _ => 0);
         var findings = new List<RiskFinding>();
 
-        var bounds = ground.Bounds ?? MeshBounds(geometry.AiMesh);
-        var boundsSource = ground.Bounds is not null ? "sco_ground_elevation" : "sco_ai_mesh_bounds";
+        var groundElevationBounds = ground.Bounds;
+        var meshBounds = MeshBounds(geometry.AiMesh);
+        var bounds = UnionBounds(groundElevationBounds, meshBounds);
+        var boundsSource = groundElevationBounds is not null && meshBounds is not null
+            ? "union_sco_ground_elevation_sco_ai_mesh_bounds"
+            : groundElevationBounds is not null ? "sco_ground_elevation" : "sco_ai_mesh_bounds";
         var sources = new Dictionary<string, Dictionary<string, object?>>
         {
-            ["ground"] = Describe(ground),
-            ["water"] = Describe(water),
+            ["ground"] = ground.Describe(),
+            ["water"] = water.Describe(),
             ["nav"] = navState.MissingSource is not null
-                ? Describe(navState)
+                ? navState.Describe()
                 : new()
                 {
                     ["kind"] = "nav", ["available"] = true, ["preview_only"] = false, ["estimated"] = false,
                     ["status"] = "ok", ["source"] = "sco_ai_mesh", ["missing_source"] = null,
-                    ["reason"] = "Committed SCO AI mesh is available; per-object face coverage is reported in on_nav findings."
+                    ["reason"] = "Committed SCO AI mesh is available; per-object face coverage is reported in on_nav findings.",
+                    ["sampling"] = null
                 },
-            ["model"] = Describe(model),
+            ["model"] = model.Describe(),
             ["bounds"] = bounds is not null
                 ? new() { ["status"] = "ok", ["source"] = boundsSource, ["bounds"] = bounds }
                 : new()
@@ -97,6 +104,13 @@ public static class RiskReport
             findings.Add(new RiskFinding(scene.Revision, scene.ContentHash, obj.Id, code, category,
                 status, true, reason, evidence));
             summary[code]++;
+        }
+
+        void AddPair(SceneObject first, SceneObject second, string code, string category, string status,
+            string reason, double distance, double dz, string otherKey, Dictionary<string, object?> extra)
+        {
+            Add(first, code, category, status, reason, PairEvidence(second, distance, dz, otherKey, extra));
+            Add(second, code, category, status, reason, PairEvidence(first, distance, dz, otherKey, extra));
         }
 
         var objects = scene.Objects;
@@ -140,9 +154,10 @@ public static class RiskReport
                         underwaterEvidence);
                 }
 
-                if (localGround.Available && localGround.Height is double localZ)
+                if (localGround.Available && localGround.Height is double localZ
+                    && groundElevationBounds is not null)
                 {
-                    var slope = SlopeDegrees(scene, geometry, bounds!, x, y, terrainCode);
+                    var slope = SlopeDegrees(scene, geometry, groundElevationBounds, x, y, terrainCode);
                     if (slope is double degrees && degrees > SlopeLimitDeg)
                         Add(obj, "steep", "surface", "estimated",
                             "Committed ground elevation exceeds the documented offline slope limit.",
@@ -182,41 +197,19 @@ public static class RiskReport
             {
                 var first = objects[i];
                 var second = objects[j];
-                var dx = first.Position.X - second.Position.X;
-                var dy = first.Position.Y - second.Position.Y;
-                var dz = Math.Abs(first.Position.Z - second.Position.Z);
-                var distance = Math.Sqrt(dx * dx + dy * dy);
+                var (_, _, dz, distance) = Delta(first, second);
 
                 if (distance <= IdenticalOriginEpsilon && dz <= IdenticalOriginEpsilon)
-                {
-                    Add(first, "overlap", "confirmed_intersection", "confirmed_origin",
+                    AddPair(first, second, "overlap", "confirmed_intersection", "confirmed_origin",
                         "Two objects share an identical committed origin; static geometry intersection is confirmed "
                         + "at that point even though BRF bounds cannot quantify full extent.",
-                        new() { ["related_object_id"] = second.Id, ["distance_xy"] = distance, ["distance_z"] = dz });
-                    Add(second, "overlap", "confirmed_intersection", "confirmed_origin",
-                        "Two objects share an identical committed origin; static geometry intersection is confirmed "
-                        + "at that point even though BRF bounds cannot quantify full extent.",
-                        new() { ["related_object_id"] = first.Id, ["distance_xy"] = distance, ["distance_z"] = dz });
-                }
+                        distance, dz, "related_object_id", new());
                 else if (distance <= PossibleOverlapRadius && dz <= PossibleOverlapRadius)
-                {
-                    Add(first, "possible_overlap", "suspected_intersection", "suspected_proximity",
+                    AddPair(first, second, "possible_overlap", "suspected_intersection", "suspected_proximity",
                         "Committed origins are within the offline proximity radius; BRF model bounds are unavailable, "
                         + "so a static geometry intersection is suspected rather than confirmed.",
-                        new()
-                        {
-                            ["related_object_id"] = second.Id, ["distance_xy"] = distance, ["distance_z"] = dz,
-                            ["possible_overlap_radius_m"] = PossibleOverlapRadius
-                        });
-                    Add(second, "possible_overlap", "suspected_intersection", "suspected_proximity",
-                        "Committed origins are within the offline proximity radius; BRF model bounds are unavailable, "
-                        + "so a static geometry intersection is suspected rather than confirmed.",
-                        new()
-                        {
-                            ["related_object_id"] = first.Id, ["distance_xy"] = distance, ["distance_z"] = dz,
-                            ["possible_overlap_radius_m"] = PossibleOverlapRadius
-                        });
-                }
+                        distance, dz, "related_object_id",
+                        new() { ["possible_overlap_radius_m"] = PossibleOverlapRadius });
             }
         }
 
@@ -225,10 +218,7 @@ public static class RiskReport
             foreach (var obj in objects)
             {
                 if (obj.Kind == ObjectKind.Entry) continue;
-                var dx = obj.Position.X - entry.Position.X;
-                var dy = obj.Position.Y - entry.Position.Y;
-                var dz = Math.Abs(obj.Position.Z - entry.Position.Z);
-                var distance = Math.Sqrt(dx * dx + dy * dy);
+                var (_, _, dz, distance) = Delta(obj, entry);
 
                 if (distance <= SpawnOverlapRadius && dz <= SpawnOverlapRadius)
                     Add(obj, "spawn_overlap", "clearance", "suspected_spawn_area",
@@ -259,25 +249,30 @@ public static class RiskReport
         summary["suspected_intersections"] = suspected.Length;
 
         return new Result(scene.Revision, scene.ContentHash, true, AdvisoryScope,
-            ground.PreviewOnly, Codes, thresholds, sources, ground.TerrainCodeCompatibility,
+            ground.PreviewOnly, Codes, thresholds, sources, ground.DescribeCompatibility(),
             summary, ordered, confirmed, suspected);
     }
 
     private static Dictionary<string, object> Thresholds() => new()
     {
         ["advisory"] = true,
-        ["source"] = NotesSection,
+        ["source"] = NotesSection + " (water tolerance and slope limit), " + WaterNote
+            + " (water level estimate), and " + OfflineProxies + " (offline proximity and clearance proxies)",
         ["calibration"] = Calibration,
         ["water_tolerance_m"] = Threshold(WaterTolerance, "m", NotesSection + " (underwater tolerance)"),
         ["slope_limit_deg"] = Threshold(SlopeLimitDeg, "deg", NotesSection + " (steep ground limit)"),
-        ["water_level_m"] = Threshold(EstimatedWaterZ, "m",
+        ["water_level_m"] = Threshold(HeightProbe.EstimatedWaterZ, "m",
             WaterNote + " (macOS reference river surface estimate; scenes.txt water level is outside SCO state)"),
         ["possible_overlap_radius_m"] = Threshold(PossibleOverlapRadius, "m",
-            NotesSection + " (offline proximity proxy; BRF model bounds unavailable)"),
+            OfflineProxies + " (offline possible-overlap proximity proxy defined in RiskReport; "
+            + "not a documented Warband threshold; BRF model bounds unavailable)"),
         ["spawn_overlap_radius_m"] = Threshold(SpawnOverlapRadius, "m",
-            NotesSection + " (offline spawn/entry area proxy)"),
+            OfflineProxies + " (offline spawn/entry area proximity proxy defined in RiskReport; "
+            + "not a documented Warband threshold)"),
         ["entry_clearance_m"] = Threshold(EntryClearance, "m",
-            NotesSection + " (infantry passage width estimate)")
+            OfflineProxies + " (offline entry-clearance proxy in RiskReport using the 0.8 m infantry passage width "
+            + "estimate from the " + NotesSection + " navigation.validate table; used here only as an offline "
+            + "entry-clearance radius, not as a documented entry clearance)")
     };
 
     private static Dictionary<string, object> Threshold(double value, string unit, string source) => new()
@@ -286,20 +281,31 @@ public static class RiskReport
         ["source"] = source, ["calibration"] = Calibration
     };
 
-    private static Dictionary<string, object?> Describe(ProbeResult result)
+    private static (double Dx, double Dy, double Dz, double DistanceXy) Delta(SceneObject first, SceneObject second)
     {
-        var described = new Dictionary<string, object?>
+        var dx = first.Position.X - second.Position.X;
+        var dy = first.Position.Y - second.Position.Y;
+        var dz = Math.Abs(first.Position.Z - second.Position.Z);
+        return (dx, dy, dz, Math.Sqrt(dx * dx + dy * dy));
+    }
+
+    private static Dictionary<string, object?> PairEvidence(SceneObject other, double distance, double dz,
+        string otherKey, Dictionary<string, object?> extra)
+    {
+        var evidence = new Dictionary<string, object?>
         {
-            ["kind"] = result.Kind, ["available"] = result.Available,
-            ["preview_only"] = result.PreviewOnly, ["estimated"] = result.Estimated,
-            ["status"] = result.Status, ["source"] = result.Source,
-            ["missing_source"] = result.MissingSource, ["reason"] = result.Reason
+            [otherKey] = other.Id, ["distance_xy"] = distance, ["distance_z"] = dz
         };
-        if (result.Height is double height) described["height"] = height;
-        if (result.Bounds is not null) described["bounds"] = result.Bounds;
-        if (result.Face is int face) described["face"] = face;
-        if (result.FaceCandidates is not null) described["face_candidates"] = result.FaceCandidates;
-        return described;
+        foreach (var (key, value) in extra) evidence[key] = value;
+        return evidence;
+    }
+
+    private static ProbeBounds? UnionBounds(ProbeBounds? first, ProbeBounds? second)
+    {
+        if (first is null) return second;
+        if (second is null) return first;
+        return new ProbeBounds(Math.Min(first.MinX, second.MinX), Math.Min(first.MinY, second.MinY),
+            Math.Max(first.MaxX, second.MaxX), Math.Max(first.MaxY, second.MaxY));
     }
 
     private static ProbeBounds? MeshBounds(AiMeshGeometry? mesh)

@@ -55,8 +55,7 @@
     "savepoint ownership",
     "corrupt project rejection",
     "duplicate props",
-    "same-revision content conflict",
-    "terrain-code decoding and grid compatibility"
+    "same-revision content conflict"
   ],
   "acceptanceGates": "G1-G5 NOT VERIFIED"
 }

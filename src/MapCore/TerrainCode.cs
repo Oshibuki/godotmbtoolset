@@ -18,7 +18,7 @@ public sealed record TerrainCodeGrid(
     int PhysicalX, int PhysicalY);
 
 public sealed record TerrainCodeCompatibility(
-    TerrainSummary? ScoGroundGrid, bool GridsAgree, string StepAgreement,
+    string Code, TerrainSummary? ScoGroundGrid, bool GridsAgree, string StepAgreement,
     bool PreviewOnly, string Reason);
 
 public sealed record TerrainCodeDecode(
@@ -73,8 +73,9 @@ public static class TerrainCode
         var grid = new TerrainCodeGrid(step, samplesX, samplesY, SamplingMin, SamplingMax,
             (samplesX - 1) * step, (samplesY - 1) * step);
 
-        var compatibility = Compatibility(scoGroundGrid, samplesX, samplesY);
-        return new TerrainCodeDecode("0x" + hex, words, fields, grid, compatibility);
+        var normalizedCode = "0x" + hex;
+        var compatibility = Compatibility(normalizedCode, scoGroundGrid, samplesX, samplesY);
+        return new TerrainCodeDecode(normalizedCode, words, fields, grid, compatibility);
     }
 
     private static string Normalize(string code)
@@ -89,15 +90,16 @@ public static class TerrainCode
     private static int SampleCount(int size, int step) =>
         Math.Clamp(size / step, SamplingMin, SamplingMax) + 1;
 
-    private static TerrainCodeCompatibility Compatibility(TerrainSummary? ground, int samplesX, int samplesY)
+    private static TerrainCodeCompatibility Compatibility(string code, TerrainSummary? ground,
+        int samplesX, int samplesY)
     {
         if (ground is null)
-            return new(null, false, "missing_ground_grid", true,
+            return new(code, null, false, "missing_ground_grid", true,
                 "Committed SCO has no ground grid; terrain-code grid agreement cannot be established.");
         if (ground.Width == (uint)samplesX && ground.Height == (uint)samplesY)
-            return new(ground, true, "unverified", false,
+            return new(code, ground, true, "unverified", false,
                 "Decoded grid dimensions match the committed SCO ground grid; the SCO ground section does not record a step, so step agreement remains unverified.");
-        return new(ground, false, "unverified", true,
+        return new(code, ground, false, "unverified", true,
             "Decoded grid dimensions disagree with the committed SCO ground grid; the terrain-code surface is preview-only.");
     }
 }

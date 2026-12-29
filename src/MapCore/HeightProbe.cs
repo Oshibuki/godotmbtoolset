@@ -1,4 +1,4 @@
-using System.Buffers.Binary;
+using ProbeTerrainCompatibility = GodotMBToolset.MapCore.TerrainCodeCompatibility;
 
 namespace GodotMBToolset.MapCore;
 
@@ -12,19 +12,42 @@ public sealed record SceneGeometry(
     float[]? GroundElevation, uint GroundWidth, uint GroundHeight, AiMeshGeometry? AiMesh);
 
 public sealed record ProbeRequest(
-    double X, double Y, ProbeSurface Surface, string? TerrainCode = null,
-    int? Face = null, uint? ModelNativeId = null, bool Interior = false, double? NearZ = null);
+    double X, double Y, ProbeSurface Surface, string? TerrainCode = null, int? Face = null);
 
 public sealed record ProbeBounds(int MinX, int MinY, int MaxX, int MaxY);
 public sealed record ProbeFaceCandidate(int Face, double Height);
-public sealed record ProbeTerrainCompatibility(
-    string Code, bool GridsAgree, string StepAgreement, bool PreviewOnly, string Reason);
 
 public sealed record ProbeResult(
     string Kind, bool Available, bool PreviewOnly, bool Estimated, string Status,
     double? Height, string? Source, string? MissingSource, string Reason,
     string? Sampling, ProbeBounds? Bounds, int? Face, ProbeFaceCandidate[]? FaceCandidates,
-    ProbeTerrainCompatibility? TerrainCodeCompatibility);
+    ProbeTerrainCompatibility? TerrainCodeCompatibility)
+{
+    public Dictionary<string, object?> Describe()
+    {
+        var described = new Dictionary<string, object?>
+        {
+            ["kind"] = Kind, ["available"] = Available, ["preview_only"] = PreviewOnly,
+            ["estimated"] = Estimated, ["status"] = Status, ["source"] = Source,
+            ["missing_source"] = MissingSource, ["reason"] = Reason, ["sampling"] = Sampling
+        };
+        if (Height is double height) described["height"] = height;
+        if (Bounds is not null) described["bounds"] = Bounds;
+        if (Face is int face) described["face"] = face;
+        if (FaceCandidates is not null) described["face_candidates"] = FaceCandidates;
+        return described;
+    }
+
+    public Dictionary<string, object?>? DescribeCompatibility() =>
+        TerrainCodeCompatibility is { } compatibility
+            ? new()
+            {
+                ["code"] = compatibility.Code, ["grids_agree"] = compatibility.GridsAgree,
+                ["step_agreement"] = compatibility.StepAgreement,
+                ["preview_only"] = compatibility.PreviewOnly, ["reason"] = compatibility.Reason
+            }
+            : null;
+}
 
 // Side-effect-free surface probing over the committed SCO geometry.
 // Shared by the MCP read tools and the offline risk report so an unknown or
@@ -33,7 +56,7 @@ public static class HeightProbe
 {
     // Offline estimate from warband-map-making-notes.md section 5 (macOS reference
     // observation); unconfirmed on Windows/WSE2, never a game fact.
-    private const double EstimatedWaterZ = -0.30;
+    public const double EstimatedWaterZ = -0.30;
     private const double BarycentricTolerance = 1e-6;
 
     public static ProbeResult Probe(SceneSnapshot scene, SceneGeometry geometry, ProbeRequest request)
@@ -42,9 +65,7 @@ public static class HeightProbe
         if (request.TerrainCode is not null)
         {
             var decoded = TerrainCode.Decode(request.TerrainCode, scene.Terrain);
-            compatibility = new(decoded.Code, decoded.Compatibility.GridsAgree,
-                decoded.Compatibility.StepAgreement, decoded.Compatibility.PreviewOnly,
-                decoded.Compatibility.Reason);
+            compatibility = decoded.Compatibility;
         }
 
         return request.Surface switch
@@ -52,7 +73,7 @@ public static class HeightProbe
             ProbeSurface.Ground => Ground(scene, geometry, request, compatibility),
             ProbeSurface.Water => Water(compatibility),
             ProbeSurface.Nav => Nav(geometry, request, compatibility),
-            ProbeSurface.Model => Model(request, compatibility),
+            ProbeSurface.Model => Model(compatibility),
             _ => throw new ArgumentOutOfRangeException(nameof(request))
         };
     }
@@ -185,7 +206,7 @@ public static class HeightProbe
         return null;
     }
 
-    private static ProbeResult Model(ProbeRequest request, ProbeTerrainCompatibility? compatibility) =>
+    private static ProbeResult Model(ProbeTerrainCompatibility? compatibility) =>
         Unavailable("model", "missing_bounds", missingSource: "brf_model_bounds",
             reason: "Committed SCO state records resource names and native IDs only; BRF model bounding boxes "
                 + "and model faces are outside this state. No zero height is substituted.",
