@@ -47,6 +47,10 @@ appears, the symlink is missing — recreate it with
 - `DirAccess.make_dir()` and `DirAccess.dir_exists()` are **instance** methods, not
   static. Use `var da := DirAccess.open(parent)` then `da.make_dir(name)`.
 - `JSON.stringify(data, "", 2)` — the indent argument must be a `String`, not `null`.
+- `OS.execute(executable, args, blocking)` returns `int` (exit code), not an object;
+  there is no `.exit_code`. The `args` parameter is `PackedStringArray`, and the
+  blocking flag is the third argument. To capture output, redirect to a file and
+  read it with `FileAccess`.
 - Godot 4.5 rejects mixed tab/space indentation and `:=` type-inference in
   some contexts; the `check.sh --fast` GDScript parse step catches these.
 
@@ -56,6 +60,12 @@ MapCore's `SceneModel.Apply` only supports **Prop position moves** — object
 add/remove (duplicate/delete) requires extending `ScoFormat` with object
 insertion/removal, which is a deeper format change. See `todo.md` for the
 blocked item.
+
+### Smoke test batch size
+
+GUI smoke tests (`ui_smoke.gd`) must use **small batches** (1-3 objects).
+Serial commit of 200+ objects exceeds the 150s xvfb acceptance timeout. Use
+a single named object for AI/batch smoke assertions.
 
 ## Project direction
 
