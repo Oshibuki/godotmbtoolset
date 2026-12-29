@@ -10,6 +10,10 @@ internal static class Tools
     private static readonly Tool[] Catalog =
     [
         new("read", "Read committed objects, stable IDs, native positions and the session ID.", [], []),
+        new("inspect", "Read committed scene objects and stable IDs without session ownership.",
+            [], ["expected_revision", "object_id"]),
+        new("catalog", "Read the resource catalog of referenced kinds and modules without session ownership.",
+            [], ["expected_revision"]),
         new("preview", "Preview one absolute prop move. Replaces this session's previous preview.",
             ["session_id", "expected_revision", "object_id", "position"], []),
         new("commit", "Commit this session's current preview.",
@@ -47,6 +51,12 @@ internal static class Tools
         },
         _ => new { type = "string", format = "uuid" }
     };
+
+    public static long? OptionalRevision(this JsonElement args)
+    {
+        if (!args.TryGetProperty("expected_revision", out _)) return null;
+        return args.Revision();
+    }
 
     public static void CheckArguments(string name, JsonElement args)
     {

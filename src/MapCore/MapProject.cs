@@ -22,6 +22,7 @@ public sealed class MapProject
     public static MapProject Open(string directory) => new(directory);
 
     public SceneSnapshot Read() => Load().Scene;
+    public SceneSnapshot Read(long expectedRevision) => Load(expectedRevision).Scene;
     public ImmutableArray<JournalEntry> ReadJournal() => Load().Journal.Entries;
     public SceneValidation Validate(long expectedRevision) => Load(expectedRevision).Scene.Validation;
     public byte[] Serialize(long expectedRevision) => Model.Serialize(Load(expectedRevision).Scene);

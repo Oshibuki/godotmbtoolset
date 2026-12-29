@@ -24,16 +24,7 @@ internal sealed class SceneSession(MapProject project, string directory, FileStr
 
     public object Call(string name, JsonElement args)
     {
-        if (name == "read")
-        {
-            var scene = project.Read();
-            return new
-            {
-                session_id = owner, scene.Revision, scene.ContentHash, scene.ScoVersion,
-                scene.Terrain, scene.AiMesh, scene.Validation,
-                objects = scene.Objects.Select(o => new { o.Id, kind = o.Kind.ToString(), o.Position })
-            };
-        }
+        if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project, owner);
 
         var revision = args.Revision();
         if (name == "validate")

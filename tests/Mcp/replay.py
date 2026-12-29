@@ -30,6 +30,42 @@ def first(scene, kind="Prop"):
     return next(obj for obj in scene["objects"] if obj["kind"] == kind)
 
 
+def check_read_seam(server, scene, before):
+    read = server.call("read")
+    inspect = server.call("inspect")
+    assert inspect["revision"] == scene["revision"] and inspect["content_hash"] == scene["content_hash"]
+    assert "session_id" not in inspect and inspect["object_count"] == len(scene["objects"])
+    assert [(o["id"], o["kind"], o["position"]) for o in inspect["objects"]] == [
+        (o["id"], o["kind"], o["position"]) for o in read["objects"]
+    ]
+    detail = server.call("inspect", object_id=first(scene)["id"])
+    assert detail["object_count"] == len(scene["objects"]) and len(detail["objects"]) == 1
+    assert detail["objects"][0]["id"] == first(scene)["id"] and detail["objects"][0]["kind"] == "Prop"
+    assert detail["objects"][0]["position"] == first(scene)["position"]
+    assert len(detail["objects"][0]["rotation"]) == 9 and len(detail["objects"][0]["scale"]) == 3
+    catalog = server.call("catalog")
+    assert catalog["revision"] == scene["revision"] and catalog["content_hash"] == scene["content_hash"]
+    assert "session_id" not in catalog and catalog["advisory"] is True
+    assert catalog["kinds"] == {"Entry": 89, "Plant": 323, "Prop": 212}
+    assert len(catalog["resources"]) == 71 and catalog["modules"] == []
+    assert catalog["module_source"]["status"] == "missing_source"
+    server.call("inspect", path="outside", error=-32602)
+    server.call("inspect", object_id="../outside", error=-32602)
+    server.call("catalog", path="outside", error=-32602)
+    server.call("inspect", expected_revision=-1, error=-32602)
+    server.call("catalog", expected_revision="0", error=-32602)
+    server.line('{"jsonrpc":"2.0","id":"dup-inspect","method":"tools/call",'
+                '"params":{"name":"inspect","arguments":{"object_id":"' + str(first(scene)["id"]) +
+                '","object_id":"' + str(first(scene)["id"]) + '"}}}')
+    assert server.receive("dup-inspect")["error"]["code"] == -32602
+    assert server.call("inspect", object_id=str(uuid.uuid4()), error="unknown_object") == {"code": "unknown_object"}
+    assert server.call("inspect", expected_revision=scene["revision"] + 1, error="stale_revision")["actual_revision"] == scene["revision"]
+    assert server.call("catalog", expected_revision=scene["revision"] + 1, error="stale_revision")["actual_revision"] == scene["revision"]
+    assert server.call("inspect", expected_revision=scene["revision"])["content_hash"] == scene["content_hash"]
+    assert server.call("catalog", expected_revision=scene["revision"])["content_hash"] == scene["content_hash"]
+    assert snapshot() == before
+
+
 def checked_protocol(server):
     server.line("{")
     assert server.receive(None)["error"]["code"] == -32700
@@ -59,6 +95,7 @@ def interrupt_commit():
     with Client(PROJECT, SOURCE) as server:
         scene = checked_protocol(server)
         before = snapshot()
+        check_read_seam(server, scene, before)
         assert scene["revision"] == 0 and len(scene["objects"]) == 624
         assert len({uuid.UUID(obj["id"]) for obj in scene["objects"]}) == 624
         assert server.call("read") == scene
@@ -280,6 +317,8 @@ def main():
         moved = expected_move(source, 0.125)
         assert digest(moved) == MOVED_HASH
         report = check_export(server, one, moved)
+        check_read_seam(server, server.call("read"), snapshot())
+        assert server.verify(report) == report
         again = check_export(server, one, moved)
         assert report["run_id"] != again["run_id"] and server.verify(report) == report
         check_tampering(server, again, source)
@@ -347,6 +386,7 @@ def main():
         "restoredSha256": restored["staged_sha256"],
         "verified": [
             "stdio handshake and tool allowlist", "side-effect-free reads and previews",
+            "session-free read seam, scene inspection and resource catalog",
             "exclusive process owner", "session and preview ownership", "stale revision rejection",
             "interrupted journal publication", "persistent LIFO undo", "unknown-byte export block",
             "fresh staging and failed write cleanup", "disk parse, structure, hash and manifest failures",

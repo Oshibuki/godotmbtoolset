@@ -167,3 +167,11 @@ the next specification.
 - [ ] Verify the staged export that Warband will load and carry its identity into the runtime record.
 - [ ] Load the verified export in Warband for G2.
 - [ ] Verify that both teams spawn in Battle on the exported map for G3.
+
+## S1 read-only spatial capabilities
+
+- [x] Establish one shared read-only MCP dispatch seam with scene inspection and resource catalog (#24).
+- [ ] Decode a Terrain code and report grid compatibility (#25).
+- [ ] Probe ground, water, nav, and model surfaces with availability and missing-source reporting (#26).
+- [ ] Emit an offline advisory Risk finding report (#27).
+- [ ] Replay the read-only tool set over all 20 Native scenes with tamper-negative evidence (#28).

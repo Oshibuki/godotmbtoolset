@@ -83,12 +83,20 @@ class Client:
         self.rpc("tools/list", error=-32002)
         self.send("notifications/initialized", {})
         tools = self.rpc("tools/list")["tools"]
-        assert sorted(t["name"] for t in tools) == ["commit", "export", "preview", "read", "undo", "validate"]
+        assert sorted(t["name"] for t in tools) == [
+            "catalog", "commit", "export", "inspect", "preview", "read", "undo", "validate"
+        ]
         for tool in tools:
             schema = tool["inputSchema"]
             assert schema["type"] == "object" and not schema["additionalProperties"]
             if tool["name"] in ("preview", "commit", "undo", "export"):
                 assert {"expected_revision", "session_id"} <= set(schema["required"])
+            if tool["name"] in ("read", "inspect", "catalog"):
+                assert not schema["required"]
+            if tool["name"] == "inspect":
+                assert set(schema["properties"]) == {"expected_revision", "object_id"}
+            if tool["name"] == "catalog":
+                assert set(schema["properties"]) == {"expected_revision"}
         scene = self.call("read")
         self.owner = scene["session_id"]
         uuid.UUID(self.owner)

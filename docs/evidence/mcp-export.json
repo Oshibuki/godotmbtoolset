@@ -62,6 +62,7 @@
   "verified": [
     "stdio handshake and tool allowlist",
     "side-effect-free reads and previews",
+    "session-free read seam, scene inspection and resource catalog",
     "exclusive process owner",
     "session and preview ownership",
     "stale revision rejection",

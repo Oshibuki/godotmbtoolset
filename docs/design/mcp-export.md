@@ -1,6 +1,6 @@
 # Headless MCP and staging export
 
-Issue #12 exposes six tools over one JSON-RPC 2.0 stdio connection.
+Issue #12 and issue #24 expose eight tools over one JSON-RPC 2.0 stdio connection.
 [MapProject](map-core.md) owns the scene, journal, validation, and SCO bytes.
 This host runs in explicit headless mode. It has no Godot connection or
 community tools.
@@ -50,11 +50,21 @@ fields, and paths. Tool arguments never choose the project, source, or destinati
 | Tool | Required arguments | Result |
 | --- | --- | --- |
 | `read` | None | Session ID, revision, content hash, SCO version, terrain, AI mesh, validation, and objects with stable IDs, kinds, and native positions. |
+| `inspect` | None | Committed objects with stable IDs, kinds, native IDs, resource names, entry numbers, and native positions. An optional `object_id` returns the full rotation and scale of that one object; an optional `expected_revision` rejects a stale read. |
+| `catalog` | None | Advisory resource catalog of referenced kind counts, resource names, and native IDs, plus an explicit `missing_source` status for module references outside committed SCO state. An optional `expected_revision` rejects a stale read. |
 | `preview` | `session_id`, `expected_revision`, `object_id`, `position` | A new `preview_id`, base revision, candidate content hash, prop position, and validation. A successful preview replaces the previous preview. |
 | `commit` | `session_id`, `expected_revision`, `preview_id` | The new committed revision, content hash, and validation. |
 | `undo` | `session_id`, `expected_revision` | The previous content and hash at a new revision. Undo consumes the latest remaining commit and expires any preview. |
 | `validate` | `expected_revision` | Current content hash and validation. An optional `run_id` requests a fresh disk check of that run against the current revision. |
 | `export` | `session_id`, `expected_revision` | A new run ID and verified report for committed content. Pending edits stay private. |
+
+`read`, `inspect`, and `catalog` share one side-effect-free dispatch seam in the
+C# map core. They require no session ownership and leave canonical state, the
+journal, savepoints, previews, staged exports, and any MOD untouched. Each
+response carries the committed revision and content hash. A purely
+observational call needs no `expected_revision`; supplying one enforces the
+same stale-revision check as mutations. An unknown `object_id` returns
+`unknown_object`.
 
 Copy `session_id` and `revision` from `read`. Choose the `id` of an object with
 `kind` equal to `Prop`. Set `position` to an absolute object with numeric
@@ -75,7 +85,7 @@ project and read the committed revision before retrying.
 
 Invalid requests receive JSON-RPC errors. Domain failures return
 `isError: true` and a machine-readable `code`. Examples include `not_owner`,
-`unknown_preview`, `stale_preview`, `stale_revision`, `invalid_position`, `export_blocked`,
+`unknown_preview`, `unknown_object`, `stale_preview`, `stale_revision`, `invalid_position`, `export_blocked`,
 `staged_parse_failed`, `invalid_data`, and `io_error`. A stale revision includes
 the requested and actual revisions. Failures carry no gate result.
 
