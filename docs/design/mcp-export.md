@@ -59,7 +59,7 @@ scene or raw SCO bytes into the agent context.
 | Tool | Required arguments | Result |
 | --- | --- | --- |
 | `read` | None | Session ID, revision, content hash, SCO version, terrain, AI mesh, validation, `object_count`, and `kind_counts`. No `objects` field is returned. |
-| `read_objects` | None | A bounded page of objects with stable IDs, kinds, and native positions, plus revision, content hash, filtered total, paging state, and `next_offset`. |
+| `read_objects` | None | A bounded page of objects with stable IDs, kinds, and native positions, plus revision, content hash, filtered total, paging state, and `next_offset`. Optional filters: `kind`, `region`, `object_ids`, `name`, `id_prefix`, `entry_no`, `menu_entry_no`. |
 | `read_delta` | `since_revision` | Current revision metadata and a bounded page of current-state object upserts folded from `(since_revision, revision]`, plus an empty `deleted_object_ids` list. |
 | `terrain` | None | Revision/content-hash identity, availability `status`/`diagnostic`, grid dimensions, layer metadata, elevation summary, and a bounded page of terrain cells (`elevation`, `leveling`, material layer weights), with paging state. Missing or incompatible terrain returns an explicit status, not fabricated data. |
 | `resources` | `object_ids` | Revision/content-hash identity, read-only module status, and bounded resolution metadata for 1–200 object IDs: name, rotation, scale, resolved mesh group or machine-readable diagnostic. |
@@ -73,7 +73,8 @@ scene or raw SCO bytes into the agent context.
 ### Bounded object pages
 
 `read_objects` accepts optional `limit`, `offset`, `expected_revision`, `kind`,
-`region`, and `object_ids`. The default limit is 100; valid limits are 1–200.
+`region`, `object_ids`, `name`, `id_prefix`, `entry_no`, and `menu_entry_no`.
+The default limit is 100; valid limits are 1–200.
 Offset defaults to zero and must be nonnegative. Results follow MapCore source
 record order. `total` counts all records after filtering, not just the returned
 page. `has_more` reports whether another page exists, and `next_offset` is the

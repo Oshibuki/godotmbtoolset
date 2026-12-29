@@ -101,11 +101,21 @@ internal sealed class SceneSession(MapProject project, string directory, FileStr
         var kind = args.Kind();
         var region = args.Region();
         var ids = args.ObjectIds();
+        var nameQuery = args.NameQuery();
+        var idPrefix = args.IdPrefix();
+        var entryNo = args.OptionalUInt32("entry_no");
+        var menuEntryNo = args.OptionalUInt32("menu_entry_no");
         var (scene, _) = ReadCommitted();
         CheckExpected(scene, expected);
 
         IEnumerable<SceneObject> query = scene.Objects;
         if (kind is { } selectedKind) query = query.Where(o => o.Kind == selectedKind);
+        if (nameQuery is not null)
+            query = query.Where(o => o.Name.Contains(nameQuery, StringComparison.OrdinalIgnoreCase));
+        if (idPrefix is not null)
+            query = query.Where(o => o.Id.ToString("D").StartsWith(idPrefix, StringComparison.OrdinalIgnoreCase));
+        if (entryNo is { } expectedEntry) query = query.Where(o => o.EntryNo == expectedEntry);
+        if (menuEntryNo is { } expectedMenu) query = query.Where(o => o.MenuEntryNo == expectedMenu);
         if (region is { } bounds)
             query = query.Where(o =>
                 o.Position.X >= bounds.Min.X && o.Position.X <= bounds.Max.X &&
@@ -192,6 +202,7 @@ internal sealed class SceneSession(MapProject project, string directory, FileStr
             items.Add(new
             {
                 id = obj.Id, kind = obj.Kind.ToString(), name = obj.Name,
+                entry_no = obj.EntryNo, menu_entry_no = obj.MenuEntryNo,
                 rotation = obj.Rotation, scale = obj.Scale, status, mesh_group = group,
                 submesh_count = submeshCount,
                 diagnostic_code = diagnostic?.Code, diagnostic = diagnostic?.Message,

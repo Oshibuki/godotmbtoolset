@@ -18,6 +18,7 @@ SOURCE_HASH = "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f"
 MOVED_HASH = "9c7ace09a82a8dc5d3ee5d31424d40ccba84d614701288dd7586b3bd647e31d7"
 GATES = {"G1": "PASS", **{f"G{i}": "NOT VERIFIED" for i in range(2, 6)}}
 RESOURCE_EVIDENCE = {}
+SEARCH_EVIDENCE = {}
 
 
 def digest(data):
@@ -332,6 +333,77 @@ def check_read_tools(server, scene):
                  '"max":{"x":1e400,"y":0,"z":0}}}')
     server.call("read_objects", unknown=True, error=-32602)
 
+    named = server.call("read_objects", name="destroy_castle_b", limit=200)
+    assert named["total"] == 7 and len(named["objects"]) == 7
+    first_named = named["objects"][0]
+    upper = server.call("read_objects", name="DESTROY_CASTLE_B", limit=200)
+    assert upper["total"] == 7 and upper["objects"] == named["objects"]
+    tree_matches = server.call("read_objects", name="tree_14", limit=200)
+    assert tree_matches["total"] == 5 and len(tree_matches["objects"]) == 5
+    combined_name_kind = server.call("read_objects", name="destroy_castle_b", kind="Prop", limit=200)
+    assert combined_name_kind["total"] == 7 and combined_name_kind["objects"] == named["objects"]
+    empty_name = server.call("read_objects", name="no_such_asset_name")
+    assert empty_name["total"] == 0 and empty_name["objects"] == [] and empty_name["next_offset"] is None
+    named_plant = server.call("read_objects", name="destroy_castle_b", kind="Plant")
+    assert named_plant["total"] == 0 and named_plant["objects"] == []
+    prefix = objects[10]["id"][:8]
+    by_prefix = server.call("read_objects", id_prefix=prefix, limit=200)
+    assert any(obj["id"] == objects[10]["id"] for obj in by_prefix["objects"])
+    assert all(obj["id"].lower().startswith(prefix.lower()) for obj in by_prefix["objects"])
+    assert by_prefix["total"] >= 1
+    combined_prefix_kind = server.call("read_objects", id_prefix=prefix, kind=objects[10]["kind"], limit=200)
+    assert all(obj["id"].lower().startswith(prefix.lower()) and obj["kind"] == objects[10]["kind"]
+               for obj in combined_prefix_kind["objects"])
+    entry_one = server.call("read_objects", entry_no=1, limit=200)
+    assert entry_one["total"] == 56 and len(entry_one["objects"]) == 56
+    entry_zero = server.call("read_objects", entry_no=0, limit=200)
+    assert entry_zero["total"] == 463 and len(entry_zero["objects"]) == 200
+    kind_entry_one = server.call("read_objects", kind="Entry", entry_no=1)
+    assert kind_entry_one["total"] == 1 and len(kind_entry_one["objects"]) == 1
+    kind_entry_zero = server.call("read_objects", kind="Entry", entry_no=0)
+    assert kind_entry_zero["total"] == 2 and len(kind_entry_zero["objects"]) == 2
+    menu_zero = server.call("read_objects", menu_entry_no=0, limit=200)
+    assert menu_zero["total"] == 624 and len(menu_zero["objects"]) == 200
+    menu_one = server.call("read_objects", menu_entry_no=1)
+    assert menu_one["total"] == 0 and menu_one["objects"] == []
+    named_point = first_named["position"]
+    named_region = {"min": named_point, "max": named_point}
+    named_region_result = server.call("read_objects", name="destroy_castle_b", kind="Prop", region=named_region)
+    assert first_named in named_region_result["objects"]
+    assert all(obj["id"] in {item["id"] for item in named["objects"]}
+               for obj in named_region_result["objects"])
+    paged = server.call("read_objects", name="big_bush", limit=2)
+    assert paged["total"] == 103 and len(paged["objects"]) == 2
+    assert paged["has_more"] and paged["next_offset"] == 2
+    last_page = server.call("read_objects", name="big_bush", limit=2, offset=102, expected_revision=0)
+    assert last_page["total"] == 103 and len(last_page["objects"]) == 1
+    assert not last_page["has_more"] and last_page["next_offset"] is None
+    past_end = server.call("read_objects", name="big_bush", limit=2, offset=104, expected_revision=0)
+    assert past_end["total"] == 103 and past_end["objects"] == []
+    server.call("read_objects", name="big_bush", limit=2, offset=2, error=-32602)
+    for bad_name in ("", "   ", "a" * 129, 1, None, ["x"]):
+        server.call("read_objects", name=bad_name, error=-32602)
+    for bad_prefix in ("", "xyz", "z" * 10, "a" * 37, 1, None, ["a"]):
+        server.call("read_objects", id_prefix=bad_prefix, error=-32602)
+    for field in ("entry_no", "menu_entry_no"):
+        for bad_value in (-1, 1.5, "1", None, 4294967296, True):
+            server.call("read_objects", **{field: bad_value}, error=-32602)
+    invalid_json(server, "read_objects", '{"name":"a","name":"b"}')
+    SEARCH_EVIDENCE.update({
+        "nameMatchTotal": named["total"],
+        "nameCaseInsensitive": upper["objects"] == named["objects"],
+        "tree14Total": tree_matches["total"],
+        "emptyNameTotal": empty_name["total"],
+        "idPrefixMatched": by_prefix["total"],
+        "entryNoOneTotal": entry_one["total"],
+        "entryNoZeroTotal": entry_zero["total"],
+        "kindEntryEntryNoOneTotal": kind_entry_one["total"],
+        "menuEntryNoZeroTotal": menu_zero["total"],
+        "bigBushTotal": paged["total"],
+        "lastPageCount": len(last_page["objects"]),
+        "pastEndEmpty": past_end["objects"] == [],
+    })
+
     check_delta(server, 0, scene, [])
     server.call("read_delta", error=-32602)
     for since in (-1, 0.5, "0", None):
@@ -375,8 +447,8 @@ def check_resources(server, scene, objects):
     entry_item = by_id[entry["id"]]
     for item in page["objects"]:
         assert set(item) == {
-            "id", "kind", "name", "rotation", "scale", "status", "mesh_group",
-            "submesh_count", "diagnostic_code", "diagnostic"
+            "id", "kind", "name", "entry_no", "menu_entry_no", "rotation", "scale", "status",
+            "mesh_group", "submesh_count", "diagnostic_code", "diagnostic"
         }
         assert isinstance(item["name"], str) and len(item["rotation"]) == 9 and len(item["scale"]) == 3
     assert prop_item["status"] == "resolved"
@@ -776,12 +848,14 @@ def main():
             "missingFixtureStatus": "missing", "incompatibleFixtureStatus": "incompatible"
         },
         "resourceRead": RESOURCE_EVIDENCE,
+        "searchRead": SEARCH_EVIDENCE,
         "verified": [
             "stdio handshake and eleven-tool allowlist", "side-effect-free reads and previews",
             "bounded summary and stable filtered object pages", "revision-keyed collapsed deltas and undo",
             "bounded revision-keyed terrain pages with real elevation and surface layers",
             "missing and incompatible terrain diagnostics without fabricated geometry",
             "bounded revision-keyed BRF resource resolution and real mesh/texture reads with diagnostics",
+            "bounded name, stable-ID-prefix, kind, EntryNo/MenuEntryNo and region filters with paging boundaries",
             "exclusive process owner", "session and preview ownership", "stale revision rejection",
             "interrupted journal publication", "persistent LIFO undo", "unknown-byte export block",
             "fresh staging and failed write cleanup", "disk parse, structure, hash and manifest failures",

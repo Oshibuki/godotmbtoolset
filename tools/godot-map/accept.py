@@ -13,6 +13,7 @@ import json
 import math
 import os
 import secrets
+import signal
 import struct
 import subprocess
 import sys
@@ -118,7 +119,7 @@ def run_backend(repo, backend, source, sdk, mcp_dll, project, command, *extra, e
         "--project", str(project), "--mcp-dll", str(mcp_dll), "--sdk", str(sdk), "--source", str(source),
         command, *map(str, extra),
     ]
-    result = subprocess.run(command_line, text=True, capture_output=True, timeout=timeout)
+    result = run_bounded(command_line, timeout=timeout)
     lines = [line for line in result.stdout.splitlines() if line.strip()]
     require(len(lines) == 1, f"backend {command} did not emit exactly one JSON object; stderr={result.stderr[-500:]!r}")
     try:
@@ -540,6 +541,58 @@ def png_metadata_and_stats(path):
     }
 
 
+
+def run_bounded(command, *, timeout, env=None):
+    """Run one process group with a hard timeout and no orphan Xvfb/Godot children."""
+    process = subprocess.Popen(
+        command, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        env=env, start_new_session=True,
+    )
+    try:
+        stdout, stderr = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        try:
+            stdout, stderr = process.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            stdout, stderr = "", ""
+        raise AcceptanceError(
+            f"command timed out after {timeout} seconds: {command[0]} {command[1] if len(command) > 1 else ''}"
+            f"\nSTDOUT tail:\n{stdout[-1000:]}\nSTDERR tail:\n{stderr[-2000:]}"
+        )
+    return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
+
+
+def godot_script_environment(sdk):
+    environment = os.environ.copy()
+    environment.update({
+        "LIBGL_ALWAYS_SOFTWARE": "1",
+        "DOTNET_ROOT": str(sdk),
+        "PATH": str(sdk) + os.pathsep + environment.get("PATH", ""),
+        "DOTNET_NOLOGO": "1",
+        "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
+    })
+    return environment
+
+
+def check_godot_scripts(godot, sdk, project_dir):
+    """Fail in seconds on GDScript parse errors before launching the full Xvfb acceptance."""
+    environment = godot_script_environment(sdk)
+    for script in ("main.gd", "ui_smoke.gd"):
+        command = [
+            str(godot), "--headless", "--path", str(project_dir),
+            "--check-only", "--script", f"res://{script}",
+        ]
+        result = run_bounded(command, timeout=30, env=environment)
+        if result.returncode != 0 or "SCRIPT ERROR" in (result.stdout + result.stderr):
+            raise AcceptanceError(
+                f"Godot script {script} failed parse preflight (exit {result.returncode})\n"
+                f"STDOUT tail:\n{result.stdout[-1000:]}\nSTDERR tail:\n{result.stderr[-2000:]}"
+            )
+
 def capture_gui(repo, source, sdk, godot, mcp_dll, backend, project_b, snapshot_b, evidence_png, work_dir):
     snapshot_file = work_dir / f"accept-gui-{secrets.token_hex(4)}.json"
     write_json(snapshot_file, {"ok": True, "snapshot": snapshot_b})
@@ -562,7 +615,7 @@ def capture_gui(repo, source, sdk, godot, mcp_dll, backend, project_b, snapshot_
     environment["PATH"] = str(sdk) + os.pathsep + environment.get("PATH", "")
     environment["DOTNET_NOLOGO"] = "1"
     environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1"
-    result = subprocess.run(command, text=True, capture_output=True, timeout=150, env=environment)
+    result = run_bounded(command, timeout=150, env=environment)
     if result.returncode != 0:
         raise AcceptanceError(
             f"Godot GUI capture exited {result.returncode}\nSTDOUT tail:\n{result.stdout[-2000:]}\n"
@@ -720,7 +773,7 @@ def smoke_gui(repo, source, sdk, godot, mcp_dll, backend, project_c, snapshot_c,
         "PATH": str(sdk) + os.pathsep + environment.get("PATH", ""),
         "DOTNET_NOLOGO": "1", "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
     })
-    result = subprocess.run(command, text=True, capture_output=True, timeout=150, env=environment)
+    result = run_bounded(command, timeout=150, env=environment)
     if result.returncode != 0:
         raise AcceptanceError(
             f"Godot GUI interaction smoke exited {result.returncode}\nSTDOUT tail:\n{result.stdout[-2000:]}\n"
@@ -737,6 +790,12 @@ def smoke_gui(repo, source, sdk, godot, mcp_dll, backend, project_c, snapshot_c,
         "commit_moved_by_five", "export_validated", "focus_moved_center", "overview_center",
         "undo_hash_restored", "undo_position_restored", "no_undo_kept_revision",
         "quick_minus_hash_restored", "terrain_available", "terrain_mesh_present",
+        "search_name_total", "search_summary_has_total", "search_combined_prop",
+        "search_combined_empty", "search_combined_region", "search_empty", "search_empty_label",
+        "search_pagination_first", "search_pagination_next", "search_pagination_last",
+        "search_pagination_label", "search_pagination_prev", "search_status_entry_filter",
+        "search_select_first", "search_select_list_row", "search_select_focus",
+        "search_3d_selection_sync", "search_state_unchanged",
     ):
         require(checks.get(key) is True, f"GUI interaction smoke check failed: {key}={checks.get(key)!r}")
     require(not checks.get("undo_stale", True), "GUI undo did not clear ai_mesh_stale")
@@ -797,7 +856,7 @@ def capture_missing_gui(repo, source, sdk, godot, mcp_dll, backend, project, sna
         "PATH": str(sdk) + os.pathsep + environment.get("PATH", ""),
         "DOTNET_NOLOGO": "1", "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
     })
-    result = subprocess.run(command, text=True, capture_output=True, timeout=150, env=environment)
+    result = run_bounded(command, timeout=150, env=environment)
     if result.returncode != 0:
         raise AcceptanceError(
             f"Godot missing-terrain capture exited {result.returncode}\nSTDOUT tail:\n{result.stdout[-2000:]}\n"
@@ -861,7 +920,7 @@ def capture_missing_resource_gui(repo, source, sdk, godot, mcp_dll, backend, pro
         "PATH": str(sdk) + os.pathsep + environment.get("PATH", ""),
         "DOTNET_NOLOGO": "1", "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
     })
-    result = subprocess.run(command, text=True, capture_output=True, timeout=150, env=environment)
+    result = run_bounded(command, timeout=150, env=environment)
     if result.returncode != 0:
         raise AcceptanceError(
             f"Godot missing-resource capture exited {result.returncode}\nSTDOUT tail:\n{result.stdout[-2000:]}\n"
@@ -947,6 +1006,7 @@ def main():
     godot_version = godot_result.stdout.strip().splitlines()[0] if godot_result.stdout.strip() else ""
     require(godot_version.startswith("4.5.1"), f"Godot version mismatch: {godot_version!r}")
     require(subprocess.run(["which", "xvfb-run"], capture_output=True).returncode == 0, "xvfb-run is unavailable")
+    check_godot_scripts(godot, sdk, repo / "tools/godot-map/project")
 
     projects = work_dir / "projects"
     run_dir = work_dir / "runs"

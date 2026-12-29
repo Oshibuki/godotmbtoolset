@@ -161,6 +161,21 @@ var sel_title: Label
 var sel_id_label: Label
 var sel_resource_label: Label
 var sel_x_value: Label
+var search_input: LineEdit
+var kind_filter: OptionButton
+var status_filter: OptionButton
+var region_filter_check: CheckBox
+var region_min_spins: Array = []
+var region_max_spins: Array = []
+var search_list: ItemList
+var search_summary_label: Label
+var search_page_label: Label
+var search_prev_button: Button
+var search_next_button: Button
+var search_page := 0
+var search_filtered_ids: Array = []
+var search_page_ids: Array = []
+const SEARCH_PAGE_SIZE := 20
 var sel_y_value: Label
 var sel_z_value: Label
 var status_label: Label
@@ -513,6 +528,7 @@ func _build_side_panel(body: HBoxContainer) -> void:
 
 	_build_banner(col)
 	_build_scene_section(col)
+	_build_search_section(col)
 	_build_selection_section(col)
 	_build_edit_section(col)
 	_build_status_section(col)
@@ -562,6 +578,97 @@ func _info_row(parent: VBoxContainer, caption: String, value: String) -> Label:
 	val.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(val)
 	return val
+
+
+func _build_search_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("FIND OBJECTS  (bounded snapshot)", C_ACCENT))
+	var card := _panel(C_PANEL_2, Color("#2a425a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+
+	search_input = LineEdit.new()
+	search_input.placeholder_text = "Name, stable ID or kind"
+	search_input.clear_button_enabled = true
+	search_input.custom_minimum_size = Vector2(0, 30)
+	search_input.text_changed.connect(_on_search_text_changed)
+	col.add_child(search_input)
+
+	var filter_row := HBoxContainer.new()
+	filter_row.add_theme_constant_override("separation", 6)
+	col.add_child(filter_row)
+	kind_filter = OptionButton.new()
+	kind_filter.add_item("All kinds")
+	for kind_name in ["Prop", "Entry", "Item", "Unused", "Plant", "Passage"]:
+		kind_filter.add_item(kind_name)
+	kind_filter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	kind_filter.item_selected.connect(_on_search_filter_changed)
+	filter_row.add_child(kind_filter)
+	status_filter = OptionButton.new()
+	for status_name in ["Any entry/passage", "Entry objects", "Passage objects", "Has EntryNo", "No EntryNo", "Has MenuEntryNo"]:
+		status_filter.add_item(status_name)
+	status_filter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status_filter.item_selected.connect(_on_search_filter_changed)
+	filter_row.add_child(status_filter)
+
+	region_filter_check = CheckBox.new()
+	region_filter_check.text = "Native region filter"
+	region_filter_check.toggled.connect(_on_region_filter_toggled)
+	col.add_child(region_filter_check)
+	region_min_spins = _build_region_row(col, "Min X/Y/Z")
+	region_max_spins = _build_region_row(col, "Max X/Y/Z")
+
+	search_summary_label = _wrap_label("0 matching stable IDs", 11, C_MUTED)
+	col.add_child(search_summary_label)
+	search_list = ItemList.new()
+	search_list.custom_minimum_size = Vector2(0, 130)
+	search_list.select_mode = ItemList.SELECT_SINGLE
+	search_list.item_selected.connect(_on_search_result_selected)
+	col.add_child(search_list)
+	var paging := HBoxContainer.new()
+	paging.add_theme_constant_override("separation", 6)
+	col.add_child(paging)
+	search_prev_button = _button("Prev", Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
+	search_prev_button.pressed.connect(_on_search_prev_pressed)
+	paging.add_child(search_prev_button)
+	search_page_label = _label("Page 1/1 | 0 matches", 11, C_MUTED)
+	search_page_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	search_page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	paging.add_child(search_page_label)
+	search_next_button = _button("Next", Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
+	search_next_button.pressed.connect(_on_search_next_pressed)
+	paging.add_child(search_next_button)
+
+
+func _build_region_row(parent: VBoxContainer, caption: String) -> Array:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	parent.add_child(row)
+	var caption_label := _label(caption, 10, C_MUTED)
+	caption_label.custom_minimum_size = Vector2(68, 0)
+	row.add_child(caption_label)
+	var spins: Array = []
+	var defaults := [-10000.0, 10000.0]
+	for axis in ["X", "Y", "Z"]:
+		var spin := SpinBox.new()
+		spin.min_value = -1000000.0
+		spin.max_value = 1000000.0
+		spin.step = 0.01
+		spin.value = defaults[0] if caption.begins_with("Min") else defaults[1]
+		if caption.begins_with("Max"):
+			spin.value = 10000.0
+		spin.allow_greater = true
+		spin.allow_lesser = true
+		spin.custom_minimum_size = Vector2(60, 30)
+		spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var line := spin.get_line_edit()
+		line.add_theme_font_size_override("font_size", 11)
+		spin.value_changed.connect(_on_search_region_changed)
+		row.add_child(spin)
+		spins.append(spin)
+	return spins
 
 
 func _build_selection_section(parent: VBoxContainer) -> void:
@@ -762,6 +869,8 @@ func _apply_snapshot(snap: Dictionary, reset_view: bool) -> void:
 	_update_highlight()
 	_refresh_project_info()
 	_refresh_selection_panel()
+	if search_input != null:
+		_apply_search_filters(false)
 	_refresh_export_label()
 
 	if reset_view:
@@ -822,6 +931,138 @@ func _refresh_project_info() -> void:
 	objects_chip.text = "%d OBJECTS" % object_count
 	ai_chip.text = "AI STALE" if stale else "AI FRESH"
 	ai_chip.add_theme_color_override("font_color", C_ORANGE if stale else C_GREEN)
+
+
+func _on_search_text_changed(_text: String) -> void:
+	_apply_search_filters(true)
+
+
+func _on_search_filter_changed(_index: int) -> void:
+	_apply_search_filters(true)
+
+
+func _on_region_filter_toggled(_pressed: bool) -> void:
+	_apply_search_filters(true)
+
+
+func _on_search_region_changed(_value: float) -> void:
+	if search_input != null:
+		_apply_search_filters(true)
+
+
+func _on_search_prev_pressed() -> void:
+	if search_page > 0:
+		search_page -= 1
+		_refresh_search_page()
+
+
+func _on_search_next_pressed() -> void:
+	var total_pages := maxi(1, int(ceil(search_filtered_ids.size() / float(SEARCH_PAGE_SIZE))))
+	if search_page + 1 < total_pages:
+		search_page += 1
+		_refresh_search_page()
+
+
+func _on_search_result_selected(index: int) -> void:
+	if index < 0 or index >= search_page_ids.size():
+		return
+	var object_id := str(search_page_ids[index])
+	_select_object(object_id)
+	_focus_selected()
+
+
+func _search_item_matches(item: Dictionary) -> bool:
+	var query := search_input.text.strip_edges().to_lower()
+	if query != "":
+		var object_name := str(item.get("name", "")).to_lower()
+		var object_id := str(item.get("id", "")).to_lower()
+		var kind_text := str(item.get("kind", "")).to_lower()
+		if not (object_name.contains(query) or object_id.contains(query) or kind_text.contains(query)):
+			return false
+	var selected_kind := kind_filter.get_item_text(kind_filter.selected)
+	if selected_kind != "All kinds" and str(item.get("kind", "")) != selected_kind:
+		return false
+	var status_index := status_filter.selected
+	if status_index == 1 and str(item.get("kind", "")) != "Entry":
+		return false
+	if status_index == 2 and str(item.get("kind", "")) != "Passage":
+		return false
+	if status_index == 3 and int(item.get("entry_no", 0)) <= 0:
+		return false
+	if status_index == 4 and int(item.get("entry_no", 0)) != 0:
+		return false
+	if status_index == 5 and int(item.get("menu_entry_no", 0)) <= 0:
+		return false
+	if region_filter_check.button_pressed:
+		var position: Dictionary = item.get("position", {})
+		var axes := ["x", "y", "z"]
+		for axis_index in range(3):
+			var value := float(position.get(axes[axis_index], 0.0))
+			var lower: float = region_min_spins[axis_index].value
+			var upper: float = region_max_spins[axis_index].value
+			if lower > upper or value < lower or value > upper:
+				return false
+	return true
+
+
+func _apply_search_filters(reset_page: bool = true) -> void:
+	if search_input == null:
+		return
+	search_filtered_ids = []
+	for item in objects:
+		if typeof(item) == TYPE_DICTIONARY and _search_item_matches(item):
+			search_filtered_ids.append(str(item.get("id", "")))
+	if reset_page:
+		search_page = 0
+	var total_pages := maxi(1, int(ceil(search_filtered_ids.size() / float(SEARCH_PAGE_SIZE))))
+	search_page = clampi(search_page, 0, total_pages - 1)
+	_refresh_search_page()
+	_sync_search_selection()
+
+
+func _refresh_search_page() -> void:
+	if search_list == null:
+		return
+	search_list.clear()
+	search_page_ids = []
+	var start := search_page * SEARCH_PAGE_SIZE
+	var finish := mini(start + SEARCH_PAGE_SIZE, search_filtered_ids.size())
+	for index in range(start, finish):
+		var object_id := str(search_filtered_ids[index])
+		var item := _find_object(object_id)
+		var object_name := str(item.get("name", "")) if not item.is_empty() else ""
+		if object_name == "":
+			object_name = "(unnamed)"
+		search_list.add_item("%s  |  %s  |  %s" % [
+			object_name, str(item.get("kind", "?")), object_id.substr(0, 8)])
+		search_page_ids.append(object_id)
+	search_summary_label.text = "%d matching stable IDs | showing %d | paging %d per page" % [
+		search_filtered_ids.size(), search_page_ids.size(), SEARCH_PAGE_SIZE]
+	if search_filtered_ids.is_empty():
+		search_summary_label.text = "0 matching stable IDs | empty result"
+	var total_pages := maxi(1, int(ceil(search_filtered_ids.size() / float(SEARCH_PAGE_SIZE))))
+	search_page_label.text = "Page %d/%d | %d matches" % [
+		search_page + 1, total_pages, search_filtered_ids.size()]
+	search_prev_button.disabled = search_page <= 0
+	search_next_button.disabled = search_page + 1 >= total_pages
+
+
+func _sync_search_selection() -> void:
+	if search_list == null or search_input == null:
+		return
+	if selected_id == "" or not search_filtered_ids.has(selected_id):
+		search_list.deselect_all()
+		return
+	var all_index := search_filtered_ids.find(selected_id)
+	var target_page := int(all_index / SEARCH_PAGE_SIZE)
+	if target_page != search_page:
+		search_page = target_page
+		_refresh_search_page()
+	var page_index := search_page_ids.find(selected_id)
+	if page_index >= 0:
+		search_list.select(page_index)
+	else:
+		search_list.deselect_all()
 
 
 func _refresh_selection_panel() -> void:
@@ -1828,6 +2069,7 @@ func _select_object(object_id: String) -> void:
 	selected_object = _find_object(object_id) if selected_id != "" else {}
 	_update_highlight()
 	_refresh_selection_panel()
+	_sync_search_selection()
 
 
 func _auto_select_kind(kind: String) -> void:

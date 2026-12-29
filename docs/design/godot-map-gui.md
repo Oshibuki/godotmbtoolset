@@ -104,6 +104,23 @@ coordinate or rotation mapping. Object markers still align to their recorded
 native positions with the existing 0.1 scale; production coordinate/rotation
 mapping remains future work.
 
+### Object search, filtering and focus synchronization
+
+The side panel includes a bounded-snapshot search/filter panel for object name,
+stable ID prefix/substring or kind, with independent kind, Entry/Passage
+status (`Entry`, `Passage`, `entry_no`, `menu_entry_no`) and native-coordinate
+region filters. Results are shown as stable-ID rows with a paging label and
+20 rows per page; empty results and invalid regions show an honest zero state.
+Selecting a row selects and focuses the 3D object; selecting an object in the
+3D view highlights the matching row (and moves to its page when necessary).
+The panel works over the bounded snapshot loaded through MCP; it never mutates
+the project. MCP `read_objects` exposes the matching server-side filters for
+bounded callers and denies stale revisions, invalid filter values and
+revision-blind page mixing. Acceptance and the real-backend `ui_smoke.gd`
+callback harness cover name matches, combined filters, empty results, paging
+boundaries, list-to-3D focus and 3D-to-list highlight synchronization without
+changing revision or content hash.
+
 ### BRF model and texture projection
 
 The backend derives the source module root from the source SCO's `SceneObj`
