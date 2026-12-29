@@ -62,6 +62,11 @@ var object_nodes: Dictionary = {}
 var object_kinds: Dictionary = {}
 var selected_id := ""
 var selected_object: Dictionary = {}
+var selected_objects: Array = []
+var marquee_active := false
+var marquee_start := Vector2.ZERO
+var marquee_current := Vector2.ZERO
+var marquee_rect: Control = null
 var last_export: Dictionary = {}
 
 var revision := 0
@@ -222,6 +227,9 @@ var drag_pending_native := Vector2.ZERO
 var pending_preview_hash := ""
 var pending_preview_valid := false
 var pending_preview_checked := false
+var batch_spin_y: SpinBox
+var batch_status_label: Label
+var batch_ghosts: Array = []
 
 # Layer toggles (presentation-only) and the top-down mini-map overlay.
 var layer_checks: Dictionary = {}
@@ -1315,6 +1323,30 @@ func _build_edit_section(parent: VBoxContainer) -> void:
 	minus_y.pressed.connect(_on_minus_y_pressed)
 	quick.add_child(minus_y)
 
+	var batch := HBoxContainer.new()
+	batch.add_theme_constant_override("separation", 8)
+	parent.add_child(batch)
+	var batch_caption := _label("Batch dY:", 11, C_MUTED)
+	batch_caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	batch.add_child(batch_caption)
+	batch_spin_y = SpinBox.new()
+	batch_spin_y.min_value = -10000.0
+	batch_spin_y.max_value = 10000.0
+	batch_spin_y.step = 0.5
+	batch_spin_y.value = 5.0
+	batch_spin_y.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	batch.add_child(batch_spin_y)
+	var batch_preview := _button("预览批量  Preview", Color("#3a2a12"), Color("#5a4322"), C_TEXT, Color("#6d5326"))
+	batch_preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	batch_preview.pressed.connect(_on_batch_preview_pressed)
+	batch.add_child(batch_preview)
+	var batch_commit := _button("提交批量  Commit", Color("#1769aa"), Color("#227fd0"), Color.WHITE, Color("#3b91d8"))
+	batch_commit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	batch_commit.pressed.connect(_on_batch_commit_pressed)
+	batch.add_child(batch_commit)
+	batch_status_label = _wrap_label("Multi-select: Shift+click or Shift+drag marquee on Props. Selected: 0.", 11, C_MUTED, true)
+	parent.add_child(batch_status_label)
+
 
 func _offset_cell(parent: HBoxContainer, caption: String) -> SpinBox:
 	var cell := VBoxContainer.new()
@@ -1659,6 +1691,7 @@ func _find_object(object_id: String) -> Dictionary:
 
 func _apply_snapshot(snap: Dictionary, reset_view: bool) -> void:
 	snapshot = snap
+	selected_objects.clear()
 	objects = snap.get("objects", [])
 	revision = int(snap.get("revision", 0))
 	content_hash = str(snap.get("content_hash", ""))
@@ -1690,6 +1723,11 @@ func _apply_snapshot(snap: Dictionary, reset_view: bool) -> void:
 		drag_ghost.visible = false
 	if drag_arrow != null and not dragging:
 		drag_arrow.visible = false
+	for node in batch_ghosts:
+		if node != null:
+			node.visible = false
+	if marquee_rect != null:
+		marquee_rect.visible = false
 	if pending_drag_label != null and not dragging:
 		pending_drag_label.text = "no pending drag"
 	_refresh_project_info()
@@ -1795,6 +1833,10 @@ func _on_search_result_selected(index: int) -> void:
 	if index < 0 or index >= search_page_ids.size():
 		return
 	var object_id := str(search_page_ids[index])
+	if Input.is_key_pressed(KEY_SHIFT):
+		_toggle_multi_select(object_id)
+		_sync_search_selection()
+		return
 	_select_object(object_id)
 	_focus_selected()
 
@@ -1894,6 +1936,8 @@ func _sync_search_selection() -> void:
 
 
 func _refresh_selection_panel() -> void:
+	if batch_status_label != null:
+		batch_status_label.text = "Multi-select: Shift+click or Shift+drag marquee on Props. Selected: %d." % selected_objects.size()
 	if selected_object.is_empty():
 		sel_title.text = "No object selected"
 		sel_title.add_theme_color_override("font_color", C_MUTED)
@@ -2099,6 +2143,16 @@ func _build_world_scene() -> void:
 
 	drag_root = Node3D.new()
 	world_root.add_child(drag_root)
+	# Batch transform preview ghosts (one per selected Prop, shown during batch preview).
+	for _i in range(32):
+		var ghost := MeshInstance3D.new()
+		var ghost_mesh := BoxMesh.new()
+		ghost_mesh.size = Vector3(0.7, 1.1, 0.7)
+		ghost.mesh = ghost_mesh
+		ghost.material_override = _unshaded_material(Color(0.95, 0.55, 0.25, 0.30))
+		ghost.visible = false
+		drag_root.add_child(ghost)
+		batch_ghosts.append(ghost)
 	drag_ghost = MeshInstance3D.new()
 	var ghost_box := BoxMesh.new()
 	ghost_box.size = Vector3(0.7, 1.1, 0.7)
@@ -2118,6 +2172,17 @@ func _build_world_scene() -> void:
 
 	camera.position = overview_center + Vector3(12, 14, 12)
 	camera.look_at(overview_center, Vector3.UP)
+
+	# Marquee selection rectangle (2D overlay inside the subviewport).
+	marquee_rect = Control.new()
+	marquee_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var marquee_style := StyleBoxFlat.new()
+	marquee_style.bg_color = Color(0.30, 0.64, 1.0, 0.12)
+	marquee_style.border_color = Color(0.55, 0.82, 1.0, 0.9)
+	marquee_style.set_border_width_all(1)
+	marquee_rect.add_theme_stylebox_override("panel", marquee_style)
+	marquee_rect.visible = false
+	subviewport.add_child(marquee_rect)
 
 
 func _setup_object_resources() -> void:
@@ -3314,7 +3379,7 @@ func _subviewport_point(local_position: Vector2) -> Vector2:
 		float(subviewport.size.y) / float(viewport_wrap.size.y))
 
 
-func _pick_at(local_position: Vector2) -> void:
+func _pick_at(local_position: Vector2, additive: bool = false) -> void:
 	var point := _subviewport_point(local_position)
 	var best_id := ""
 	var best_distance := 1e9
@@ -3331,12 +3396,34 @@ func _pick_at(local_position: Vector2) -> void:
 		if distance < best_distance and distance <= 28.0:
 			best_distance = distance
 			best_id = str(item.get("id", ""))
-	_select_object(best_id)
+	if additive:
+		_toggle_multi_select(best_id)
+	else:
+		_select_object(best_id)
+
+
+func _toggle_multi_select(object_id: String) -> void:
+	if object_id == "":
+		return
+	var idx := selected_objects.find(object_id)
+	if idx >= 0:
+		selected_objects.remove_at(idx)
+	else:
+		selected_objects.append(object_id)
+	if selected_objects.is_empty():
+		selected_id = ""
+		selected_object = {}
+	else:
+		_select_object(object_id)
+	_update_highlight()
+	_refresh_selection_panel()
 
 
 func _select_object(object_id: String) -> void:
 	selected_id = object_id
 	selected_object = _find_object(object_id) if selected_id != "" else {}
+	if not selected_objects.has(object_id) and object_id != "":
+		selected_objects = [object_id]
 	_update_highlight()
 	_refresh_selection_panel()
 	_sync_search_selection()
@@ -3447,12 +3534,21 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 			viewport_wrap.accept_event()
 		elif button.button_index == MOUSE_BUTTON_LEFT and button.pressed:
 			viewport_wrap.grab_focus()
-			_pick_at(button.position)
-			if selected_id != "" and str(selected_object.get("kind", "")) == "Prop":
-				_begin_drag()
+			if Input.is_key_pressed(KEY_SHIFT):
+				# Shift+drag = marquee multi-select; Shift+click = additive toggle.
+				marquee_active = true
+				marquee_start = button.position
+				marquee_current = button.position
+				_update_marquee_rect()
+			else:
+				_pick_at(button.position)
+				if selected_id != "" and str(selected_object.get("kind", "")) == "Prop":
+					_begin_drag()
 			viewport_wrap.accept_event()
 		elif button.button_index == MOUSE_BUTTON_LEFT and not button.pressed:
-			if dragging:
+			if marquee_active:
+				_finish_marquee()
+			elif dragging:
 				_end_drag()
 			viewport_wrap.accept_event()
 	elif event is InputEventMouseMotion and orbiting:
@@ -3463,9 +3559,56 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 		orbit_pitch = clampf(orbit_pitch + delta.y * 0.006, 0.12, 1.45)
 		_update_camera()
 		viewport_wrap.accept_event()
+	elif event is InputEventMouseMotion and marquee_active:
+		marquee_current = (event as InputEventMouseMotion).position
+		_update_marquee_rect()
+		viewport_wrap.accept_event()
 	elif event is InputEventMouseMotion and dragging:
 		_update_drag_to((event as InputEventMouseMotion).position)
 		viewport_wrap.accept_event()
+
+
+func _update_marquee_rect() -> void:
+	if marquee_rect == null:
+		return
+	var rect := Rect2(marquee_start, (marquee_current - marquee_start).abs()).abs()
+	marquee_rect.position = rect.position
+	marquee_rect.size = rect.size
+	marquee_rect.visible = true
+
+
+func _finish_marquee() -> void:
+	marquee_active = false
+	if marquee_rect != null:
+		marquee_rect.visible = false
+	var rect := Rect2(marquee_start, (marquee_current - marquee_start).abs()).abs()
+	if rect.size.x < 6.0 and rect.size.y < 6.0:
+		# Treat as a Shift+click additive toggle on the nearest object.
+		_pick_at(marquee_start, true)
+		return
+	var top_left := _subviewport_point(rect.position)
+	var bottom_right := _subviewport_point(rect.position + rect.size)
+	var min_x := minf(top_left.x, bottom_right.x)
+	var max_x := maxf(top_left.x, bottom_right.x)
+	var min_y := minf(top_left.y, bottom_right.y)
+	var max_y := maxf(top_left.y, bottom_right.y)
+	selected_objects.clear()
+	for item in objects:
+		if str(item.get("kind", "")) != "Prop":
+			continue
+		var center := _marker_center(item)
+		if camera.is_position_behind(center):
+			continue
+		var projected := camera.unproject_position(center)
+		if projected.x >= min_x and projected.x <= max_x and projected.y >= min_y and projected.y <= max_y:
+			selected_objects.append(str(item.get("id", "")))
+	if not selected_objects.is_empty():
+		if not selected_objects.has(selected_id):
+			_select_object(str(selected_objects[0]))
+	_update_highlight()
+	_refresh_selection_panel()
+	_set_status("Marquee selected %d Prop(s) | revision %d (selection only, no canonical mutation)." % [
+		selected_objects.size(), revision], C_MUTED)
 
 
 func _input(event: InputEvent) -> void:
@@ -3822,6 +3965,63 @@ func _commit_move(dx: float, dy: float, dz: float) -> void:
 		"--dx", "%.6f" % dx, "--dy", "%.6f" % dy, "--dz", "%.6f" % dz,
 	])
 	_after_backend_response(response, "commit")
+
+
+func _selected_props() -> Array:
+	var props := []
+	for object_id in selected_objects:
+		var obj := _find_object(str(object_id))
+		if not obj.is_empty() and str(obj.get("kind", "")) == "Prop":
+			props.append(obj)
+	return props
+
+
+func _on_batch_preview_pressed() -> void:
+	var props := _selected_props()
+	if props.is_empty():
+		_set_status("Batch preview: select Props first (Shift+click or marquee).", C_ORANGE)
+		return
+	var dy := batch_spin_y.value if batch_spin_y != null else 0.0
+	for index in range(batch_ghosts.size()):
+		if index < props.size():
+			var obj: Dictionary = props[index]
+			var base := _obj_base(obj)
+			batch_ghosts[index].visible = true
+			batch_ghosts[index].position = Vector3(base.x, base.y, base.z + dy)
+		else:
+			batch_ghosts[index].visible = false
+	_set_status("Batch preview: %d Prop(s) at dY=%+.2f | revision %d (preview only, no canonical mutation)." % [
+		props.size(), dy, revision], C_ORANGE)
+
+
+func _on_batch_commit_pressed() -> void:
+	var props := _selected_props()
+	if props.is_empty():
+		_set_status("Batch commit: select Props first (Shift+click or marquee).", C_ORANGE)
+		return
+	if batch_spin_y == null or batch_spin_y.value == 0.0:
+		_set_status("Batch commit: set a non-zero dY first.", C_RED)
+		return
+	var dy := batch_spin_y.value
+	var count := props.size()
+	_set_status("Batch commit: committing %d Prop(s) at dY=%+.2f via MCP..." % [count, dy], C_MUTED)
+	for index in range(count):
+		var obj: Dictionary = props[index]
+		var object_id := str(obj.get("id", ""))
+		var response := _run_backend([
+			"commit-move", "--object-id", object_id,
+			"--dx", "0.000000", "--dy", "%.6f" % dy, "--dz", "0.000000",
+		])
+		if response.get("ok", false) != true:
+			_set_status("Batch commit stopped at object %d/%d: %s" % [
+				index + 1, count, _friendly_error(response)], C_RED)
+			return
+		_after_backend_response(response, "commit")
+	for node in batch_ghosts:
+		if node != null:
+			node.visible = false
+	_set_status("Batch commit done: %d Prop(s) committed at dY=%+.2f | revision %d." % [
+		count, dy, revision], C_GREEN)
 
 
 func _on_commit_pressed() -> void:

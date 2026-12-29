@@ -382,5 +382,40 @@ func _run() -> void:
 		_fail("bookmark add/jump did not work")
 		return
 
+	# Multi-select: additive Shift+click toggles into selected_objects.
+	var prop_ids: Array = []
+	for item in main.objects:
+		if str(item.get("kind", "")) == "Prop":
+			prop_ids.append(str(item["id"]))
+			if prop_ids.size() >= 2:
+				break
+	main._toggle_multi_select(prop_ids[0])
+	main._toggle_multi_select(prop_ids[1])
+	checks["multi_select_count"] = main.selected_objects.size() == 2
+	if not checks["multi_select_count"]:
+		_fail("multi-select did not accumulate 2 Props")
+		return
+
+	# Batch preview shows ghosts for the selected Props without mutation.
+	var rev_before_batch: int = main.revision
+	main._on_batch_preview_pressed()
+	var ghost_visible_count := 0
+	for node in main.batch_ghosts:
+		if node != null and node.visible:
+			ghost_visible_count += 1
+	checks["batch_preview_ghosts"] = ghost_visible_count == 2 and main.revision == rev_before_batch
+	if not checks["batch_preview_ghosts"]:
+		_fail("batch preview did not show 2 ghosts without mutation")
+		return
+
+	# Batch commit advances revision by 2 (one per Prop) with new hash.
+	main._on_batch_commit_pressed()
+	await _wait(3)
+	checks["batch_commit_revision"] = main.revision
+	checks["batch_commit_advanced"] = main.revision == rev_before_batch + 2
+	if not checks["batch_commit_advanced"]:
+		_fail("batch commit did not advance revision by 2")
+		return
+
 	print("UI_SMOKE_PASS=" + JSON.stringify(checks))
 	quit(0)
