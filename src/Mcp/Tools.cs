@@ -17,6 +17,8 @@ internal static class Tools
             ["since_revision"], ["limit", "offset", "expected_revision"]),
         new("history", "Read a bounded, revision-aware change list per journal entry with moved stable IDs and before/after positions.",
             [], ["expected_revision", "revision", "limit"]),
+        new("savepoints", "List persistent savepoints recorded in the journal (read-only).",
+            [], ["expected_revision"]),
         new("terrain", "Read a bounded, revision-keyed page of SCO terrain elevation and surface layers.",
             [], ["expected_revision", "limit", "offset"]),
         new("resources", "Resolve bounded object IDs to read-only module BRF meshes and diagnostics.",

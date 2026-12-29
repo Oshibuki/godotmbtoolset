@@ -37,6 +37,8 @@ if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project);
                 return ReadDelta(args);
             case "history":
                 return ReadHistory(args);
+            case "savepoints":
+                return ReadSavepoints(args);
             case "terrain":
                 return ReadTerrain(args);
             case "resources":
@@ -195,6 +197,23 @@ if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project);
                     before = new { move.Before.X, move.Before.Y, move.Before.Z },
                     after = new { move.After.X, move.After.Y, move.After.Z },
                 }),
+            }),
+        };
+    }
+
+    private object ReadSavepoints(JsonElement args)
+    {
+        var expected = args.ExpectedRevision();
+        var (scene, _) = ReadCommitted();
+        CheckExpected(scene, expected);
+        var points = project.ReadSavepoints(scene.Revision);
+        return new
+        {
+            revision = scene.Revision, content_hash = scene.ContentHash, total = points.Length,
+            savepoints = points.Select(p => new
+            {
+                savepoint_id = p.Id, revision = p.Revision, content_hash = p.ContentHash,
+                move_count = p.Moves.Length,
             }),
         };
     }

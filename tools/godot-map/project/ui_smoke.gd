@@ -417,5 +417,15 @@ func _run() -> void:
 		_fail("batch commit did not advance revision by 2")
 		return
 
+	# Savepoint browser: create a savepoint then refresh the browser list.
+	main._select_object(prop_id)
+	main._on_savepoint_create_pressed()
+	await _wait(2)
+	checks["savepoint_browser_has_item"] = main.savepoint_browser_list.item_count >= 1
+	if not checks["savepoint_browser_has_item"]:
+		_fail("savepoint browser did not list the created savepoint")
+		return
+	checks["savepoint_browser_no_mutation"] = main.revision == rev_before_batch + 2
+
 	print("UI_SMOKE_PASS=" + JSON.stringify(checks))
 	quit(0)

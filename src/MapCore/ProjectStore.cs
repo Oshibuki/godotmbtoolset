@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 
 namespace GodotMBToolset.MapCore;
 
-internal sealed record Checkpoint(
+public sealed record Checkpoint(
     Guid Id, Guid Owner, long Revision, string ContentHash, ImmutableArray<PropMove> Moves);
 
 internal sealed record Journal(

@@ -28,7 +28,7 @@ INITIALIZE = {
 MCP_TOOLS = [
     "catalog", "commit", "decode_terrain", "export", "history", "inspect", "mesh", "preview",
     "probe", "read", "read_delta", "read_objects", "redo", "resources", "resume", "risk_report",
-    "savepoint", "terrain", "undo", "validate",
+    "savepoint", "savepoints", "terrain", "undo", "validate",
 ]
 NATIVE_SOURCE_SHA = "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f"
 PAGE_LIMIT = 200
@@ -916,6 +916,19 @@ def command_recent(_options, _project, _source):
     return {"recent": entries, "registry": str(path)}
 
 
+def command_list_savepoints(options, project, source):
+    """List persistent savepoints recorded in the journal (read-only)."""
+    with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
+        session.initialize()
+        scene = session.call_tool("read")
+        revision = scene["revision"]
+        points = session.call_tool("savepoints", {"expected_revision": revision})
+    return {"snapshot": None, "result": {
+        "revision": revision, "total": points["total"],
+        "savepoints": points["savepoints"],
+    }}
+
+
 def command_savepoint(options, project, source):
     """Create a persistent savepoint from a real MapCore preview transaction."""
     if not all(math.isfinite(value) for value in (options.x, options.y, options.z)):
@@ -1037,6 +1050,7 @@ def build_parser():
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
     commands.add_parser("init", help="Create a fresh random project via MCP --import and fetch the full snapshot")
     commands.add_parser("snapshot", help="Read a bounded, paginated snapshot in a fresh MCP session")
+    commands.add_parser("list-savepoints", help="List persistent savepoints in the journal (read-only)")
     commands.add_parser("recent", help="List recent private MapCore project directories (read-only)")
     commands.add_parser("import", help="Create a fresh private project from a chosen source SCO")
     move = commands.add_parser("commit-move", help="Preview then commit an offset move for one Prop in one session")
@@ -1081,6 +1095,7 @@ def main():
         "revalidate-run": command_revalidate_run,
         "savepoint": command_savepoint,
         "resume": command_resume,
+        "list-savepoints": command_list_savepoints,
         "import": command_import,
         "recent": command_recent,
     }

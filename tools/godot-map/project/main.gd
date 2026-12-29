@@ -199,6 +199,7 @@ var export_center_list: ItemList
 var export_center_summary: Label
 var savepoint_id_input: LineEdit
 var savepoint_status: Label
+var savepoint_browser_list: ItemList
 var import_source_input: LineEdit
 var import_status: Label
 var recent_list: ItemList
@@ -1418,7 +1419,7 @@ func _build_export_center_section(parent: VBoxContainer) -> void:
 
 
 func _build_savepoint_section(parent: VBoxContainer) -> void:
-	parent.add_child(_section_header("SAVEPOINTS  (create / resume)", C_CYAN))
+	parent.add_child(_section_header("SAVEPOINTS  (create / resume / browser)", C_CYAN))
 	var card := _panel(Color("#0b1622"), Color("#2a425a"), 7, 9)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(card)
@@ -1448,6 +1449,19 @@ func _build_savepoint_section(parent: VBoxContainer) -> void:
 	resume_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	resume_button.pressed.connect(_on_savepoint_resume_pressed)
 	resume_row.add_child(resume_button)
+	var browser_row := HBoxContainer.new()
+	browser_row.add_theme_constant_override("separation", 8)
+	col.add_child(browser_row)
+	var refresh_sp := _button("刷新  Refresh", Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
+	refresh_sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	refresh_sp.pressed.connect(_on_savepoint_refresh_pressed)
+	browser_row.add_child(refresh_sp)
+	savepoint_browser_list = ItemList.new()
+	savepoint_browser_list.custom_minimum_size = Vector2(0, 70)
+	savepoint_browser_list.select_mode = ItemList.SELECT_SINGLE
+	savepoint_browser_list.item_selected.connect(_on_savepoint_browser_selected)
+	col.add_child(savepoint_browser_list)
+	_refresh_savepoint_browser()
 
 
 func _on_savepoint_create_pressed() -> void:
@@ -1475,6 +1489,7 @@ func _on_savepoint_create_pressed() -> void:
 		id.substr(0, 8), result.get("revision", "?"), str(result.get("candidate_hash", "")).substr(0, 12)]
 	savepoint_status.add_theme_color_override("font_color", C_GREEN)
 	_set_status("Savepoint created: %s | revision %s | no canonical mutation yet." % [id.substr(0, 8), result.get("revision", "?")], C_GREEN)
+	_refresh_savepoint_browser()
 
 
 func _on_savepoint_resume_pressed() -> void:
@@ -1493,6 +1508,43 @@ func _on_savepoint_resume_pressed() -> void:
 		str(result.get("candidate_hash", "")).substr(0, 12), result.get("object_count", "?")]
 	savepoint_status.add_theme_color_override("font_color", C_ACCENT)
 	_set_status("Resume inspected the savepoint candidate; canonical state unchanged (revision %d)." % revision, C_MUTED)
+
+
+func _on_savepoint_refresh_pressed() -> void:
+	_refresh_savepoint_browser()
+
+
+func _refresh_savepoint_browser() -> void:
+	if savepoint_browser_list == null:
+		return
+	savepoint_browser_list.clear()
+	var response := _run_backend(["list-savepoints"])
+	if response.get("ok", false) != true:
+		return
+	var result: Dictionary = response.get("result", {}) if typeof(response.get("result", {})) == TYPE_DICTIONARY else {}
+	var points_value: Variant = result.get("savepoints", [])
+	if typeof(points_value) != TYPE_ARRAY:
+		return
+	for point_value in points_value:
+		if typeof(point_value) != TYPE_DICTIONARY:
+			continue
+		var point: Dictionary = point_value
+		var label := "savepoint %s | rev %s | %d move(s)" % [
+			str(point.get("savepoint_id", "")).substr(0, 8), point.get("revision", "?"),
+			int(point.get("move_count", 0))]
+		var index := savepoint_browser_list.add_item(label)
+		savepoint_browser_list.set_item_metadata(index, str(point.get("savepoint_id", "")))
+
+
+func _on_savepoint_browser_selected(index: int) -> void:
+	if savepoint_browser_list == null:
+		return
+	var id := str(savepoint_browser_list.get_item_metadata(index))
+	if id == "":
+		return
+	if savepoint_id_input != null:
+		savepoint_id_input.text = id
+	_set_status("Selected savepoint %s. Click Resume to inspect its candidate (no canonical mutation)." % id.substr(0, 8), C_MUTED)
 
 
 func _build_import_section(parent: VBoxContainer) -> void:
