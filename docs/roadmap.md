@@ -35,10 +35,13 @@ independent expected values when the replay lacks the original files.
 
 The Godot editor track can proceed independently. The
 [GUI prototype](design/godot-map-gui.md) now projects one real Native scene,
-selects objects and moves a prop through MapCore over MCP. Still verify
-coordinate and rotation mapping against the production adapter, discover
-module and BRF resources, and project SCO terrain heightfields and real
-meshes. [Adapter ADR](adr/0002-community-godot-mcp-adapter.md) · [Dependency ADR](adr/0004-primary-community-godot-mcp-dependency.md)
+selects objects and moves a prop through MapCore over MCP. The prioritized
+usability feature pool is specified in the
+[Godot editor usability backlog](specs/godot-gui-usability-backlog.md) and
+mirrored in the project checklist. Still verify coordinate and rotation
+mapping against the production adapter, discover module and BRF resources,
+and project SCO terrain heightfields and real meshes.
+[Adapter ADR](adr/0002-community-godot-mcp-adapter.md) · [Dependency ADR](adr/0004-primary-community-godot-mcp-dependency.md)
 
 ## Parallel capability track: borrowing oh-my-scene semantics
 

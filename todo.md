@@ -177,4 +177,54 @@ the next specification.
 - [x] Capture a real rendered GUI frame and record replayable evidence with source hash and gate boundaries.
 - [ ] Project SCO terrain heightfields and BRF meshes, verify production coordinate/rotation mapping, and connect the replaceable Godot MCP adapter.
 
+## Godot editor usability backlog (P0–P2)
+
+Specification: [Godot map editor usability backlog](docs/specs/godot-gui-usability-backlog.md).
+This is a prioritized feature pool, not an implementation claim. Check an item
+only after its slice is implemented, verified through the real MapCore/MCP seam
+and documented. P0 makes the map readable and the main edit loop convenient;
+P1 adds advanced authoring, history, AI assistance and evidence access; P2
+extends into production editor, broader domain capabilities and platform work.
+No item grants G3–G5 credit.
+
+### P0: readable map and trustworthy core workflow
+
+- [ ] Project the SCO terrain heightfield with surface colors/materials into the derived Godot view.
+- [ ] Resolve real BRF models and textures, with explicit diagnosable placeholders when resources are missing.
+- [ ] Search and filter objects by name, stable ID, kind, Entry/Passage status and native region, with focus synchronization.
+- [ ] Add independent terrain/Prop/Plant/Entry/AI-mesh/entry-point layer toggles and a clickable top-down mini-map.
+- [ ] Add ground-plane Prop drag with 0.5/1/5-unit snapping and preview-only state until commit.
+- [ ] Show pending-change and revision change diffs with origin ghost, movement arrow, displacement and moved-ID list.
+- [ ] Add Undo/Redo-style history navigation and a revision history panel, with a separate domain decision for redo/jump semantics.
+- [ ] Add an export center with staged runs, paths, validation/manifest viewer, revalidate action and gate status.
+- [ ] Add SCO import picker, recent private projects, saved-edit/savepoint resume and owner-lock conflict guidance.
+- [ ] Add a preflight panel for export eligibility, AI-mesh stale, unknown-byte risk and clickable issue localization.
+
+### P1: advanced authoring, AI workflow and evidence access
+
+- [ ] Expand the object inspector to show name, rotation, scale, native position and Entry/Passage fields via bounded revision-aware reads.
+- [ ] Add camera presets/bookmarks for overview, top-down, Team A/B and entry points.
+- [ ] Add screenshot export with optional HUD hiding and revision/camera metadata.
+- [ ] Add additive/marquee multi-select and batch transform preview/confirmation.
+- [ ] Add object duplicate/delete and line/array placement through MapCore transactions.
+- [ ] Add a savepoint browser for restore, rollback and discard.
+- [ ] Add a command palette and complete keyboard shortcuts for selection, focus, layers, undo, export and save.
+- [ ] Add Chinese UI, error messages and shortcut/workflow help while preserving domain terms.
+- [ ] Add an AI sidebar that turns natural language into a bounded operation plan, visual diff, explicit approve/edit/reject review, committed history trace and rejection without mutation.
+- [ ] Add an export-entry launch into the existing isolated Warband test flow and inspect G2 evidence without auto-promoting G3/G4.
+- [ ] Add a G1–G5 evidence dashboard with status, evidence links, unresolved reasons and human checklist items.
+- [ ] Translate domain errors into actionable guidance and provide built-in onboarding/help.
+
+### P2: production editor, domain depth and platform
+
+- [ ] Build the production Godot Editor plugin with docked projection, inspector and export panel.
+- [ ] Add compatible-grid terrain elevation/material brush workflows with preview, validation and rollback.
+- [ ] Add Entry/Passage and AI mesh editing overlays with canonical/advisory distinctions.
+- [ ] Add connectivity/route findings, spatial risk findings and estimated nature layer advisories.
+- [ ] Add deterministic layout-plan generation for spawns, routes and cover with preview and reviewed batch application.
+- [ ] Add revision/export/stock-vs-edited comparison views.
+- [ ] Add portable Windows packaging, runtime/cache handling and cross-platform path compatibility.
+- [ ] Add a test/performance panel for object counts, frame timing, MCP round-trip timing and acceptance status.
+- [ ] Add a local HTTP/WebSocket adapter layer exposing the same bounded domain tools to other local clients.
+
 > AI生成
