@@ -737,6 +737,12 @@ def smoke_gui(repo, source, sdk, godot, mcp_dll, backend, project_c, snapshot_c,
         "commit_moved_by_five", "export_validated", "focus_moved_center", "overview_center",
         "undo_hash_restored", "undo_position_restored", "no_undo_kept_revision",
         "quick_minus_hash_restored", "terrain_available", "terrain_mesh_present",
+        "search_name_total", "search_summary_has_total", "search_combined_prop",
+        "search_combined_empty", "search_combined_region", "search_empty", "search_empty_label",
+        "search_pagination_first", "search_pagination_next", "search_pagination_last",
+        "search_pagination_label", "search_pagination_prev", "search_status_entry_filter",
+        "search_select_first", "search_select_list_row", "search_select_focus",
+        "search_3d_selection_sync", "search_state_unchanged",
     ):
         require(checks.get(key) is True, f"GUI interaction smoke check failed: {key}={checks.get(key)!r}")
     require(not checks.get("undo_stale", True), "GUI undo did not clear ai_mesh_stale")

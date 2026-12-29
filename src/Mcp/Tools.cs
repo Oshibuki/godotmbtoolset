@@ -11,7 +11,8 @@ internal static class Tools
     [
         new("read", "Read a bounded scene summary with stable object and kind counts.", [], []),
         new("read_objects", "Read a bounded, filtered object page in stable source order.", [],
-            ["limit", "offset", "expected_revision", "kind", "region", "object_ids"]),
+            ["limit", "offset", "expected_revision", "kind", "region", "object_ids",
+             "name", "id_prefix", "entry_no", "menu_entry_no"]),
         new("read_delta", "Read current-state object upserts folded from commits after a revision.",
             ["since_revision"], ["limit", "offset", "expected_revision"]),
         new("terrain", "Read a bounded, revision-keyed page of SCO terrain elevation and surface layers.",
@@ -54,6 +55,13 @@ internal static class Tools
         "limit" => new { type = "integer", minimum = 1, maximum = 200, @default = 100 },
         "offset" => new { type = "integer", minimum = 0, @default = 0 },
         "kind" => new { type = "string", @enum = Enum.GetNames<ObjectKind>() },
+        "name" => new { type = "string", minLength = 1, maxLength = 128 },
+        "id_prefix" => new
+        {
+            type = "string", minLength = 1, maxLength = 36,
+            pattern = "^[0-9a-fA-F-]+$"
+        },
+        "entry_no" or "menu_entry_no" => new { type = "integer", minimum = 0, maximum = 4294967295L },
         "object_ids" => new
         {
             type = "array", minItems = 1, maxItems = 200, uniqueItems = true,
@@ -145,6 +153,35 @@ internal static class Tools
             !group.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '.' or '-'))
             throw RpcError.InvalidParams();
         return group;
+    }
+
+    public static string? NameQuery(this JsonElement args)
+    {
+        if (!args.TryGetProperty("name", out var field)) return null;
+        if (field.ValueKind != JsonValueKind.String) throw RpcError.InvalidParams();
+        var value = field.GetString()?.Trim();
+        if (string.IsNullOrEmpty(value) || value.Length > 128) throw RpcError.InvalidParams();
+        return value;
+    }
+
+    public static string? IdPrefix(this JsonElement args)
+    {
+        if (!args.TryGetProperty("id_prefix", out var field)) return null;
+        if (field.ValueKind != JsonValueKind.String) throw RpcError.InvalidParams();
+        var value = field.GetString();
+        if (string.IsNullOrEmpty(value) || value.Length > 36 ||
+            !value.All(c => char.IsAsciiHexDigit(c) || c == '-'))
+            throw RpcError.InvalidParams();
+        return value;
+    }
+
+    public static uint? OptionalUInt32(this JsonElement args, string name)
+    {
+        if (!args.TryGetProperty(name, out var field)) return null;
+        if (field.ValueKind != JsonValueKind.Number || !field.TryGetInt64(out var value) ||
+            value < 0 || value > uint.MaxValue)
+            throw RpcError.InvalidParams();
+        return (uint)value;
     }
 
     public static HashSet<Guid>? ObjectIds(this JsonElement args)

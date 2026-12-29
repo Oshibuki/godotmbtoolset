@@ -96,8 +96,8 @@ class Client:
         uuid.UUID(self.owner)
         return scene
 
-    def call(self, name, *, error=None, **args):
-        params = {"name": name, "arguments": args}
+    def call(self, tool_name, *, error=None, **args):
+        params = {"name": tool_name, "arguments": args}
         if isinstance(error, int):
             return self.rpc("tools/call", params, error=error)
         result = self.rpc("tools/call", params)

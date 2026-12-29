@@ -359,6 +359,8 @@ def enrich_resource_objects(objects, resolutions):
             return None, None
         merged = dict(obj)
         merged["name"] = item["name"]
+        merged["entry_no"] = item.get("entry_no", 0)
+        merged["menu_entry_no"] = item.get("menu_entry_no", 0)
         merged["rotation"] = item["rotation"]
         merged["scale"] = item["scale"]
         merged["resource"] = {
@@ -380,7 +382,7 @@ def resources_from_session(session, project, source_path, revision, content_hash
         signature = module_signature(source_path)
         source_file = Path(project) / "source.sco"
         if signature is not None and source_file.is_file():
-            cache_key = digest_file(source_file) + ":" + signature
+            cache_key = "resource-cache-v2:" + digest_file(source_file) + ":" + signature
             if cache_path.is_file():
                 try:
                     cached = json.loads(cache_path.read_text())
@@ -488,8 +490,8 @@ def resources_from_session(session, project, source_path, revision, content_hash
             cached_resolutions = {
                 item["id"]: {
                     key: item.get(key) for key in
-                    ("name", "rotation", "scale", "status", "mesh_group", "submesh_count",
-                     "diagnostic_code", "diagnostic")
+                    ("name", "entry_no", "menu_entry_no", "rotation", "scale", "status", "mesh_group",
+                     "submesh_count", "diagnostic_code", "diagnostic")
                 }
                 for item in resolutions.values()
             }

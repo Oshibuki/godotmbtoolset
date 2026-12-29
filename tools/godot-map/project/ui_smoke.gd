@@ -52,6 +52,85 @@ func _run() -> void:
 	checks["terrain_triangle_count"] = main.terrain_triangle_count
 	checks["terrain_material_layers"] = main.terrain_material_layers.duplicate()
 
+	var initial_hash: String = main.content_hash
+	main.search_input.text = "destroy_castle_b"
+	main._apply_search_filters()
+	checks["search_name_total"] = main.search_filtered_ids.size() == 7 and main.search_list.item_count == 7
+	checks["search_summary_has_total"] = main.search_summary_label.text.contains("7 matching stable IDs")
+	var kind_index := 1
+	for index in range(main.kind_filter.item_count):
+		if main.kind_filter.get_item_text(index) == "Prop":
+			kind_index = index
+			break
+	main.kind_filter.select(kind_index)
+	main._apply_search_filters()
+	checks["search_combined_prop"] = main.search_filtered_ids.size() == 7
+	var plant_index := 1
+	for index in range(main.kind_filter.item_count):
+		if main.kind_filter.get_item_text(index) == "Plant":
+			plant_index = index
+			break
+	main.kind_filter.select(plant_index)
+	main._apply_search_filters()
+	checks["search_combined_empty"] = main.search_filtered_ids.is_empty() and main.search_list.item_count == 0
+	var first_match_id: String = ""
+	for item in main.objects:
+		if str(item.get("name", "")) == "spr_destroy_castle_b":
+			first_match_id = str(item["id"])
+			break
+	if first_match_id != "":
+		var match_position: Dictionary = main._find_object(first_match_id).get("position", {})
+		main.kind_filter.select(kind_index)
+		main.region_filter_check.button_pressed = true
+		for axis_index in range(3):
+			var value := float(match_position.get(["x", "y", "z"][axis_index], 0.0))
+			main.region_min_spins[axis_index].value = value - 1.0
+			main.region_max_spins[axis_index].value = value + 1.0
+		main._apply_search_filters()
+		checks["search_combined_region"] = main.search_filtered_ids.has(first_match_id)
+		main.region_filter_check.button_pressed = false
+	main.kind_filter.select(0)
+	main.search_input.text = "zzz_no_match"
+	main._apply_search_filters()
+	checks["search_empty"] = main.search_filtered_ids.is_empty() and main.search_list.item_count == 0
+	checks["search_empty_label"] = main.search_page_label.text.contains("0 matches")
+	main.search_input.text = "big_bush"
+	main._apply_search_filters()
+	checks["search_pagination_first"] = main.search_filtered_ids.size() == 103 and main.search_list.item_count == 20 and main.search_page == 0
+	main._on_search_next_pressed()
+	checks["search_pagination_next"] = main.search_page == 1 and main.search_list.item_count == 20
+	for _i in range(4):
+		main._on_search_next_pressed()
+	checks["search_pagination_last"] = main.search_page == 5 and main.search_list.item_count == 3 and main.search_next_button.disabled
+	checks["search_pagination_label"] = main.search_page_label.text.contains("Page 6/6") and main.search_page_label.text.contains("103 matches")
+	main._on_search_prev_pressed()
+	checks["search_pagination_prev"] = main.search_page == 4 and not main.search_prev_button.disabled
+	main.search_input.text = ""
+	main.status_filter.select(1)
+	main._apply_search_filters()
+	checks["search_status_entry_filter"] = main.search_filtered_ids.size() == 89
+	main.status_filter.select(0)
+	main.search_input.text = "destroy_castle_b"
+	main._apply_search_filters()
+	var selected_match := ""
+	if main.search_filtered_ids.size() >= 3:
+		selected_match = str(main.search_filtered_ids[2])
+		main.search_list.select(0)
+		main._on_search_result_selected(0)
+		checks["search_select_first"] = main.selected_id == str(main.search_filtered_ids[0])
+		checks["search_select_list_row"] = main.search_list.get_selected_items().size() == 1 and main.search_list.get_selected_items()[0] == 0
+		var target_center: Vector3 = main._marker_center(main._find_object(main.selected_id))
+		checks["search_select_focus"] = main.orbit_center.distance_to(target_center) < 0.01
+		main._select_object(selected_match)
+		var selected_rows: PackedInt32Array = main.search_list.get_selected_items()
+		checks["search_3d_selection_sync"] = main.selected_id == selected_match and selected_rows.size() == 1 and selected_rows[0] == 2
+	checks["search_state_unchanged"] = main.revision == 0 and main.content_hash == initial_hash
+	main.search_input.text = ""
+	main.kind_filter.select(0)
+	main.status_filter.select(0)
+	main.region_filter_check.button_pressed = false
+	main._apply_search_filters()
+
 	var prop_id := ""
 	for item in main.objects:
 		if str(item.get("kind", "")) == "Prop":

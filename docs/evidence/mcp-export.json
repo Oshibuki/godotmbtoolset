@@ -115,6 +115,20 @@
     "meshTextures": 2,
     "unknownGroupError": "unknown_mesh_group"
   },
+  "searchRead": {
+    "nameMatchTotal": 7,
+    "nameCaseInsensitive": true,
+    "tree14Total": 5,
+    "emptyNameTotal": 0,
+    "idPrefixMatched": 1,
+    "entryNoOneTotal": 56,
+    "entryNoZeroTotal": 463,
+    "kindEntryEntryNoOneTotal": 1,
+    "menuEntryNoZeroTotal": 624,
+    "bigBushTotal": 103,
+    "lastPageCount": 1,
+    "pastEndEmpty": true
+  },
   "verified": [
     "stdio handshake and eleven-tool allowlist",
     "side-effect-free reads and previews",
@@ -123,6 +137,7 @@
     "bounded revision-keyed terrain pages with real elevation and surface layers",
     "missing and incompatible terrain diagnostics without fabricated geometry",
     "bounded revision-keyed BRF resource resolution and real mesh/texture reads with diagnostics",
+    "bounded name, stable-ID-prefix, kind, EntryNo/MenuEntryNo and region filters with paging boundaries",
     "exclusive process owner",
     "session and preview ownership",
     "stale revision rejection",
