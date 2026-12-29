@@ -94,6 +94,7 @@ internal sealed class RpcServer(SceneSession session)
         catch (StagedParseException) { return Failure("staged_parse_failed"); }
         catch (ExportBlockedException) { return Failure("export_blocked"); }
         catch (KeyNotFoundException) { return Failure("unknown_object"); }
+        catch (TerrainCodeException ex) { return Failure(ex.Code); }
         catch (ArgumentOutOfRangeException) when (tool == "preview") { return Failure("invalid_position"); }
         catch (InvalidOperationException) { return Failure("invalid_operation"); }
         catch (Exception ex) when (ex is InvalidDataException or JsonException or OverflowException)

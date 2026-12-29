@@ -14,6 +14,8 @@ internal static class Tools
             [], ["expected_revision", "object_id"]),
         new("catalog", "Read the resource catalog of referenced kinds and modules without session ownership.",
             [], ["expected_revision"]),
+        new("decode_terrain", "Decode a Terrain code into its packed words, named fields and SCO ground grid compatibility.",
+            ["code"], ["expected_revision"]),
         new("preview", "Preview one absolute prop move. Replaces this session's previous preview.",
             ["session_id", "expected_revision", "object_id", "position"], []),
         new("commit", "Commit this session's current preview.",
@@ -44,6 +46,7 @@ internal static class Tools
     private static object Schema(string key) => key switch
     {
         "expected_revision" => new { type = "integer", minimum = 0 },
+        "code" => new { type = "string" },
         "position" => new
         {
             type = "object", additionalProperties = false, required = Axes,
@@ -85,6 +88,13 @@ internal static class Tools
         if (field.ValueKind != JsonValueKind.String || !field.TryGetGuid(out var id) || id == Guid.Empty)
             throw RpcError.InvalidParams();
         return id;
+    }
+
+    public static string TerrainCode(this JsonElement args)
+    {
+        var field = args.GetProperty("code");
+        if (field.ValueKind != JsonValueKind.String) throw RpcError.InvalidParams();
+        return field.GetString()!;
     }
 
     public static long Revision(this JsonElement args)
