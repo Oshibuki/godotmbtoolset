@@ -2,9 +2,10 @@
 set -euo pipefail
 
 src=$(cd "$(dirname "$0")" && pwd)
+repo=$(cd "$src/../.." && pwd)
 work=${GMBT_CACHE:-"$HOME/.cache/godotmbtoolset/spike-451"}
 sceneobj=${1:-"$HOME/.steam/steam/steamapps/common/MountBlade Warband/Modules/Native/SceneObj"}
-expected_summary=${2:-}
+expected_summary=${2:-"$repo/docs/evidence/sco-native-multiplayer-batch.json"}
 if [ ! -d "$sceneobj" ]; then
   echo "SceneObj directory not found: $sceneobj" >&2
   exit 2
@@ -41,4 +42,8 @@ bwrap --unshare-all --new-session --die-with-parent --clearenv \
   --input-dir /input --output-dir /out/roundtrip --summary /out/batch-evidence.json \
   > "$dest/run.log" 2>&1
 
-python3 -B "$src/sco_batch_check.py" "$dest" ${expected_summary:+"$expected_summary"}
+GMBT_SCENEOBJ="$sceneobj" bash "$repo/tests/Mcp/run.sh" --read-replay > "$dest/read-replay-evidence.json"
+
+python3 -B "$src/sco_batch_check.py" "$dest" ${expected_summary:+"$expected_summary"} \
+  --read-replay "$dest/read-replay-evidence.json" \
+  --expected-read-replay "$repo/docs/evidence/sco-native-multiplayer-read-replay.json"

@@ -16,6 +16,22 @@ SECTION_SETS = (
     ["header", "missionObjects", "terrain"],
     ["header", "missionObjects", "aiMesh", "terrain"],
 )
+READ_TOOLS = ["read", "inspect", "catalog", "decode_terrain", "probe", "risk_report"]
+FINDING_CODES = [
+    "underwater", "on_nav", "steep", "outside", "missing_bounds",
+    "overlap", "possible_overlap", "spawn_overlap", "blocked_entry",
+]
+SURFACES = ["ground", "water", "nav", "model"]
+NATIVE_SOURCE_SHA256 = "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f"
+TAMPER_OUTCOMES = {
+    "corruptImport": {"unavailable"},
+    "corruptJournal": {"invalid_data"},
+    "staleExpectedRevision": {"stale_revision"},
+    "staleAfterCommit": {"stale_revision"},
+    "malformedArguments": {"-32602"},
+    "invalidTerrainCode": {"invalid_terrain_code"},
+    "unsupportedTerrainCode": {"unsupported_terrain_code"},
+}
 
 
 def require(condition, label):
@@ -31,7 +47,83 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def check(directory: Path, expected_summary: Path | None):
+def check_read_replay(replay, baseline, expected, baseline_path: Path):
+    require(replay == expected, "read replay evidence matches expected record")
+    require(replay.get("schemaVersion") == 1 and replay.get("issue") == 28, "read replay schema")
+    require(replay.get("command") == "bash tools/sco/sco_batch_roundtrip.sh", "read replay command")
+    require(replay.get("selection") == {"pattern": "scn_multi_scene_*.sco", "sceneCount": 20},
+            "read replay selection")
+    require(replay.get("baseline") == {
+        "file": "docs/evidence/sco-native-multiplayer-batch.json",
+        "sha256": sha256_file(baseline_path),
+    }, "read replay baseline identity")
+    require(replay.get("readTools") == READ_TOOLS, "read replay tool set")
+    summary = replay.get("summary")
+    require(isinstance(summary, dict), "read replay summary")
+    require(summary.get("sceneCount") == 20 and summary.get("byteIdentical") == 20
+            and summary.get("stagedByteIdentical") == 20, "read replay totals")
+    require(summary.get("gatesUnchanged") is True and summary.get("tamperNegativeChecked") is True,
+            "read replay gate and tamper flags")
+
+    scenes = replay.get("scenes")
+    require(isinstance(scenes, list) and len(scenes) == len(EXPECTED_SCENES), "read replay scene list")
+    baseline_by_name = {scene["fileName"]: scene for scene in baseline["scenes"]}
+    for scene in scenes:
+        name = scene.get("fileName")
+        source = baseline_by_name.get(name)
+        require(source is not None, f"{name}: known baseline scene")
+        require(scene.get("revision") == 0, f"{name}: revision")
+        require(SHA256_PATTERN.match(str(scene.get("contentHash"))) is not None, f"{name}: content hash")
+        require(scene.get("baselineSha256") == source["sha256"] == source["outputSha256"],
+                f"{name}: baseline sha256")
+        require(scene.get("stagedSha256") == source["sha256"], f"{name}: staged bytes equal baseline")
+        require(scene.get("byteIdentical") is True, f"{name}: byte identical")
+        expected_gates = {
+            "G1": "PASS" if source["sha256"] == NATIVE_SOURCE_SHA256 else "NOT VERIFIED",
+            "G2": "NOT VERIFIED", "G3": "NOT VERIFIED", "G4": "NOT VERIFIED", "G5": "NOT VERIFIED",
+        }
+        require(scene.get("gates") == expected_gates, f"{name}: gate states unchanged")
+
+        surfaces = scene.get("surfaceAvailability")
+        require(isinstance(surfaces, dict) and set(surfaces) == set(SURFACES), f"{name}: surface availability")
+        for kind, surface in surfaces.items():
+            require(set(surface) == {"available", "status", "preview_only", "estimated", "missing_source"},
+                    f"{name}: {kind} surface fields")
+            require(isinstance(surface["available"], bool) and isinstance(surface["status"], str),
+                    f"{name}: {kind} surface flags")
+            require("height" not in surface and "bounds" not in surface, f"{name}: {kind} no fabricated values")
+            if surface["available"] is False:
+                require(surface["status"] in ("preview_only", "missing_source", "missing_bounds",
+                                              "out_of_range", "no_face", "multiple_faces"),
+                        f"{name}: {kind} explicit unavailable status")
+
+        preview = scene.get("previewOnly")
+        require(isinstance(preview, dict) and preview.get("grids_agree") is False
+                and preview.get("preview_only") is True and preview.get("status") == "preview_only",
+                f"{name}: preview-only grid disagreement")
+        missing = scene.get("missingSource")
+        require(isinstance(missing, dict) and missing.get("model") == "missing_bounds"
+                and missing.get("catalog") == "missing_source"
+                and missing.get("truncatedTerrain") == "missing_source"
+                and missing.get("truncatedAllBounds") == "missing_source",
+                f"{name}: missing-source outcomes")
+        require(scene.get("findingCodes") == FINDING_CODES, f"{name}: finding codes")
+        counts = scene.get("findingSummary")
+        require(isinstance(counts, dict) and set(counts) == set(FINDING_CODES) | {
+            "total", "confirmed_intersections", "suspected_intersections"},
+                f"{name}: finding summary")
+        require(sum(counts[code] for code in FINDING_CODES) == counts["total"], f"{name}: finding total")
+        tamper = scene.get("tamperNegative")
+        require(isinstance(tamper, dict) and set(tamper) == set(TAMPER_OUTCOMES), f"{name}: tamper keys")
+        for key, allowed in TAMPER_OUTCOMES.items():
+            require(tamper[key] in allowed, f"{name}: tamper {key}")
+
+    return {"sceneCount": len(scenes), "byteIdentical": summary["byteIdentical"],
+            "stagedByteIdentical": summary["stagedByteIdentical"]}
+
+
+def check(directory: Path, expected_summary: Path | None,
+          read_replay_path: Path | None = None, expected_read_replay_path: Path | None = None):
     evidence = json.loads((directory / "batch-evidence.json").read_text())
     require(evidence.get("schemaVersion") == 1, "schema version")
     require(evidence.get("format") == "warband-sco-batch", "format")
@@ -127,7 +219,15 @@ def check(directory: Path, expected_summary: Path | None):
         expected = json.loads(expected_summary.read_text())
         require(evidence == expected, "batch evidence matches expected summary")
 
-    return {
+    replay_summary = None
+    if read_replay_path is not None or expected_read_replay_path is not None:
+        require(read_replay_path is not None and expected_read_replay_path is not None,
+                "read replay requires both generated and expected evidence")
+        replay = json.loads(read_replay_path.read_text())
+        expected_replay = json.loads(expected_read_replay_path.read_text())
+        replay_summary = check_read_replay(replay, evidence, expected_replay, expected_summary)
+
+    result = {
         "sceneCount": len(scenes),
         "passed": passed,
         "failed": failed,
@@ -145,14 +245,20 @@ def check(directory: Path, expected_summary: Path | None):
             for scene in scenes
         ],
     }
+    if replay_summary is not None:
+        result["readReplay"] = replay_summary
+    return result
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("expected_summary", nargs="?", type=Path)
+    parser.add_argument("--read-replay", type=Path)
+    parser.add_argument("--expected-read-replay", type=Path)
     args = parser.parse_args()
     try:
-        print(json.dumps(check(args.directory, args.expected_summary), indent=2))
+        print(json.dumps(check(args.directory, args.expected_summary,
+                               args.read_replay, args.expected_read_replay), indent=2))
     except (OSError, KeyError, TypeError, ValueError) as exc:
         sys.exit(f"sco batch check failed: {exc}")

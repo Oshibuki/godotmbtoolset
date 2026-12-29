@@ -2,14 +2,16 @@
 
 import hashlib
 import json
+import re
 import resource
 import shutil
 import signal
 import struct
+import sys
 import uuid
 from pathlib import Path
 
-from client import Client, INITIALIZE, SOURCE, unavailable
+from client import Client, DLL, INITIALIZE, SOURCE, unavailable
 
 PROJECT = Path("project")
 JOURNAL = PROJECT / "journal.json"
@@ -36,6 +38,8 @@ RISK_CODES = [
     "underwater", "on_nav", "steep", "outside", "missing_bounds",
     "overlap", "possible_overlap", "spawn_overlap", "blocked_entry",
 ]
+SURFACES = ["ground", "water", "nav", "model"]
+SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 
 
 def sco_sections(source):
@@ -896,5 +900,360 @@ def main():
     }, indent=2))
 
 
+READ_TOOLS = ["read", "inspect", "catalog", "decode_terrain", "probe", "risk_report"]
+
+
+def dir_digest(directory, exclude=()):
+    return {p.name: digest(p.read_bytes()) for p in directory.iterdir()
+            if p.is_file() and p.name not in exclude}
+
+
+def staging_paths(directory):
+    return sorted(p.name for p in directory.glob("staging-*"))
+
+
+def agreeing_code(width, height):
+    """A documented six-word Terrain code whose decoded grid is width x height."""
+    words = [100, 0x80000000 | 100, 50, (2 * (height - 1) << 10) | (2 * (width - 1)),
+             (3 << 28) | 0x5078A0A, 4]
+    return "0x" + "".join(f"{word:08x}" for word in reversed(words))
+
+
+def check_read_only_set(server, scene, entry, preview_code, agree_code):
+    """Assert the complete read-only tool set over one committed Native revision."""
+    revision, content_hash = scene["revision"], scene["content_hash"]
+    width, height = entry["terrain"]["width"], entry["terrain"]["height"]
+    bounds = {"min_x": 0, "min_y": 0, "max_x": width - 1, "max_y": height - 1}
+    ground_summary = {"width": width, "height": height, "layers": entry["terrain"]["layerCount"]}
+    mesh_summary = {"vertices": entry["aiMesh"]["vertices"],
+                    "edges": entry["aiMesh"]["edges"], "faces": entry["aiMesh"]["faces"]}
+
+    state = server.call("read")
+    assert state["revision"] == revision and state["content_hash"] == content_hash
+    assert len(state["objects"]) == entry["missionObjectCount"]
+    assert state["terrain"] == ground_summary and state["ai_mesh"] == mesh_summary
+
+    inspected = server.call("inspect")
+    assert inspected["revision"] == revision and inspected["content_hash"] == content_hash
+    assert "session_id" not in inspected and inspected["object_count"] == len(state["objects"])
+    assert [(o["id"], o["kind"], o["position"]) for o in inspected["objects"]] == [
+        (o["id"], o["kind"], o["position"]) for o in state["objects"]]
+    detail = server.call("inspect", object_id=first(state)["id"])
+    assert detail["object_count"] == len(state["objects"]) and len(detail["objects"]) == 1
+    assert detail["objects"][0]["position"] == first(state)["position"]
+
+    catalog = server.call("catalog")
+    assert catalog["revision"] == revision and catalog["content_hash"] == content_hash
+    assert catalog["advisory"] is True and catalog["modules"] == []
+    assert catalog["module_source"]["available"] is False
+    assert catalog["module_source"]["status"] == "missing_source"
+
+    disagree = server.call("decode_terrain", code=preview_code)
+    assert disagree["revision"] == revision and disagree["content_hash"] == content_hash
+    assert disagree["compatibility"]["sco_ground_grid"] == ground_summary
+    assert disagree["compatibility"]["grids_agree"] is False
+    assert disagree["compatibility"]["step_agreement"] == "unverified"
+    assert disagree["compatibility"]["preview_only"] is True and disagree["compatibility"]["reason"]
+    agree = server.call("decode_terrain", code=agree_code)
+    assert agree["revision"] == revision and agree["content_hash"] == content_hash
+    assert agree["grid"]["samples_x"] == width and agree["grid"]["samples_y"] == height
+    assert agree["compatibility"]["grids_agree"] is True
+    assert agree["compatibility"]["preview_only"] is False
+
+    ground = server.call("probe", x=10, y=20, surface="ground")
+    assert ground["revision"] == revision and ground["content_hash"] == content_hash
+    assert ground["surface"]["available"] is True and ground["surface"]["status"] == "ok"
+    assert ground["surface"]["preview_only"] is False and ground["surface"]["estimated"] is False
+    assert ground["surface"]["source"] == "sco_ground_elevation" and ground["surface"]["bounds"] == bounds
+    assert isinstance(ground["surface"]["height"], (int, float))
+
+    preview = server.call("probe", x=10, y=20, surface="ground", code=preview_code)
+    assert preview["revision"] == revision and preview["content_hash"] == content_hash
+    assert preview["preview_only"] is True and preview["surface"]["available"] is False
+    assert preview["surface"]["preview_only"] is True and preview["surface"]["status"] == "preview_only"
+    assert "height" not in preview["surface"] and preview["surface"]["reason"]
+    assert preview["terrain_code_compatibility"]["grids_agree"] is False
+
+    out_of_range = server.call("probe", x=width + 10, y=0, surface="ground")
+    assert out_of_range["surface"]["available"] is False
+    assert out_of_range["surface"]["status"] == "out_of_range" and "height" not in out_of_range["surface"]
+
+    water = server.call("probe", x=10, y=20, surface="water")
+    assert water["surface"]["available"] is True and water["surface"]["estimated"] is True
+    assert water["surface"]["status"] == "estimated" and water["surface"]["height"] == -0.30
+
+    nav = server.call("probe", x=10, y=20, surface="nav")
+    assert nav["surface"]["kind"] == "nav"
+    if entry["aiMesh"]["faces"] == 0:
+        assert nav["surface"]["available"] is False and nav["surface"]["status"] == "no_face"
+        assert "height" not in nav["surface"]
+    else:
+        assert nav["surface"]["status"] in ("ok", "multiple_faces", "no_face")
+        assert ("height" in nav["surface"]) == nav["surface"]["available"]
+
+    model = server.call("probe", x=10, y=20, surface="model")
+    assert model["surface"]["available"] is False and model["surface"]["status"] == "missing_bounds"
+    assert model["surface"]["missing_source"] == "brf_model_bounds"
+    assert "height" not in model["surface"] and model["surface"]["reason"]
+
+    report = server.call("risk_report")
+    assert report["revision"] == revision and report["content_hash"] == content_hash
+    assert report["advisory"] is True and report["preview_only"] is False
+    assert report["finding_codes"] == RISK_CODES
+    assert report["sources"]["ground"]["available"] is True
+    assert report["sources"]["ground"]["bounds"] == bounds
+    assert report["sources"]["water"]["available"] is True and report["sources"]["water"]["estimated"] is True
+    assert report["sources"]["model"]["available"] is False
+    assert report["sources"]["model"]["status"] == "missing_bounds" and "height" not in report["sources"]["model"]
+    assert report["sources"]["bounds"]["status"] == "ok" and report["sources"]["bounds"]["bounds"] == bounds
+    assert report["summary"]["missing_bounds"] == len(state["objects"])
+    ids = {obj["id"] for obj in state["objects"]}
+    assert report["confirmed_intersections"] == [f for f in report["findings"] if f["code"] == "overlap"]
+    assert report["suspected_intersections"] == [f for f in report["findings"] if f["code"] == "possible_overlap"]
+    for finding in report["findings"]:
+        assert finding["revision"] == revision and finding["content_hash"] == content_hash
+        assert finding["object_id"] in ids and finding["code"] in RISK_CODES and finding["advisory"] is True
+    assert report["summary"]["total"] == len(report["findings"])
+    assert sum(report["summary"][code] for code in RISK_CODES) == len(report["findings"])
+    for code in RISK_CODES:
+        assert report["summary"][code] == sum(1 for f in report["findings"] if f["code"] == code)
+
+    preview_report = server.call("risk_report", code=preview_code)
+    assert preview_report["revision"] == revision and preview_report["content_hash"] == content_hash
+    assert preview_report["preview_only"] is True
+    assert preview_report["sources"]["ground"]["available"] is False
+    assert preview_report["sources"]["ground"]["status"] == "preview_only"
+    assert "height" not in preview_report["sources"]["ground"]
+    assert preview_report["summary"]["steep"] == 0 and preview_report["summary"]["underwater"] == 0
+    assert preview_report["summary"]["missing_bounds"] == len(state["objects"])
+    return {
+        "surfaceAvailability": {kind: {key: report["sources"][kind][key]
+                                       for key in ("available", "status", "preview_only", "estimated", "missing_source")}
+                                for kind in SURFACES},
+        "previewOnly": {"code": preview_code, "grids_agree": disagree["compatibility"]["grids_agree"],
+                        "preview_only": preview["preview_only"], "status": preview["surface"]["status"]},
+        "findingSummary": report["summary"],
+    }
+
+
+def check_read_tamper_negatives(server, scene, preview_code):
+    """Mismatched revisions, invalid codes and malformed arguments for every read tool."""
+    revision = scene["revision"]
+    for name, args in (
+        ("inspect", {}), ("catalog", {}),
+        ("decode_terrain", {"code": preview_code}),
+        ("probe", {"x": 10, "y": 20, "surface": "ground"}),
+        ("risk_report", {}),
+    ):
+        result = server.call(name, expected_revision=revision + 1, error="stale_revision", **args)
+        assert result["actual_revision"] == revision and result["expected_revision"] == revision + 1
+
+    unknown_cases = [
+        ("read", {"path": "../outside"}), ("inspect", {"unknown": 1}),
+        ("catalog", {"destination": "/tmp/outside"}), ("decode_terrain", {"code": preview_code, "path": "../outside"}),
+        ("probe", {"x": 10, "y": 20, "surface": "ground", "unknown": 1}),
+        ("risk_report", {"path": "../outside"}),
+    ]
+    for name, args in unknown_cases:
+        server.call(name, error=-32602, **args)
+    server.call("inspect", object_id="../outside", error=-32602)
+    server.call("probe", x=10, y=20, surface="model", model="../outside", error=-32602)
+    server.call("probe", x=10, y=20, surface="ground", code="../outside", error="invalid_terrain_code")
+    for index, (name, args) in enumerate(unknown_cases):
+        body = json.dumps(args)[1:-1]
+        server.line('{"jsonrpc":"2.0","id":"native-dup-' + str(index) + '","method":"tools/call",'
+                    '"params":{"name":"' + name + '","arguments":{' + body + ',' + body + '}}}')
+        assert server.receive("native-dup-" + str(index))["error"]["code"] == -32602
+
+    invalid_code = "0x00000001300389800003a4ea000058340000637a0000399g"
+    unsupported_code = "0x00000004f5078a0ac00320c8000000328000006400000064"
+    for name, args in (
+        ("decode_terrain", {"code": invalid_code}),
+        ("probe", {"x": 10, "y": 20, "surface": "ground", "code": invalid_code}),
+        ("risk_report", {"code": invalid_code}),
+    ):
+        assert server.call(name, error="invalid_terrain_code", **args) == {"code": "invalid_terrain_code"}
+    for name, args in (
+        ("decode_terrain", {"code": unsupported_code}),
+        ("probe", {"x": 10, "y": 20, "surface": "ground", "code": unsupported_code}),
+        ("risk_report", {"code": unsupported_code}),
+    ):
+        assert server.call(name, error="unsupported_terrain_code", **args) == {"code": "unsupported_terrain_code"}
+    return {"staleExpectedRevision": "stale_revision", "malformedArguments": "-32602",
+            "invalidTerrainCode": "invalid_terrain_code", "unsupportedTerrainCode": "unsupported_terrain_code"}
+
+
+def check_native_missing_sources(source, entry, preview_code, scope):
+    """Truncated SCOs never substitute ground heights or zero bounds."""
+    ai, _ = sco_sections(source)
+    assert ai is not None
+    no_terrain = Path(scope + "-missing-terrain.sco")
+    no_terrain.write_bytes(source[:ai[2]])
+    with Client(Path(scope + "-missing-terrain"), no_terrain) as server:
+        scene = server.initialize()
+        assert scene["revision"] == 0 and SHA256_PATTERN.match(scene["content_hash"])
+        ground = server.call("probe", x=10, y=20, surface="ground")
+        assert ground["surface"]["available"] is False and ground["surface"]["status"] == "missing_source"
+        assert ground["surface"]["missing_source"] == "terrain_section" and "height" not in ground["surface"]
+        report = server.call("risk_report")
+        assert report["sources"]["ground"]["available"] is False
+        assert report["sources"]["ground"]["status"] == "missing_source" and "height" not in report["sources"]["ground"]
+        assert report["summary"]["steep"] == 0 and report["summary"]["underwater"] == 0
+        assert report["sources"]["model"]["status"] == "missing_bounds"
+        if entry["aiMesh"]["vertices"] > 0:
+            assert report["sources"]["bounds"]["status"] == "ok"
+            assert report["sources"]["bounds"]["bounds"]["max_x"] > 0
+        else:
+            assert report["sources"]["bounds"]["status"] == "missing_source"
+            assert "bounds" not in report["sources"]["bounds"]
+        with_code = server.call("risk_report", code=preview_code)
+        assert with_code["sources"]["ground"]["status"] == "missing_source"
+        assert with_code["terrain_code_compatibility"]["step_agreement"] == "missing_ground_grid"
+
+    _, version, count = struct.unpack_from("<III", source)
+    assert version == 4
+    offset = 12
+    for _ in range(count):
+        offset += 84 + struct.unpack_from("<I", source, offset + 60)[0]
+    no_sections = Path(scope + "-missing-all.sco")
+    no_sections.write_bytes(source[:offset])
+    with Client(Path(scope + "-missing-all"), no_sections) as server:
+        server.initialize()
+        report = server.call("risk_report")
+        assert report["sources"]["ground"]["status"] == "missing_source"
+        assert report["sources"]["nav"]["available"] is False
+        assert report["sources"]["nav"]["status"] == "missing_source"
+        assert report["sources"]["nav"]["missing_source"] == "sco_ai_mesh"
+        assert "height" not in report["sources"]["nav"]
+        assert report["sources"]["bounds"]["status"] == "missing_source"
+        assert "bounds" not in report["sources"]["bounds"]
+        nav = server.call("probe", x=10, y=20, surface="nav")
+        assert nav["surface"]["available"] is False and nav["surface"]["status"] == "missing_source"
+        assert "height" not in nav["surface"]
+    return {"model": "missing_bounds", "catalog": "missing_source",
+            "truncatedTerrain": "missing_source", "truncatedAllBounds": "missing_source"}
+
+
+def native_read_replay(dll, sceneobj, baseline_path):
+    """Replay the complete read-only tool set over all 20 native multiplayer scenes."""
+    baseline_bytes = Path(baseline_path).read_bytes()
+    baseline = json.loads(baseline_bytes)
+    assert baseline["schemaVersion"] == 1 and baseline["format"] == "warband-sco-batch"
+    assert len(baseline["scenes"]) == 20
+    assert baseline["summary"] == {"total": 20, "passed": 20, "failed": 0, "byteIdentical": 20}
+    records = []
+    base = Path("native-read-replay")
+    base.mkdir(exist_ok=True)
+
+    for entry in baseline["scenes"]:
+        name = entry["fileName"]
+        source_path = Path(sceneobj) / name
+        source = source_path.read_bytes()
+        assert digest(source) == entry["sha256"] == entry["outputSha256"]
+        width, height = entry["terrain"]["width"], entry["terrain"]["height"]
+        preview_code = NATIVE_CODE if (width, height) != (79, 78) else COMPATIBLE_CODE
+        agree_code = agreeing_code(width, height)
+        project = base / name[:-4]
+        gates = {"G1": "PASS" if entry["sha256"] == SOURCE_HASH else "NOT VERIFIED",
+                 "G2": "NOT VERIFIED", "G3": "NOT VERIFIED", "G4": "NOT VERIFIED", "G5": "NOT VERIFIED"}
+
+        with Client(project, source_path) as server:
+            scene = server.initialize()
+            assert scene["revision"] == 0 and SHA256_PATTERN.match(scene["content_hash"])
+            before = dir_digest(project)
+            assert staging_paths(project) == []
+            observed = check_read_only_set(server, scene, entry, preview_code, agree_code)
+            tamper = check_read_tamper_negatives(server, scene, preview_code)
+            assert dir_digest(project) == before and staging_paths(project) == []
+
+            report = server.write("export", 0)
+            assert report["revision"] == 0 and report["content_hash"] == scene["content_hash"]
+            assert report["gates"] == gates
+            assert report["staged_sha256"] == entry["sha256"] == entry["outputSha256"]
+            assert report["object_count"] == entry["missionObjectCount"]
+            assert report["terrain"] == {"width": width, "height": height, "layers": entry["terrain"]["layerCount"]}
+            assert report["ai_mesh"] == {"vertices": entry["aiMesh"]["vertices"],
+                                        "edges": entry["aiMesh"]["edges"], "faces": entry["aiMesh"]["faces"]}
+            assert server.verify(report) == report
+            staged = project / ("staging-" + str(uuid.UUID(report["run_id"])))
+            staged_before = dir_digest(staged)
+            staged_names = staging_paths(project)
+            assert staged.is_dir() and staged_names == [staged.name]
+            assert digest((staged / report["artifact"]).read_bytes()) == entry["sha256"]
+
+            assert check_read_only_set(server, scene, entry, preview_code, agree_code) == observed
+            assert check_read_tamper_negatives(server, scene, preview_code) == tamper
+            assert dir_digest(staged) == staged_before and staging_paths(project) == staged_names
+
+            # A stale read after a real commit must still reject the old revision explicitly.
+            moved = server.commit(0, server.preview(0, first(server.call("read")), 0.125))
+            assert moved["revision"] == 1 and moved["content_hash"] != entry["sha256"]
+            assert server.call("read")["revision"] == 1
+            for call_name, args in (
+                ("inspect", {}), ("catalog", {}),
+                ("decode_terrain", {"code": preview_code}),
+                ("probe", {"x": 10, "y": 20, "surface": "ground"}),
+                ("risk_report", {}),
+            ):
+                assert server.call(call_name, expected_revision=0, error="stale_revision", **args)[
+                    "actual_revision"] == 1
+            assert server.write("export", 0, error="stale_revision")["actual_revision"] == 1
+            assert dir_digest(staged) == staged_before and staging_paths(project) == staged_names
+            tamper["staleAfterCommit"] = "stale_revision"
+
+            # Tampering with the committed project data must yield an explicit invalid outcome.
+            (project / "journal.json").write_bytes(b'{"Entries":')
+            assert server.call("read", error="invalid_data") == {"code": "invalid_data"}
+            assert server.call("risk_report", error="invalid_data") == {"code": "invalid_data"}
+            tamper["corruptJournal"] = "invalid_data"
+
+        corrupted = Path(name[:-4] + "-corrupt.sco")
+        corrupted.write_bytes(source[:12])
+        unavailable(base / (name[:-4] + "-corrupt-truncated"), corrupted)
+        corrupted.write_bytes(bytes([source[0] ^ 1]) + source[1:])
+        unavailable(base / (name[:-4] + "-corrupt-header"), corrupted)
+        tamper["corruptImport"] = "unavailable"
+
+        missing = check_native_missing_sources(source, entry, preview_code, name[:-4])
+        records.append({
+            "fileName": name,
+            "revision": 0,
+            "contentHash": scene["content_hash"],
+            "baselineSha256": entry["sha256"],
+            "byteIdentical": True,
+            "stagedSha256": entry["sha256"],
+            "gates": gates,
+            "surfaceAvailability": observed["surfaceAvailability"],
+            "previewOnly": observed["previewOnly"],
+            "missingSource": missing,
+            "findingCodes": RISK_CODES,
+            "findingSummary": observed["findingSummary"],
+            "tamperNegative": tamper,
+        })
+
+    print(json.dumps({
+        "schemaVersion": 1,
+        "issue": 28,
+        "command": "bash tools/sco/sco_batch_roundtrip.sh",
+        "selection": {"pattern": "scn_multi_scene_*.sco", "sceneCount": 20},
+        "baseline": {
+            "file": "docs/evidence/sco-native-multiplayer-batch.json",
+            "sha256": digest(baseline_bytes),
+        },
+        "readTools": READ_TOOLS,
+        "summary": {
+            "sceneCount": len(records),
+            "byteIdentical": sum(1 for r in records if r["byteIdentical"]),
+            "stagedByteIdentical": sum(1 for r in records if r["stagedSha256"] == r["baselineSha256"]),
+            "gatesUnchanged": True,
+            "tamperNegativeChecked": True,
+        },
+        "scenes": records,
+    }, indent=2))
+
+
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) == 5 and sys.argv[4] == "--read-replay":
+        native_read_replay(DLL, Path(sys.argv[2]), Path(sys.argv[3]))
+    else:
+        main()
