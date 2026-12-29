@@ -1,6 +1,6 @@
 # Headless MCP and staging export
 
-Issue #12 exposes nine tools over one JSON-RPC 2.0 stdio connection.
+The MCP server exposes eleven scene/resource tools over one JSON-RPC 2.0 stdio connection.
 [MapProject](map-core.md) owns the scene, journal, validation, and SCO bytes.
 This host runs in explicit headless mode. It has no Godot connection or
 community tools.
@@ -62,6 +62,8 @@ scene or raw SCO bytes into the agent context.
 | `read_objects` | None | A bounded page of objects with stable IDs, kinds, and native positions, plus revision, content hash, filtered total, paging state, and `next_offset`. |
 | `read_delta` | `since_revision` | Current revision metadata and a bounded page of current-state object upserts folded from `(since_revision, revision]`, plus an empty `deleted_object_ids` list. |
 | `terrain` | None | Revision/content-hash identity, availability `status`/`diagnostic`, grid dimensions, layer metadata, elevation summary, and a bounded page of terrain cells (`elevation`, `leveling`, material layer weights), with paging state. Missing or incompatible terrain returns an explicit status, not fabricated data. |
+| `resources` | `object_ids` | Revision/content-hash identity, read-only module status, and bounded resolution metadata for 1–200 object IDs: name, rotation, scale, resolved mesh group or machine-readable diagnostic. |
+| `mesh` | `group` | One resolved BRF mesh group with bounded submesh geometry arrays and diffuse texture metadata, tied to revision/content-hash identity. |
 | `preview` | `session_id`, `expected_revision`, `object_id`, `position` | A new `preview_id`, base revision, candidate content hash, prop position, and validation. A successful preview replaces the previous preview. |
 | `commit` | `session_id`, `expected_revision`, `preview_id` | The new committed revision, content hash, and validation. |
 | `undo` | `session_id`, `expected_revision` | The previous content and hash at a new revision. Undo consumes the latest remaining commit and expires any preview. |
@@ -91,6 +93,35 @@ maximum. Only the object's `Position` origin is tested. `kind`, `region`, and
 `object_ids` combine with AND. Unknown fields, duplicate fields, invalid IDs,
 and malformed nested points are invalid parameters.
 
+
+### Bounded BRF resource and mesh reads
+
+`resources` is a side-effect-free read over the read-only module resources
+associated with the source scene. The MCP process receives the source module
+directory (`--module-root`; the Godot backend derives it from the source SCO's
+`SceneObj` parent), scans `CommonRes/*.brf` and any module `Resource/*.brf`,
+and reads `scene_props.txt` without writing them. `object_ids` contains 1–200
+unique, nonempty UUIDs; optional `expected_revision` applies the usual stale
+revision check. Each returned item includes `id`, `kind`, `name`, `rotation`
+(9 row-major floats), `scale` (3 floats), and `status`. Resolved items report
+`mesh_group` and `submesh_count`. Unresolved items report a machine-readable
+`diagnostic_code` and message: `module_unavailable`, `source_name_missing`,
+`scene_prop_not_found`, `mesh_not_found`, `entry_point_no_mesh`,
+`unsupported_kind`, `mesh_exceeds_bounds`, `material_not_found`,
+`texture_not_found`, or `texture_invalid`. Entry points are invisible spawn
+markers and intentionally have no BRF mesh.
+
+`mesh` accepts one required `group` name (1–128 characters from
+`A-Z, a-z, 0-9, _, ., -`) and optional `expected_revision`. It reads one
+resolved mesh group from the module catalog, returning its submeshes with
+mesh/material names, relative BRF path and SHA-256, diffuse texture metadata
+(name, absolute read-only path, relative path), and geometry arrays
+(`positions` unique triples, `vertex_position_indices`, normals, UVs, raw
+vertex colors and triangle indices). Geometry is bounded to 65,536 positions
+or vertices and 131,072 triangles per group; oversized or malformed meshes
+fail with `mesh_exceeds_bounds`, `mesh_invalid`, `unknown_mesh_group`, or
+`module_unavailable`. Godot never parses BRF files; it consumes only these
+bounded results and derived PNG textures written outside the canonical project.
 
 ### Bounded terrain pages
 

@@ -13,10 +13,11 @@ client for [G2](docs/design/staged-battle-load.md#live-g2-result).
 G3 through G5 remain unverified. See the [roadmap](docs/roadmap.md) for the
 work needed to reach the first playable milestone at G4.
 A [Godot map GUI prototype](docs/design/godot-map-gui.md) now projects the
-actual Native scene objects and SCO terrain heightfield, and commits, undoes
-and exports edits through MapCore over MCP. It is a derived projection
-prototype, not the production Godot adapter; BRF meshes, textures and the
-production coordinate/rotation mapping are not yet verified.
+actual Native scene objects, SCO terrain heightfield and resolved real BRF
+meshes with their DDS diffuse textures, and commits, undoes and exports edits
+through MapCore over MCP. It is a derived projection prototype, not the
+production Godot adapter; unresolved resources use diagnostic placeholders
+and the coordinate/rotation mapping is still prototype-derived.
 
 The [Linux compatibility fixture](docs/design/community-godot-mcp-adapter.md#reproduce-the-linux-run)
 checks three community MCP bridges, including recovery after an unsaved
@@ -115,11 +116,16 @@ supports left-click selection, right-drag orbit, wheel zoom, `F` focus,
 `Home` overview, offset moves with preview-to-commit, undo and validated
 staged export. The 3D view also renders the SCO terrain heightfield through
 bounded, revision-aware MCP terrain pages, and shows an explicit diagnostic
-when a scene has no compatible terrain section. See the
+when a scene has no compatible terrain section. Prop and Plant objects resolve
+read-only module BRF meshes and DDS diffuse textures through bounded MCP
+`resources`/`mesh` reads; unresolved objects render magenta diagnostic
+placeholders instead of fabricated model geometry. See the
 [GUI design record](docs/design/godot-map-gui.md) and
-[JSON evidence](docs/evidence/godot-map-gui.json). Object markers are
-presentation volumes, BRF meshes are not projected, the terrain cell mapping is
-a documented prototype derivation, and the GUI grants no G3-G5 credit.
+[JSON evidence](docs/evidence/godot-map-gui.json) (including the
+[missing-resource placeholder capture](docs/evidence/godot-map-gui-missing-resource.png)).
+The terrain cell mapping and BRF rotation convention are documented prototype
+derivations, normal maps/shader effects/animation are not yet projected, and
+the GUI grants no G3-G5 credit.
 
 ```bash
 bash tools/godot-map/run.sh --accept --source /path/to/scn_multi_scene_1.sco

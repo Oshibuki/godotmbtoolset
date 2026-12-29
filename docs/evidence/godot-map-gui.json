@@ -22,10 +22,12 @@
     "mcp_tools": [
       "commit",
       "export",
+      "mesh",
       "preview",
       "read",
       "read_delta",
       "read_objects",
+      "resources",
       "terrain",
       "undo",
       "validate"
@@ -124,10 +126,110 @@
       },
       "cells_sha256": "3399528a61efd87547e8528956293f9688c0d7367721b827fbacc6199400dc65"
     },
+    "resource_projection": {
+      "module_status": "available",
+      "module_files_scanned": 220,
+      "module_files_skipped": 1,
+      "mesh_group_count": 2939,
+      "material_count": 633,
+      "model_group_count": 69,
+      "submesh_count": 134,
+      "triangle_count": 32139,
+      "texture_count": 34,
+      "resolved_object_count": 502,
+      "placeholder_object_count": 122,
+      "diagnostics": {
+        "entry_point_no_mesh": 89,
+        "mesh_not_found": 33
+      },
+      "coordinate_convention": "native X,Y -> Godot X,Z; native Z -> Godot Y; row-major rotation acts on scaled native local column vector; 0.1 world units per native unit; prototype convention, not engine-verified"
+    },
     "ai_mesh": {
       "vertices": 1110,
       "edges": 2126,
       "faces": 987
+    }
+  },
+  "module_resources": {
+    "roots": {
+      "module": {
+        "file_count": 705,
+        "tree_sha256_before": "2a9d99725f7a10986a035c7fb2a732e38fc6964825d1caf84466c9b5cf110477",
+        "tree_sha256_after": "2a9d99725f7a10986a035c7fb2a732e38fc6964825d1caf84466c9b5cf110477",
+        "unchanged": true
+      },
+      "common_res": {
+        "file_count": 221,
+        "tree_sha256_before": "f64f602c3b398b46829cab663d07653ae62d6595ecc0ba7ff0b376664b1b4419",
+        "tree_sha256_after": "f64f602c3b398b46829cab663d07653ae62d6595ecc0ba7ff0b376664b1b4419",
+        "unchanged": true
+      },
+      "textures": {
+        "file_count": 1270,
+        "tree_sha256_before": "2051c43e806d5b46f875218003ad1d7644513e9fa3ac6dc763a343c69803812e",
+        "tree_sha256_after": "2051c43e806d5b46f875218003ad1d7644513e9fa3ac6dc763a343c69803812e",
+        "unchanged": true
+      }
+    },
+    "all_unchanged": true,
+    "checked_files": 53,
+    "brf_files": 19,
+    "texture_files": 34,
+    "all_snapshot_hashes_match_sources": true,
+    "source_hashes": {
+      "CommonRes/destroy.brf": "e6fa5ff0172d425bfaae046dd30b95b75bcd5168b8d62de493791962919d947d",
+      "Textures/stone_wall_8.dds": "25cb687a1a1fbbea704406352ec1b8b71b3b24c19752f2bcbdcc7e3bf7128f16",
+      "Textures/stone_wall_9.dds": "936b120d1658f750fd3f89a8ac8ba5eed1cec7cb2869f336a370bc648f500d3f",
+      "Textures/planks_3.dds": "e8904d946fdacc4cb11007efe128e468738357277dfb96e5404918c5ccd8a677",
+      "Textures/planks.dds": "18445735ccacbdd3c3aa6eab7ad12f75ab66acb1f10fef3f0b43d8ff4baef3a9",
+      "CommonRes/town_houses_d.brf": "1fc506031cc3f1fd60f641d8f5f2798716ae5ea87c997325fb1467640f69edf1",
+      "Textures/stone_wall_5.dds": "e9673b91171e68fb300ff50da652f35db98260fdb11629d330d3722ac60eb198",
+      "Textures/stone_wall_2.dds": "6b0f1e16bb9091d71b809d16dc375d0f003d6ed2d39235f342dee757b87619e4",
+      "CommonRes/castle_f.brf": "1b63fc4495c4cd87c5a1542094b8620a3022f7c0bacb816848482eee89bd952f",
+      "CommonRes/xtree_meshes_c.brf": "60b57177968599d540ee80494b313904068880cd142de7ea840505f65cdfa261",
+      "Textures/trees.dds": "36fe65828a7a8f0445c56ac1ef4e987449eb1de04144237378ba40b1ebc50f5d",
+      "Textures/bark.dds": "34aa630d6971765c01cbfbab1e3734c9773ad2090952be36d7f3d1c9cb369f3b",
+      "CommonRes/plant_meshes.brf": "7f3a187483666104abe4944ee60bb86da4d8f4ead1a4c31813ed79574f79f24c",
+      "Textures/bushes.dds": "26dd81ab73046700113048af1bc3eeca8c42259c3113f98ad6e3e9c7e03ad1e6",
+      "CommonRes/xtree_meshes_b.brf": "b56275bd34b0127ce40045994d1622a4c3617243b128225d06aa5a3e5c4e3d2c",
+      "Textures/bark_c.dds": "2ad4039df0b91da89ec6e087f3e1f3e928bbb4b3e5714ba1a0a48db27bb1a397",
+      "CommonRes/grass_meshes_b.brf": "82138121ac5d1d2313c20e2c92a3acc776f4dd71e0bb97986fee385e690157aa",
+      "Textures/grass.dds": "3c775689878bdcbb333f00b19c3066a7bdbf8abd19ab5ad962aaef77e65ff594",
+      "CommonRes/tree_meshes.brf": "bf7246f279dc1514a595f0bebad25157a192d7b3beb030021edaae1b346b4600",
+      "CommonRes/object_meshes.brf": "06f8a552ef68c4b3958d2f2f77ee97c99ff7913f2bb59743574828f6e3de85a7",
+      "Textures/building_alpha.dds": "1d0a6792f30c87f1fae41e3706de7f46b8d7e861a49672c34cb09eb8d7f59c78",
+      "Textures/objects.dds": "b987c8480ce3dc6b9388401362d1c83e9321836cf486b34d68e2b9361b5ebc73",
+      "Textures/planks_2.dds": "d2576e770c0d0d980d32dd648140253d29887fff365739d921915c9980ee6486",
+      "CommonRes/food.brf": "be43a539f13c371d1c13728c029f54d8abda11626807203a5ea67c238adbd5f5",
+      "Textures/roof_thatched.dds": "898db87671f6873520803f3dd506e5da4a0eaf052f87be6ce2154c2efc114e18",
+      "CommonRes/object_b.brf": "b4cb5a73b61e6eefc2ebb1de754e5e5c4c74f3cc16b54f3bdcfabd29044209b3",
+      "Textures/trunks.dds": "a5143d20b052eab95db78b262c6e36b3f0582a9034f9e0a0a24f6c9970db3344",
+      "Textures/tree_e.dds": "5b0e8ed124343eea1478edd25956b53a735e2b2846b7c2ccbbf5ed23fc6d17f6",
+      "CommonRes/village_houses_a.brf": "4d5d8e5b9144c50dcff235a600321e2ef9b70ce9687eb97fcf5e28845515b4b8",
+      "Textures/wall5.dds": "5496b7d79be47b89de9e62a9ad33108e3ee5c4b79b1b1f96d1c15540e288a2c0",
+      "Textures/building_details.dds": "f649ddeddef312a72e39f5bd87891cd29864db68b33cb47be08e2adbe90c5a7c",
+      "Textures/building_details_3.dds": "064e86bd3f8c8c88cdd3613fc8248758f3769d0fcf7d46501caedc45ef4500a1",
+      "Textures/roof_plates.dds": "8e726594d500a1cf04501e5e3e9681cd53686c5029f69b429cc61f7ced228ac5",
+      "CommonRes/village_houses.brf": "7ea3a53748758afb204fa09990ae855516a996854e641bb45e88e7aa2220865e",
+      "Textures/stone_buildings.dds": "a933e3dce1bb0d437c5ded6af035c30b31f6e560b1b75c956a72a58f58aa8d17",
+      "CommonRes/interiors_a.brf": "ba34a4dd8c0a9c5f6364b67d95ccf6aff9d6b581d1b4ecaf1feec285f0af7510",
+      "CommonRes/xtree_meshes.brf": "77efe91b8855a79320bb8808907d83593882cdae99eeb74ae0f21fedb42e8744",
+      "Textures/tree_c.dds": "32ffd4779e225752b3617d7e43f7f4c54315bd2f5bdcd892e997ceeceb76bce1",
+      "Textures/tree_b.dds": "b01f6828b49aefc63d5867bddb72ebce27a953d7fb4e4c6eea6f94ab0406017e",
+      "Textures/tree_a.dds": "a82e509bb1334d1410f3ed42513a9e97712690289de4ca86889bb9cb0d721248",
+      "Textures/snow.dds": "be60c607f2f6c432ed4568b8cbd22de1b87ee4369f6fd7d2e3d1fe9313430768",
+      "Textures/stone.dds": "455354ed2fca09e0d8f8884b8cc87fe48da6587c3be4c728ec0e6153f66d1474",
+      "Textures/bushes_b.dds": "13fd4ee462e6ecb99ef7dead60b1748cf98c72c7a5a438f143cbc65f09b9d626",
+      "Textures/banners_b.dds": "c2009072d5dba7e974e2dab3eee56e3abc4e5bfafb98ec6b6911e022af40c64f",
+      "CommonRes/castle_e.brf": "241416ec55f3043ebe066c9f730c645717905f368043d0614705cb7e1120628f",
+      "Textures/tent.dds": "7369a8ac0064ca2ede06caf8d6c9f16240616a5e3f8230395f07b2ab1549bf3c",
+      "CommonRes/town_houses_c.brf": "a8dbed817697d7befc48463386f96c5d7edb398a17f390a4ab26e486ec6ecd2a",
+      "Textures/rock_a.dds": "f37e8f9996c8cae5887ce7534e9324aa7341e3a6fd1ba91ee99dfabb0f7d1e58",
+      "Textures/building_details_2.dds": "b88d4dac3f9b22c35a38af10dd516cd4aad6982f7210b8e81d9d7fcce5b5a58f",
+      "CommonRes/helpers.brf": "65da88e5b4a87ae64dcf3585f1db8919ec70f14e973a403357ca566494cba954",
+      "Textures/ui_gadgets.dds": "9fc0cae8aee47d1e89f4b0392d416a47a19ab7e3aac9f0017bc27e974ad974b6",
+      "CommonRes/prisonCart.brf": "0f5a40951679a7cee7459ee81da3fd0d26e9836ff6866d8bad43f7b8ecfd9dd1",
+      "Textures/building_details_5.dds": "16738886213f5d8d9e90e5ec144b9f907be842f51ccff79de75d07c952a92f8a"
     }
   },
   "flow": {
@@ -138,7 +240,7 @@
       "content_hash_unchanged": true
     },
     "commit": {
-      "object_id": "7f79f1c8-060d-4c2f-9baa-789f54d371f0",
+      "object_id": "93cb9f79-8ba8-4e33-b36d-e1f1b74dc2ad",
       "kind": "Prop",
       "offset": {
         "x": 0.0,
@@ -155,7 +257,7 @@
         "y": 138.3084716796875,
         "z": 15.666733741760254
       },
-      "preview_id": "9e5d691a-eda7-4405-ad0c-127136bb2b28",
+      "preview_id": "9af388dd-b702-40c9-9227-73bf50f09a40",
       "preview_candidate_hash": "c4b46fe23d1019feb230b73c3931d95dba9f27ade6a9981d298993c8b575d887",
       "preview_validation": {
         "ai_mesh_stale": true,
@@ -185,10 +287,10 @@
     },
     "export": {
       "revision": 1,
-      "run_id": "48253d13-5e15-4e15-b8f1-b775d8cb0722",
+      "run_id": "84bb8589-4834-4e70-907d-db8db06f0535",
       "artifact": "scn_multi_scene_1.sco",
-      "staging_dir": ".temp/godot-map/projects/project.accept9162e0ea/staging-48253d13-5e15-4e15-b8f1-b775d8cb0722",
-      "staged_path": ".temp/godot-map/projects/project.accept9162e0ea/staging-48253d13-5e15-4e15-b8f1-b775d8cb0722/scn_multi_scene_1.sco",
+      "staging_dir": ".temp/godot-map/projects/project.accept0c90f2ff/staging-84bb8589-4834-4e70-907d-db8db06f0535",
+      "staged_path": ".temp/godot-map/projects/project.accept0c90f2ff/staging-84bb8589-4834-4e70-907d-db8db06f0535/scn_multi_scene_1.sco",
       "staged_sha256": "faa3f780a2f26ba61996193ce5e658debb1df132f267cf94163a2523ba7bdf56",
       "disk_sha256": "faa3f780a2f26ba61996193ce5e658debb1df132f267cf94163a2523ba7bdf56",
       "disk_hash_matches_report": true,
@@ -247,18 +349,19 @@
       "width": 1360,
       "height": 840
     },
-    "sha256": "da93c3e98b79552f96246b61d6c65153d921abf5e9a943cc641e5da5567da9bf",
-    "file_bytes": 185823,
+    "sha256": "1b90a0c312b42166f6ea29dab6de752ea072865b42b0ac09ecbaa28148c3f9f6",
+    "file_bytes": 237109,
     "pixel_stats": {
       "sampled_pixels": 285600,
       "mean_rgb": [
-        23.53,
-        34.88,
-        41.7
+        22.84,
+        33.97,
+        41.73
       ],
-      "bright_fraction": 0.0662,
+      "bright_fraction": 0.0627,
       "terrain_like_fraction": 0.0918,
-      "distinct_color_buckets_5bit": 677
+      "placeholder_like_fraction": 0.0008,
+      "distinct_color_buckets_5bit": 1581
     },
     "godot_exit_code": 0,
     "window_size": [
@@ -283,7 +386,7 @@
       "can_export": true,
       "unknown_bytes_at_risk": false
     },
-    "selected_object_id": "4289fd19-f3a2-42d2-8a51-56d534b5a5de",
+    "selected_object_id": "fd8db72a-e4ab-4366-8d43-6fc7eb4375e3",
     "selected_kind": "Prop",
     "selected_snapshot_index": 0,
     "selected_native_position": {
@@ -292,8 +395,8 @@
       "z": 15.666733741760254
     },
     "selected_screen_position": [
-      345.670043945312,
-      280.848571777344
+      348.887298583984,
+      286.676727294922
     ],
     "selection_mode": "auto-select-kind Prop: first visible Prop chosen programmatically in the overview; no click was simulated",
     "terrain": {
@@ -343,7 +446,645 @@
         "world_scale_per_native_unit": 0.1
       }
     },
-    "snapshot_project": ".temp/godot-map/projects/project.gui16e080db",
+    "snapshot_project": ".temp/godot-map/projects/project.guidf187210",
+    "resources": {
+      "coordinate_mapping": "native X,Y -> Godot X,Z; native Z -> Godot Y; row-major rotation acts on scaled native local column vector; 0.1 world units per native unit; prototype convention, not engine-verified",
+      "diagnostics": {
+        "entry_point_no_mesh": 89,
+        "mesh_not_found": 33
+      },
+      "material_count": 633,
+      "mesh_group_count": 2939,
+      "model_group_count": 69,
+      "module_diagnostic": "",
+      "module_diagnostic_code": "",
+      "module_files_scanned": 220,
+      "module_files_skipped": 1,
+      "module_status": "available",
+      "placeholder_kinds": {
+        "Entry": 89,
+        "Plant": 33,
+        "Prop": 0
+      },
+      "placeholder_node_count": 122,
+      "real_model_node_count": 502,
+      "resolved_kinds": {
+        "Entry": 0,
+        "Plant": 290,
+        "Prop": 212
+      },
+      "resolved_object_count": 502,
+      "sample_resolved": [
+        {
+          "id": "fd8db72a-e4ab-4366-8d43-6fc7eb4375e3",
+          "kind": "Prop",
+          "mesh_group": "destroy_castle_b",
+          "name": "spr_destroy_castle_b",
+          "submesh_count": 2
+        },
+        {
+          "id": "4b5ad8c4-f4cc-424b-8bec-02ed384fbcf8",
+          "kind": "Prop",
+          "mesh_group": "destroy_castle_b",
+          "name": "spr_destroy_castle_b",
+          "submesh_count": 2
+        },
+        {
+          "id": "93c47afd-c2da-419c-b1e5-f4c4a3d51987",
+          "kind": "Prop",
+          "mesh_group": "destroy_castle_d",
+          "name": "spr_destroy_castle_d",
+          "submesh_count": 2
+        },
+        {
+          "id": "22f73251-5504-4b50-8f54-aec753de9b13",
+          "kind": "Prop",
+          "mesh_group": "destroy_castle_d",
+          "name": "spr_destroy_castle_d",
+          "submesh_count": 2
+        },
+        {
+          "id": "5256460e-f1a3-48fe-a5df-91c92099dd29",
+          "kind": "Prop",
+          "mesh_group": "destroy_castle_d",
+          "name": "spr_destroy_castle_d",
+          "submesh_count": 2
+        },
+        {
+          "id": "bdf2ef2f-8361-4f6c-8d2a-dc7c1dd5112e",
+          "kind": "Prop",
+          "mesh_group": "destroy_castle_c",
+          "name": "spr_destroy_castle_c",
+          "submesh_count": 3
+        },
+        {
+          "id": "be22d41e-cb4e-41d3-a624-a93a3e874508",
+          "kind": "Prop",
+          "mesh_group": "destroy_castle_c",
+          "name": "spr_destroy_castle_c",
+          "submesh_count": 3
+        },
+        {
+          "id": "41da5ef7-7f46-4596-b138-907085246e63",
+          "kind": "Prop",
+          "mesh_group": "destroy_castle_a",
+          "name": "spr_destroy_castle_a",
+          "submesh_count": 2
+        }
+      ],
+      "sample_unresolved": [
+        {
+          "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
+          "diagnostic_code": "mesh_not_found",
+          "id": "857c235d-81ca-48f1-b64b-a7f4aaf1eaa0",
+          "kind": "Plant",
+          "mesh_group": "",
+          "name": "small_rock"
+        },
+        {
+          "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
+          "diagnostic_code": "mesh_not_found",
+          "id": "2e890ca3-bfd3-40d5-98fe-a8bf1a33e7db",
+          "kind": "Plant",
+          "mesh_group": "",
+          "name": "small_rock"
+        },
+        {
+          "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
+          "diagnostic_code": "mesh_not_found",
+          "id": "14c3252a-621a-44dc-a69f-a536a3dc4e86",
+          "kind": "Plant",
+          "mesh_group": "",
+          "name": "small_rock"
+        },
+        {
+          "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
+          "diagnostic_code": "mesh_not_found",
+          "id": "e3f89fdb-5fbb-4a95-b7db-58648f363e1b",
+          "kind": "Plant",
+          "mesh_group": "",
+          "name": "small_rock"
+        },
+        {
+          "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
+          "diagnostic_code": "mesh_not_found",
+          "id": "f3b0d725-73eb-4145-85a1-cc572a30cb7a",
+          "kind": "Plant",
+          "mesh_group": "",
+          "name": "small_rock"
+        },
+        {
+          "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
+          "diagnostic_code": "mesh_not_found",
+          "id": "aed774bd-9836-486a-a1ec-3b54ab328236",
+          "kind": "Plant",
+          "mesh_group": "",
+          "name": "small_rock"
+        },
+        {
+          "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
+          "diagnostic_code": "mesh_not_found",
+          "id": "9c78881c-49d5-4216-a4fe-d087853e14dc",
+          "kind": "Plant",
+          "mesh_group": "",
+          "name": "small_rock"
+        },
+        {
+          "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
+          "diagnostic_code": "mesh_not_found",
+          "id": "9eb9273f-b8df-48a2-9827-dcdc297d5583",
+          "kind": "Plant",
+          "mesh_group": "",
+          "name": "small_rock"
+        },
+        {
+          "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
+          "diagnostic_code": "mesh_not_found",
+          "id": "8f1a03c4-4dcc-40aa-a4b6-10a6e0a73ec0",
+          "kind": "Plant",
+          "mesh_group": "",
+          "name": "small_rock"
+        },
+        {
+          "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
+          "diagnostic_code": "mesh_not_found",
+          "id": "4264d8f9-8cca-487b-842d-5520e6033224",
+          "kind": "Plant",
+          "mesh_group": "",
+          "name": "small_rock"
+        },
+        {
+          "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
+          "diagnostic_code": "mesh_not_found",
+          "id": "20e340b9-253f-4869-9222-4ff74cadc0b2",
+          "kind": "Plant",
+          "mesh_group": "",
+          "name": "small_rock"
+        },
+        {
+          "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
+          "diagnostic_code": "mesh_not_found",
+          "id": "c31ccde1-5b60-40e3-9a4f-929bae6cbdcc",
+          "kind": "Plant",
+          "mesh_group": "",
+          "name": "small_rock"
+        }
+      ],
+      "submesh_count": 134,
+      "texture_applied_surface_count": 134,
+      "texture_count": 34,
+      "texture_load_failures": 0,
+      "transform_samples": [
+        {
+          "instance_basis": [
+            [
+              -0.137376770377159,
+              0.0,
+              -0.990519165992737
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.990519165992737,
+              0.0,
+              -0.137376770377159
+            ]
+          ],
+          "instance_position": [
+            2.06897211074829,
+            1.56667339801788,
+            13.330846786499
+          ],
+          "kind": "Prop",
+          "mesh_group": "destroy_castle_b",
+          "name": "spr_destroy_castle_b",
+          "native_position": {
+            "x": 20.6897220611572,
+            "y": 133.308471679688,
+            "z": 15.6667337417603
+          },
+          "object_id": "fd8db72a-e4ab-4366-8d43-6fc7eb4375e3",
+          "rotation": [
+            -0.137376770377159,
+            0.990519165992737,
+            0.0,
+            -0.990519165992737,
+            -0.137376770377159,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "instance_basis": [
+            [
+              0.962593615055084,
+              0.0,
+              0.270961344242096
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              -0.270961344242096,
+              0.0,
+              0.962593615055084
+            ]
+          ],
+          "instance_position": [
+            8.47574615478516,
+            1.80995559692383,
+            20.721658706665
+          ],
+          "kind": "Prop",
+          "mesh_group": "destroy_castle_b",
+          "name": "spr_destroy_castle_b",
+          "native_position": {
+            "x": 84.7574615478516,
+            "y": 207.216583251953,
+            "z": 18.0995559692383
+          },
+          "object_id": "4b5ad8c4-f4cc-424b-8bec-02ed384fbcf8",
+          "rotation": [
+            0.962593615055084,
+            -0.270961344242096,
+            0.0,
+            0.270961344242096,
+            0.962593615055084,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "instance_basis": [
+            [
+              0.0236862059682608,
+              0.0,
+              -0.999719500541687
+            ],
+            [
+              0.0,
+              1.00000011920929,
+              0.0
+            ],
+            [
+              0.999719500541687,
+              0.0,
+              0.0236862059682608
+            ]
+          ],
+          "instance_position": [
+            2.15445709228516,
+            1.55817222595215,
+            15.0997037887573
+          ],
+          "kind": "Prop",
+          "mesh_group": "destroy_castle_d",
+          "name": "spr_destroy_castle_d",
+          "native_position": {
+            "x": 21.5445709228516,
+            "y": 150.997039794922,
+            "z": 15.5817222595215
+          },
+          "object_id": "93c47afd-c2da-419c-b1e5-f4c4a3d51987",
+          "rotation": [
+            0.0236862059682608,
+            0.999719500541687,
+            0.0,
+            -0.999719500541687,
+            0.0236862059682608,
+            0.0,
+            0.0,
+            0.0,
+            1.00000011920929
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "instance_basis": [
+            [
+              -0.00628110533580184,
+              0.0,
+              0.999980330467224
+            ],
+            [
+              0.0,
+              1.00000011920929,
+              0.0
+            ],
+            [
+              -0.999980330467224,
+              0.0,
+              -0.00628110533580184
+            ]
+          ],
+          "instance_position": [
+            2.21870183944702,
+            1.59966742992401,
+            17.7987613677979
+          ],
+          "kind": "Prop",
+          "mesh_group": "destroy_castle_d",
+          "name": "spr_destroy_castle_d",
+          "native_position": {
+            "x": 22.1870174407959,
+            "y": 177.987609863281,
+            "z": 15.9966745376587
+          },
+          "object_id": "22f73251-5504-4b50-8f54-aec753de9b13",
+          "rotation": [
+            -0.00628110533580184,
+            -0.999980330467224,
+            0.0,
+            0.999980330467224,
+            -0.00628110533580184,
+            0.0,
+            0.0,
+            0.0,
+            1.00000011920929
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "instance_basis": [
+            [
+              0.212619990110397,
+              0.0,
+              -1.32976341247559
+            ],
+            [
+              0.0,
+              1.34665441513062,
+              0.0
+            ],
+            [
+              1.32976341247559,
+              0.0,
+              0.212619990110397
+            ]
+          ],
+          "instance_position": [
+            12.577488899231,
+            1.81198117843451e-06,
+            12.3374996185303
+          ],
+          "kind": "Prop",
+          "mesh_group": "stone_heap",
+          "name": "spr_stone_heap",
+          "native_position": {
+            "x": 125.774887084961,
+            "y": 123.375,
+            "z": 1.81198120117188e-05
+          },
+          "object_id": "15edf3dc-d8ff-4504-8177-d757bc70539a",
+          "rotation": [
+            0.157887563109398,
+            0.987457096576691,
+            0.0,
+            -0.987457096576691,
+            0.157887563109398,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.34665441513062,
+            1.34665441513062,
+            1.34665441513062
+          ]
+        },
+        {
+          "instance_basis": [
+            [
+              0.759521663188934,
+              0.0,
+              -0.979540526866913
+            ],
+            [
+              0.0,
+              1.23950505256653,
+              0.0
+            ],
+            [
+              0.979540526866913,
+              0.0,
+              0.759521663188934
+            ]
+          ],
+          "instance_position": [
+            11.6870698928833,
+            0.00248649995774031,
+            10.5180416107178
+          ],
+          "kind": "Prop",
+          "mesh_group": "stone_heap",
+          "name": "spr_stone_heap",
+          "native_position": {
+            "x": 116.870697021484,
+            "y": 105.180419921875,
+            "z": 0.0248649995774031
+          },
+          "object_id": "af6616c0-1d78-4af3-933d-353aac3a43bf",
+          "rotation": [
+            0.612762033939362,
+            0.790267467498779,
+            0.0,
+            -0.790267467498779,
+            0.612762033939362,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.23950505256653,
+            1.23950505256653,
+            1.23950505256653
+          ]
+        },
+        {
+          "instance_basis": [
+            [
+              0.791427314281464,
+              0.0,
+              -0.953947961330414
+            ],
+            [
+              0.0,
+              1.23950493335724,
+              0.0
+            ],
+            [
+              0.953947961330414,
+              0.0,
+              0.791427314281464
+            ]
+          ],
+          "instance_position": [
+            10.4308528900146,
+            0.121128484606743,
+            8.90671157836914
+          ],
+          "kind": "Prop",
+          "mesh_group": "stone_heap",
+          "name": "spr_stone_heap",
+          "native_position": {
+            "x": 104.308532714844,
+            "y": 89.0671157836914,
+            "z": 1.21128487586975
+          },
+          "object_id": "3207ae22-8f34-456c-8e39-29b016815acd",
+          "rotation": [
+            0.638502776622772,
+            0.76962012052536,
+            0.0,
+            -0.76962012052536,
+            0.638502776622772,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.23950493335724,
+            1.23950493335724,
+            1.23950493335724
+          ]
+        },
+        {
+          "instance_basis": [
+            [
+              1.09028160572052,
+              0.0,
+              0.589627087116241
+            ],
+            [
+              0.0,
+              1.23950493335724,
+              0.0
+            ],
+            [
+              -0.589627087116241,
+              0.0,
+              1.09028160572052
+            ]
+          ],
+          "instance_position": [
+            9.69795703887939,
+            0.0468761436641216,
+            13.4521961212158
+          ],
+          "kind": "Prop",
+          "mesh_group": "stone_heap",
+          "name": "spr_stone_heap",
+          "native_position": {
+            "x": 96.9795684814453,
+            "y": 134.521957397461,
+            "z": 0.468761444091797
+          },
+          "object_id": "7fd55d88-b435-4a5f-a71a-87f69e80cd8e",
+          "rotation": [
+            0.879610538482666,
+            -0.475695639848709,
+            0.0,
+            0.475695639848709,
+            0.879610538482666,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.23950493335724,
+            1.23950493335724,
+            1.23950493335724
+          ]
+        }
+      ],
+      "triangle_count": 32139,
+      "unresolved_object_count": 122
+    },
+    "selected_resource": {
+      "diagnostic": "",
+      "diagnostic_code": "",
+      "instance_basis": [
+        [
+          -0.137376770377159,
+          0.0,
+          -0.990519165992737
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.990519165992737,
+          0.0,
+          -0.137376770377159
+        ]
+      ],
+      "instance_position": [
+        2.06897211074829,
+        1.56667339801788,
+        13.330846786499
+      ],
+      "kind": "Prop",
+      "mesh_group": "destroy_castle_b",
+      "name": "spr_destroy_castle_b",
+      "native_position": {
+        "x": 20.6897220611572,
+        "y": 133.308471679688,
+        "z": 15.6667337417603
+      },
+      "object_id": "fd8db72a-e4ab-4366-8d43-6fc7eb4375e3",
+      "rendered_as": "brf",
+      "rotation": [
+        -0.137376770377159,
+        0.990519165992737,
+        0.0,
+        -0.990519165992737,
+        -0.137376770377159,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "status": "resolved",
+      "submesh_count": 2
+    },
     "interaction_smoke": {
       "how": "Real main.tscn loaded by project/ui_smoke.gd; the callbacks wired to Commit Move, Export, Undo, Quick Y +/-5 and Focus/Overview were invoked against the real backend, plus one synthetic left-click InputEventMouseButton sent to the real viewport pick handler. No backend response or screenshot pixels were mocked.",
       "godot_exit_code": 0,
@@ -354,7 +1095,7 @@
         3,
         4
       ],
-      "staged_path_after_smoke": ".temp/godot-map/projects/project.guismokee47527c0/staging-caa85ed6-36c0-426f-b565-21cd3d4bf5e5/scn_multi_scene_1.sco",
+      "staged_path_after_smoke": ".temp/godot-map/projects/project.guismokedbba59f7/staging-1f9c3981-7e7d-44b3-a82c-878d84a31383/scn_multi_scene_1.sco",
       "checks": {
         "commit_can_export": true,
         "commit_moved_by_five": true,
@@ -369,8 +1110,8 @@
           "G4": "NOT VERIFIED",
           "G5": "NOT VERIFIED"
         },
-        "export_label": "STAGED SCO (revision 1, validated=true):\n<repo>/.temp/godot-map/projects/project.guismokee47527c0/staging-caa85ed6-36c0-426f-b565-21cd3d4bf5e5/scn_multi_scene_1.sco\nG1 PASS (fixed Native sample) | G2-G5 NOT VERIFIED",
-        "export_staged_path": "<repo>/.temp/godot-map/projects/project.guismokee47527c0/staging-caa85ed6-36c0-426f-b565-21cd3d4bf5e5/scn_multi_scene_1.sco",
+        "export_label": "STAGED SCO (revision 1, validated=true):\n<repo>/.temp/godot-map/projects/project.guismokedbba59f7/staging-1f9c3981-7e7d-44b3-a82c-878d84a31383/scn_multi_scene_1.sco\nG1 PASS (fixed Native sample) | G2-G5 NOT VERIFIED",
+        "export_staged_path": "<repo>/.temp/godot-map/projects/project.guismokedbba59f7/staging-1f9c3981-7e7d-44b3-a82c-878d84a31383/scn_multi_scene_1.sco",
         "export_status": "Export validated at revision 1.\nStaged SCO matches validation.json | G1 PASS (fixed Native sample) | G2-G5 NOT VERIFIED",
         "export_validated": true,
         "focus_moved_center": true,
@@ -454,7 +1195,7 @@
           ]
         }
       },
-      "project": ".temp/godot-map/projects/project.missing03efbc24"
+      "project": ".temp/godot-map/projects/project.missing63c4fb5a"
     },
     "gui": {
       "capture_path": "docs/evidence/godot-map-gui-missing-terrain.png",
@@ -462,18 +1203,19 @@
         "width": 1360,
         "height": 840
       },
-      "sha256": "1ec1df6797af4b5814334a2261047f67f0fc1795a87dbb642e57e769a8475e00",
-      "file_bytes": 157945,
+      "sha256": "3d43077ac458ddbebb6fac7967939627dfe91f732fd9757a2e1c4e0fc7f0291c",
+      "file_bytes": 152872,
       "pixel_stats": {
         "sampled_pixels": 285600,
         "mean_rgb": [
-          19.42,
-          27.9,
-          36.67
+          17.36,
+          26.62,
+          36.32
         ],
-        "bright_fraction": 0.0599,
-        "terrain_like_fraction": 0.0045,
-        "distinct_color_buckets_5bit": 713
+        "bright_fraction": 0.0507,
+        "terrain_like_fraction": 0.0037,
+        "placeholder_like_fraction": 0.0001,
+        "distinct_color_buckets_5bit": 694
       },
       "godot_exit_code": 0,
       "window_size": [
@@ -506,8 +1248,669 @@
       }
     }
   },
+  "missing_resource_fixture": {
+    "source": "scn_multi_scene_1.sco",
+    "capture_path": "docs/evidence/godot-map-gui-missing-resource.png",
+    "resolution": {
+      "width": 1360,
+      "height": 840
+    },
+    "sha256": "43fc22d5d690b2e2dc4dccb08076aa47e4a02a7a27ac1d7af3a8e28512c493c0",
+    "file_bytes": 1112504,
+    "pixel_stats": {
+      "sampled_pixels": 285600,
+      "mean_rgb": [
+        57.64,
+        80.77,
+        82.58
+      ],
+      "bright_fraction": 0.3129,
+      "terrain_like_fraction": 0.2363,
+      "placeholder_like_fraction": 0.0298,
+      "distinct_color_buckets_5bit": 2813
+    },
+    "selected_resource": {
+      "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
+      "diagnostic_code": "mesh_not_found",
+      "instance_basis": [
+        [
+          1.64999997615814,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.64999997615814,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.64999997615814
+        ]
+      ],
+      "instance_position": [
+        14.4530639648438,
+        1.39641237258911,
+        4.0662841796875
+      ],
+      "kind": "Plant",
+      "mesh_group": "",
+      "name": "small_rock",
+      "native_position": {
+        "x": 144.530639648438,
+        "y": 40.662841796875,
+        "z": 12.1641235351562
+      },
+      "object_id": "857c235d-81ca-48f1-b64b-a7f4aaf1eaa0",
+      "rendered_as": "placeholder",
+      "rotation": [
+        -0.993581175804138,
+        -0.113121718168259,
+        0.0,
+        0.113121718168259,
+        -0.993581175804138,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.61292266845703,
+        1.61292266845703,
+        1.61292266845703
+      ],
+      "status": "unresolved",
+      "submesh_count": 0
+    },
+    "resources": {
+      "coordinate_mapping": "native X,Y -> Godot X,Z; native Z -> Godot Y; row-major rotation acts on scaled native local column vector; 0.1 world units per native unit; prototype convention, not engine-verified",
+      "diagnostics": {
+        "entry_point_no_mesh": 89,
+        "mesh_not_found": 33
+      },
+      "material_count": 633,
+      "mesh_group_count": 2939,
+      "model_group_count": 69,
+      "module_diagnostic": "",
+      "module_diagnostic_code": "",
+      "module_files_scanned": 220,
+      "module_files_skipped": 1,
+      "module_status": "available",
+      "placeholder_kinds": {
+        "Entry": 89,
+        "Plant": 33,
+        "Prop": 0
+      },
+      "placeholder_node_count": 122,
+      "real_model_node_count": 502,
+      "resolved_kinds": {
+        "Entry": 0,
+        "Plant": 290,
+        "Prop": 212
+      },
+      "resolved_object_count": 502,
+      "sample_resolved": [
+        {
+          "id": "fd8db72a-e4ab-4366-8d43-6fc7eb4375e3",
+          "kind": "Prop",
+          "mesh_group": "destroy_castle_b",
+          "name": "spr_destroy_castle_b",
+          "submesh_count": 2
+        },
+        {
+          "id": "4b5ad8c4-f4cc-424b-8bec-02ed384fbcf8",
+          "kind": "Prop",
+          "mesh_group": "destroy_castle_b",
+          "name": "spr_destroy_castle_b",
+          "submesh_count": 2
+        },
+        {
+          "id": "93c47afd-c2da-419c-b1e5-f4c4a3d51987",
+          "kind": "Prop",
+          "mesh_group": "destroy_castle_d",
+          "name": "spr_destroy_castle_d",
+          "submesh_count": 2
+        },
+        {
+          "id": "22f73251-5504-4b50-8f54-aec753de9b13",
+          "kind": "Prop",
+          "mesh_group": "destroy_castle_d",
+          "name": "spr_destroy_castle_d",
+          "submesh_count": 2
+        },
+        {
+          "id": "5256460e-f1a3-48fe-a5df-91c92099dd29",
+          "kind": "Prop",
+          "mesh_group": "destroy_castle_d",
+          "name": "spr_destroy_castle_d",
+          "submesh_count": 2
+        },
+        {
+          "id": "bdf2ef2f-8361-4f6c-8d2a-dc7c1dd5112e",
+          "kind": "Prop",
+          "mesh_group": "destroy_castle_c",
+          "name": "spr_destroy_castle_c",
+          "submesh_count": 3
+        },
+        {
+          "id": "be22d41e-cb4e-41d3-a624-a93a3e874508",
+          "kind": "Prop",
+          "mesh_group": "destroy_castle_c",
+          "name": "spr_destroy_castle_c",
+          "submesh_count": 3
+        },
+        {
+          "id": "41da5ef7-7f46-4596-b138-907085246e63",
+          "kind": "Prop",
+          "mesh_group": "destroy_castle_a",
+          "name": "spr_destroy_castle_a",
+          "submesh_count": 2
+        }
+      ],
+      "sample_unresolved": [
+        {
+          "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
+          "diagnostic_code": "mesh_not_found",
+          "id": "857c235d-81ca-48f1-b64b-a7f4aaf1eaa0",
+          "kind": "Plant",
+          "mesh_group": "",
+          "name": "small_rock"
+        },
+        {
+          "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
+          "diagnostic_code": "mesh_not_found",
+          "id": "2e890ca3-bfd3-40d5-98fe-a8bf1a33e7db",
+          "kind": "Plant",
+          "mesh_group": "",
+          "name": "small_rock"
+        },
+        {
+          "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
+          "diagnostic_code": "mesh_not_found",
+          "id": "14c3252a-621a-44dc-a69f-a536a3dc4e86",
+          "kind": "Plant",
+          "mesh_group": "",
+          "name": "small_rock"
+        },
+        {
+          "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
+          "diagnostic_code": "mesh_not_found",
+          "id": "e3f89fdb-5fbb-4a95-b7db-58648f363e1b",
+          "kind": "Plant",
+          "mesh_group": "",
+          "name": "small_rock"
+        },
+        {
+          "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
+          "diagnostic_code": "mesh_not_found",
+          "id": "f3b0d725-73eb-4145-85a1-cc572a30cb7a",
+          "kind": "Plant",
+          "mesh_group": "",
+          "name": "small_rock"
+        },
+        {
+          "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
+          "diagnostic_code": "mesh_not_found",
+          "id": "aed774bd-9836-486a-a1ec-3b54ab328236",
+          "kind": "Plant",
+          "mesh_group": "",
+          "name": "small_rock"
+        },
+        {
+          "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
+          "diagnostic_code": "mesh_not_found",
+          "id": "9c78881c-49d5-4216-a4fe-d087853e14dc",
+          "kind": "Plant",
+          "mesh_group": "",
+          "name": "small_rock"
+        },
+        {
+          "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
+          "diagnostic_code": "mesh_not_found",
+          "id": "9eb9273f-b8df-48a2-9827-dcdc297d5583",
+          "kind": "Plant",
+          "mesh_group": "",
+          "name": "small_rock"
+        },
+        {
+          "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
+          "diagnostic_code": "mesh_not_found",
+          "id": "8f1a03c4-4dcc-40aa-a4b6-10a6e0a73ec0",
+          "kind": "Plant",
+          "mesh_group": "",
+          "name": "small_rock"
+        },
+        {
+          "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
+          "diagnostic_code": "mesh_not_found",
+          "id": "4264d8f9-8cca-487b-842d-5520e6033224",
+          "kind": "Plant",
+          "mesh_group": "",
+          "name": "small_rock"
+        },
+        {
+          "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
+          "diagnostic_code": "mesh_not_found",
+          "id": "20e340b9-253f-4869-9222-4ff74cadc0b2",
+          "kind": "Plant",
+          "mesh_group": "",
+          "name": "small_rock"
+        },
+        {
+          "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
+          "diagnostic_code": "mesh_not_found",
+          "id": "c31ccde1-5b60-40e3-9a4f-929bae6cbdcc",
+          "kind": "Plant",
+          "mesh_group": "",
+          "name": "small_rock"
+        }
+      ],
+      "submesh_count": 134,
+      "texture_applied_surface_count": 134,
+      "texture_count": 34,
+      "texture_load_failures": 0,
+      "transform_samples": [
+        {
+          "instance_basis": [
+            [
+              -0.137376770377159,
+              0.0,
+              -0.990519165992737
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.990519165992737,
+              0.0,
+              -0.137376770377159
+            ]
+          ],
+          "instance_position": [
+            2.06897211074829,
+            1.56667339801788,
+            13.330846786499
+          ],
+          "kind": "Prop",
+          "mesh_group": "destroy_castle_b",
+          "name": "spr_destroy_castle_b",
+          "native_position": {
+            "x": 20.6897220611572,
+            "y": 133.308471679688,
+            "z": 15.6667337417603
+          },
+          "object_id": "fd8db72a-e4ab-4366-8d43-6fc7eb4375e3",
+          "rotation": [
+            -0.137376770377159,
+            0.990519165992737,
+            0.0,
+            -0.990519165992737,
+            -0.137376770377159,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "instance_basis": [
+            [
+              0.962593615055084,
+              0.0,
+              0.270961344242096
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              -0.270961344242096,
+              0.0,
+              0.962593615055084
+            ]
+          ],
+          "instance_position": [
+            8.47574615478516,
+            1.80995559692383,
+            20.721658706665
+          ],
+          "kind": "Prop",
+          "mesh_group": "destroy_castle_b",
+          "name": "spr_destroy_castle_b",
+          "native_position": {
+            "x": 84.7574615478516,
+            "y": 207.216583251953,
+            "z": 18.0995559692383
+          },
+          "object_id": "4b5ad8c4-f4cc-424b-8bec-02ed384fbcf8",
+          "rotation": [
+            0.962593615055084,
+            -0.270961344242096,
+            0.0,
+            0.270961344242096,
+            0.962593615055084,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "instance_basis": [
+            [
+              0.0236862059682608,
+              0.0,
+              -0.999719500541687
+            ],
+            [
+              0.0,
+              1.00000011920929,
+              0.0
+            ],
+            [
+              0.999719500541687,
+              0.0,
+              0.0236862059682608
+            ]
+          ],
+          "instance_position": [
+            2.15445709228516,
+            1.55817222595215,
+            15.0997037887573
+          ],
+          "kind": "Prop",
+          "mesh_group": "destroy_castle_d",
+          "name": "spr_destroy_castle_d",
+          "native_position": {
+            "x": 21.5445709228516,
+            "y": 150.997039794922,
+            "z": 15.5817222595215
+          },
+          "object_id": "93c47afd-c2da-419c-b1e5-f4c4a3d51987",
+          "rotation": [
+            0.0236862059682608,
+            0.999719500541687,
+            0.0,
+            -0.999719500541687,
+            0.0236862059682608,
+            0.0,
+            0.0,
+            0.0,
+            1.00000011920929
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "instance_basis": [
+            [
+              -0.00628110533580184,
+              0.0,
+              0.999980330467224
+            ],
+            [
+              0.0,
+              1.00000011920929,
+              0.0
+            ],
+            [
+              -0.999980330467224,
+              0.0,
+              -0.00628110533580184
+            ]
+          ],
+          "instance_position": [
+            2.21870183944702,
+            1.59966742992401,
+            17.7987613677979
+          ],
+          "kind": "Prop",
+          "mesh_group": "destroy_castle_d",
+          "name": "spr_destroy_castle_d",
+          "native_position": {
+            "x": 22.1870174407959,
+            "y": 177.987609863281,
+            "z": 15.9966745376587
+          },
+          "object_id": "22f73251-5504-4b50-8f54-aec753de9b13",
+          "rotation": [
+            -0.00628110533580184,
+            -0.999980330467224,
+            0.0,
+            0.999980330467224,
+            -0.00628110533580184,
+            0.0,
+            0.0,
+            0.0,
+            1.00000011920929
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "instance_basis": [
+            [
+              0.212619990110397,
+              0.0,
+              -1.32976341247559
+            ],
+            [
+              0.0,
+              1.34665441513062,
+              0.0
+            ],
+            [
+              1.32976341247559,
+              0.0,
+              0.212619990110397
+            ]
+          ],
+          "instance_position": [
+            12.577488899231,
+            1.81198117843451e-06,
+            12.3374996185303
+          ],
+          "kind": "Prop",
+          "mesh_group": "stone_heap",
+          "name": "spr_stone_heap",
+          "native_position": {
+            "x": 125.774887084961,
+            "y": 123.375,
+            "z": 1.81198120117188e-05
+          },
+          "object_id": "15edf3dc-d8ff-4504-8177-d757bc70539a",
+          "rotation": [
+            0.157887563109398,
+            0.987457096576691,
+            0.0,
+            -0.987457096576691,
+            0.157887563109398,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.34665441513062,
+            1.34665441513062,
+            1.34665441513062
+          ]
+        },
+        {
+          "instance_basis": [
+            [
+              0.759521663188934,
+              0.0,
+              -0.979540526866913
+            ],
+            [
+              0.0,
+              1.23950505256653,
+              0.0
+            ],
+            [
+              0.979540526866913,
+              0.0,
+              0.759521663188934
+            ]
+          ],
+          "instance_position": [
+            11.6870698928833,
+            0.00248649995774031,
+            10.5180416107178
+          ],
+          "kind": "Prop",
+          "mesh_group": "stone_heap",
+          "name": "spr_stone_heap",
+          "native_position": {
+            "x": 116.870697021484,
+            "y": 105.180419921875,
+            "z": 0.0248649995774031
+          },
+          "object_id": "af6616c0-1d78-4af3-933d-353aac3a43bf",
+          "rotation": [
+            0.612762033939362,
+            0.790267467498779,
+            0.0,
+            -0.790267467498779,
+            0.612762033939362,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.23950505256653,
+            1.23950505256653,
+            1.23950505256653
+          ]
+        },
+        {
+          "instance_basis": [
+            [
+              0.791427314281464,
+              0.0,
+              -0.953947961330414
+            ],
+            [
+              0.0,
+              1.23950493335724,
+              0.0
+            ],
+            [
+              0.953947961330414,
+              0.0,
+              0.791427314281464
+            ]
+          ],
+          "instance_position": [
+            10.4308528900146,
+            0.121128484606743,
+            8.90671157836914
+          ],
+          "kind": "Prop",
+          "mesh_group": "stone_heap",
+          "name": "spr_stone_heap",
+          "native_position": {
+            "x": 104.308532714844,
+            "y": 89.0671157836914,
+            "z": 1.21128487586975
+          },
+          "object_id": "3207ae22-8f34-456c-8e39-29b016815acd",
+          "rotation": [
+            0.638502776622772,
+            0.76962012052536,
+            0.0,
+            -0.76962012052536,
+            0.638502776622772,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.23950493335724,
+            1.23950493335724,
+            1.23950493335724
+          ]
+        },
+        {
+          "instance_basis": [
+            [
+              1.09028160572052,
+              0.0,
+              0.589627087116241
+            ],
+            [
+              0.0,
+              1.23950493335724,
+              0.0
+            ],
+            [
+              -0.589627087116241,
+              0.0,
+              1.09028160572052
+            ]
+          ],
+          "instance_position": [
+            9.69795703887939,
+            0.0468761436641216,
+            13.4521961212158
+          ],
+          "kind": "Prop",
+          "mesh_group": "stone_heap",
+          "name": "spr_stone_heap",
+          "native_position": {
+            "x": 96.9795684814453,
+            "y": 134.521957397461,
+            "z": 0.468761444091797
+          },
+          "object_id": "7fd55d88-b435-4a5f-a71a-87f69e80cd8e",
+          "rotation": [
+            0.879610538482666,
+            -0.475695639848709,
+            0.0,
+            0.475695639848709,
+            0.879610538482666,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.23950493335724,
+            1.23950493335724,
+            1.23950493335724
+          ]
+        }
+      ],
+      "triangle_count": 32139,
+      "unresolved_object_count": 122
+    },
+    "how": "Real Native snapshot with auto-select-diagnostic mesh_not_found focusing the unresolved Plant small_rock; placeholder only, no BRF geometry for that object."
+  },
   "boundaries": {
-    "projection": "Derived 3D projection only: native X and native Y are the ground axes; native Z is height (0.1 world units per native unit). The SCO terrain heightfield is rendered from bounded, revision-aware MCP terrain pages (101x101 cells, elevation and enabled material layers); BRF meshes remain NOT projected. The terrain cell mapping (cell index * 3.0 native units, origin 0) is derived from the scn_multi_scene_1 terrain-code step, active bbox and AI/object fit, and is not a production engine-verified coordinate/rotation mapping. This is not a production adapter.",
+    "projection": "Derived 3D projection only: native X and native Y are the ground axes; native Z is height (0.1 world units per native unit). The SCO terrain heightfield is rendered from bounded, revision-aware MCP terrain pages (101x101 cells, elevation and enabled material layers). Prop and Plant objects resolve read-only module BRF meshes and DDS diffuse textures through bounded MCP resource/model reads; unresolved resources use magenta diagnostic placeholders and never real mesh geometry. The terrain cell mapping (cell index * 3.0 native units, origin 0), row-major object rotation convention and DDS-to-overview texture presentation remain a documented prototype, not a production engine-verified coordinate/rotation mapping. This is not a production adapter.",
     "canonical_state": "Existing MapCore is the only canonical state. Every edit goes through Mcp.dll tools (preview -> commit in one session; undo; export; validate run_id). Godot never parses or writes SCO.",
     "export_scope": "The only written SCO is the staged copy inside the private project's staging-<run_id>/ directory. No MOD or game directory was touched; the source SCO was never written.",
     "wine_and_game": "No Wine, Warband/WSE2, game process, network, package install, or game file change occurred.",
@@ -525,7 +1928,8 @@
       "gui_is_gate_evidence": false
     },
     "known_limits": [
-      "UI displays the SCO terrain heightfield through bounded MCP reads and object markers; BRF meshes/textures are not projected and marker sizes are presentation volumes.",
+      "Resolved Prop/Plant objects display real BRF mesh geometries and DDS diffuse textures converted to derived PNGs; Entry points and unresolved names (small_rock in the Native sample) render explicit placeholder markers with machine-readable diagnostics instead of fabricated model geometry.",
+      "BRF rotation uses a documented row-major column-vector prototype convention and DDS textures use the diffuse layer only; normal maps, shaders, vertex animation frames, skeletal animation and engine-verified axis/rotation conventions are not implemented.",
       "Terrain surface colors use a presentation palette keyed by real enabled material layer names and weights from the SCO; unpainted cells use a neutral base color, and ground_leveling is applied as raw RGB tinting.",
       "Terrain cell-to-native spacing/origin is derived from the fixed Native sample evidence and has not been engine-verified; true in-game ground height may include terrain-code base contribution not stored in the SCO.",
       "Only Prop objects can be moved; selecting a Plant or Entry shows details, and a move attempt returns a GUI error without changing state.",
@@ -547,6 +1951,9 @@
     "Real main.tscn callbacks: viewport pick, zero-offset error, Commit Move, Export, Focus/Overview, Undo, empty-undo error and Quick Y +/-5 passed against the real backend (revisions 0->1->2->3->4).",
     "Bounded revision-aware MCP terrain pages returned the real 101x101 Native terrain: 13 layers, enabled gray_stone/turf/steppe/forest/village/path, elevation -1.03693..18.92207, 5088 non-zero cells, 869 material cells, 11 leveling cells (5 pages of 2048).",
     "Real Godot terrain mesh has 10201 vertices, 20000 triangles and vertex colors from the real material weights + raw leveling tint; capture is non-blank and the source SCO hash is unchanged.",
-    "Missing-terrain fixture (valid SCO with no terrain section) reported status=missing with a diagnostic, rendered zero terrain vertices/triangles and no fabricated mesh; fixture SHA was unchanged."
+    "Missing-terrain fixture (valid SCO with no terrain section) reported status=missing with a diagnostic, rendered zero terrain vertices/triangles and no fabricated mesh; fixture SHA was unchanged.",
+    "Bounded MCP resources/mesh reads resolved 220 read-only BRF files (1 skipped) into 2939 mesh groups and 633 materials; 502/624 objects resolved to 69 BRF model groups with 134 submeshes, 32139 triangles and 34 real DDS textures; 122 unresolved objects (33 Plants with mesh_not_found, 89 Entry points with entry_point_no_mesh) rendered diagnostic placeholders.",
+    "Real Godot frame rendered explicit BRF model geometry and applied 134 textured surfaces with zero texture load failures; recorded non-unit scale and rotation transform samples match recorded native position/rotation/scale within tolerance under the documented prototype convention.",
+    "Missing-asset capture focused the unresolved small_rock Plant and rendered a distinguishable magenta placeholder with mesh_not_found diagnostics; read-only module resource tree digests and source hashes stayed unchanged."
   ]
 }

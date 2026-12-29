@@ -96,13 +96,23 @@
     "missingFixtureStatus": "missing",
     "incompatibleFixtureStatus": "incompatible"
   },
+  "resourceRead": {
+    "moduleStatus": "unavailable",
+    "diagnosticCodes": [
+      "module_unavailable"
+    ],
+    "resolvedObjects": 0,
+    "boundedObjectIds": 200,
+    "meshToolError": "module_unavailable"
+  },
   "verified": [
-    "stdio handshake and nine-tool allowlist",
+    "stdio handshake and eleven-tool allowlist",
     "side-effect-free reads and previews",
     "bounded summary and stable filtered object pages",
     "revision-keyed collapsed deltas and undo",
     "bounded revision-keyed terrain pages with real elevation and surface layers",
     "missing and incompatible terrain diagnostics without fabricated geometry",
+    "bounded revision-keyed BRF resource resolution and mesh reads with machine-readable diagnostics",
     "exclusive process owner",
     "session and preview ownership",
     "stale revision rejection",

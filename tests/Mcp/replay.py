@@ -347,9 +347,54 @@ def check_read_tools(server, scene):
     assert empty_page["total"] == 0 and empty_page["objects"] == [] and empty_page["next_offset"] is None
 
     check_terrain(server, scene)
+    check_resources(server, scene, objects)
 
     assert snapshot() == before
     return objects
+
+
+def check_resources(server, scene, objects):
+    prop = next(obj for obj in objects if obj["kind"] == "Prop")
+    entry = next(obj for obj in objects if obj["kind"] == "Entry")
+    page = server.call("resources", object_ids=[prop["id"], entry["id"]], expected_revision=0)
+    assert set(page) == {
+        "revision", "content_hash", "module_status", "module_diagnostic_code", "module_diagnostic",
+        "module_files_scanned", "module_files_skipped", "mesh_group_count", "material_count", "objects"
+    }
+    assert page["revision"] == 0 and page["content_hash"] == scene["content_hash"]
+    assert page["module_status"] == "unavailable"
+    assert page["module_diagnostic_code"] == "module_unavailable"
+    assert isinstance(page["module_diagnostic"], str) and page["module_diagnostic"].strip()
+    assert page["module_files_scanned"] == 0 and page["module_files_skipped"] == 0
+    assert page["mesh_group_count"] == 0 and page["material_count"] == 0
+    assert {item["id"] for item in page["objects"]} == {prop["id"], entry["id"]}
+    for item in page["objects"]:
+        assert set(item) == {
+            "id", "kind", "name", "rotation", "scale", "status", "mesh_group",
+            "submesh_count", "diagnostic_code", "diagnostic"
+        }
+        assert item["status"] == "unresolved" and item["mesh_group"] is None
+        assert item["diagnostic_code"] == "module_unavailable"
+        assert isinstance(item["diagnostic"], str) and item["diagnostic"].strip()
+        assert len(item["rotation"]) == 9 and len(item["scale"]) == 3
+    assert [item["id"] for item in page["objects"]] == [
+        obj["id"] for obj in objects if obj["id"] in {prop["id"], entry["id"]}
+    ]
+    many = server.call("resources", object_ids=[obj["id"] for obj in objects[:200]])
+    assert len(many["objects"]) == 200
+    server.call("resources", error=-32602)
+    server.call("resources", object_ids=[], error=-32602)
+    server.call("resources", object_ids=[prop["id"]] * 2, error=-32602)
+    server.call("resources", object_ids=[str(uuid.UUID(int=0))], error=-32602)
+    server.call("resources", object_ids=[prop["id"]], expected_revision=1, error="stale_revision")
+    server.call("resources", object_ids=[prop["id"]], unknown=True, error=-32602)
+    invalid_json(server, "resources", '{"object_ids":["x"],"object_ids":["y"]}')
+    for group in ("", "../destroy", "a" * 129, 1, None):
+        server.call("mesh", group=group, error=-32602)
+    server.call("mesh", error=-32602)
+    server.call("mesh", group="destroy_castle_b", expected_revision=0, error="module_unavailable")
+    server.call("mesh", group="destroy_castle_b", expected_revision=1, error="stale_revision")
+    server.call("mesh", group="destroy_castle_b", extra=True, error=-32602)
 
 
 def interrupt_commit():
@@ -680,11 +725,16 @@ def main():
             "materialWeights": TERRAIN_MATERIAL_WEIGHTS,
             "missingFixtureStatus": "missing", "incompatibleFixtureStatus": "incompatible"
         },
+        "resourceRead": {
+            "moduleStatus": "unavailable", "diagnosticCodes": ["module_unavailable"],
+            "resolvedObjects": 0, "boundedObjectIds": 200, "meshToolError": "module_unavailable"
+        },
         "verified": [
-            "stdio handshake and nine-tool allowlist", "side-effect-free reads and previews",
+            "stdio handshake and eleven-tool allowlist", "side-effect-free reads and previews",
             "bounded summary and stable filtered object pages", "revision-keyed collapsed deltas and undo",
             "bounded revision-keyed terrain pages with real elevation and surface layers",
             "missing and incompatible terrain diagnostics without fabricated geometry",
+            "bounded revision-keyed BRF resource resolution and mesh reads with machine-readable diagnostics",
             "exclusive process owner", "session and preview ownership", "stale revision rejection",
             "interrupted journal publication", "persistent LIFO undo", "unknown-byte export block",
             "fresh staging and failed write cleanup", "disk parse, structure, hash and manifest failures",

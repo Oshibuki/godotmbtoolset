@@ -84,7 +84,7 @@ class Client:
         self.send("notifications/initialized", {})
         tools = self.rpc("tools/list")["tools"]
         assert sorted(t["name"] for t in tools) == [
-            "commit", "export", "preview", "read", "read_delta", "read_objects", "terrain", "undo", "validate"
+            "commit", "export", "mesh", "preview", "read", "read_delta", "read_objects", "resources", "terrain", "undo", "validate"
         ]
         for tool in tools:
             schema = tool["inputSchema"]

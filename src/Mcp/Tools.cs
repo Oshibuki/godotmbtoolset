@@ -16,6 +16,10 @@ internal static class Tools
             ["since_revision"], ["limit", "offset", "expected_revision"]),
         new("terrain", "Read a bounded, revision-keyed page of SCO terrain elevation and surface layers.",
             [], ["expected_revision", "limit", "offset"]),
+        new("resources", "Resolve bounded object IDs to read-only module BRF meshes and diagnostics.",
+            ["object_ids"], ["expected_revision"]),
+        new("mesh", "Read one resolved BRF mesh group with bounded geometry and texture metadata.",
+            ["group"], ["expected_revision"]),
         new("preview", "Preview one absolute prop move. Replaces this session's previous preview.",
             ["session_id", "expected_revision", "object_id", "position"], []),
         new("commit", "Commit this session's current preview.",
@@ -54,6 +58,11 @@ internal static class Tools
         {
             type = "array", minItems = 1, maxItems = 200, uniqueItems = true,
             items = new { type = "string", format = "uuid" }
+        },
+        "group" => new
+        {
+            type = "string", minLength = 1, maxLength = 128,
+            pattern = "^[A-Za-z0-9_.-]+$"
         },
         "region" => new
         {
@@ -125,6 +134,17 @@ internal static class Tools
             !Enum.GetNames<ObjectKind>().Contains(kind))
             throw RpcError.InvalidParams();
         return Enum.Parse<ObjectKind>(kind);
+    }
+
+    public static string Group(this JsonElement args)
+    {
+        var field = args.GetProperty("group");
+        if (field.ValueKind != JsonValueKind.String) throw RpcError.InvalidParams();
+        var group = field.GetString();
+        if (string.IsNullOrEmpty(group) || group.Length > 128 ||
+            !group.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '.' or '-'))
+            throw RpcError.InvalidParams();
+        return group;
     }
 
     public static HashSet<Guid>? ObjectIds(this JsonElement args)

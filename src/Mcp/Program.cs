@@ -3,22 +3,42 @@ using System.Text.Json;
 using GodotMBToolset.MapCore;
 using GodotMBToolset.Mcp;
 
-if (args is not ["--headless", _] and not ["--headless", _, "--import", _])
+if (args.Length < 2 || args[0] != "--headless" || args[1].StartsWith("--"))
 {
-    Console.Error.WriteLine("Usage: Mcp --headless PROJECT [--import SOURCE.sco]");
+    Console.Error.WriteLine("Usage: Mcp --headless PROJECT [--import SOURCE.sco] [--module-root MODULE]");
     return 2;
+}
+
+string? importSource = null;
+string? moduleRoot = null;
+for (var index = 2; index < args.Length; index++)
+{
+    switch (args[index])
+    {
+        case "--import" when index + 1 < args.Length && importSource is null:
+            importSource = args[++index];
+            break;
+        case "--module-root" when index + 1 < args.Length && moduleRoot is null:
+            moduleRoot = args[++index];
+            break;
+        default:
+            Console.Error.WriteLine("Usage: Mcp --headless PROJECT [--import SOURCE.sco] [--module-root MODULE]");
+            return 2;
+    }
 }
 
 Console.InputEncoding = Console.OutputEncoding = new UTF8Encoding(false);
 try
 {
     var directory = Path.GetFullPath(args[1]);
-    var project = args.Length == 4 ? MapProject.Import(directory, args[3]) : MapProject.Open(directory);
+    if (moduleRoot is null && importSource is not null)
+        moduleRoot = ResourcePaths.FindModuleRoot(importSource);
+    var project = importSource is not null ? MapProject.Import(directory, importSource) : MapProject.Open(directory);
     // Keep the file in place. The OS releases the exclusive handle even after process termination.
     var ownerFile = Path.Combine(directory, ".mcp-owner");
     if (new FileInfo(ownerFile).LinkTarget is not null) throw new IOException();
     using var lease = new FileStream(ownerFile, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-    using var session = new SceneSession(project, directory, lease);
+    using var session = new SceneSession(project, directory, lease, moduleRoot);
     var server = new RpcServer(session);
     while (Console.ReadLine() is { } line)
     {

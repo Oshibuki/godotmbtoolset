@@ -3,8 +3,8 @@ extends Control
 # Projection prototype for the real MapCore Native scene. MapCore (reached through the
 # MCP stdio server) is the only canonical state; this UI is a derived, disposable view.
 # Native X,Y -> Godot X,Z (ground); Native Z / SCO elevation -> Godot Y (height).
-# The SCO terrain heightfield is loaded through the bounded MCP terrain contract;
-# no SCO bytes are parsed here and no BRF mesh projection is attempted.
+# The SCO terrain heightfield and BRF models/textures are loaded through bounded MCP
+# terrain/resources/mesh contracts; no SCO or BRF bytes are parsed here.
 
 const NATIVE_SCALE := 0.1
 # Prototype terrain cell-to-native mapping derived from scn_multi_scene_1:
@@ -32,6 +32,7 @@ const ENTRY_HEIGHT := 1.65
 const PROP_COLOR := Color("#f2994a")
 const PLANT_COLOR := Color("#55c97a")
 const ENTRY_COLOR := Color("#37d7e6")
+const PLACEHOLDER_COLOR := Color("#d95bff")
 const C_BG := Color("#09111a")
 const C_PANEL := Color("#101b29")
 const C_PANEL_2 := Color("#0b1521")
@@ -53,6 +54,7 @@ var snapshot_path := ""
 var source_path := ""
 var capture_path := ""
 var auto_select_kind := ""
+var auto_select_diagnostic := ""
 
 var snapshot: Dictionary = {}
 var objects: Array = []
@@ -115,7 +117,34 @@ var last_mouse := Vector2.ZERO
 
 var kind_meshes: Dictionary = {}
 var kind_materials: Dictionary = {}
+var placeholder_material: StandardMaterial3D
 var highlight_material: StandardMaterial3D
+
+var models: Dictionary = {}
+var model_group_meshes: Dictionary = {}
+var model_submesh_count := 0
+var model_triangle_count := 0
+var model_texture_count := 0
+var texture_applied_surface_count := 0
+var texture_load_failures := 0
+var texture_material_cache: Dictionary = {}
+var resource_module_status := "unknown"
+var resource_module_diagnostic_code := ""
+var resource_module_diagnostic := ""
+var resource_module_files_scanned := 0
+var resource_module_files_skipped := 0
+var resource_mesh_group_count := 0
+var resource_material_count := 0
+var resource_resolved_count := 0
+var resource_unresolved_count := 0
+var resource_placeholder_count := 0
+var resource_real_node_count := 0
+var resource_diagnostics: Dictionary = {}
+var resource_resolved_kinds: Dictionary = {}
+var resource_placeholder_kinds: Dictionary = {}
+var resource_sample_unresolved: Array = []
+var resource_sample_resolved: Array = []
+var object_base_transforms: Dictionary = {}
 
 var rev_chip: Label
 var objects_chip: Label
@@ -124,11 +153,13 @@ var source_label: Label
 var objects_label: Label
 var terrain_label: Label
 var terrain_legend_label: Label
+var resource_label: Label
 var revision_label: Label
 var hash_label: Label
 var validation_label: Label
 var sel_title: Label
 var sel_id_label: Label
+var sel_resource_label: Label
 var sel_x_value: Label
 var sel_y_value: Label
 var sel_z_value: Label
@@ -158,6 +189,8 @@ func _ready() -> void:
 		_overview()
 		if auto_select_kind != "":
 			_auto_select_kind(auto_select_kind)
+		if auto_select_diagnostic != "":
+			_auto_select_diagnostic(auto_select_diagnostic)
 
 	if capture_path != "":
 		if not loaded:
@@ -197,6 +230,8 @@ func _parse_args() -> void:
 					capture_path = value
 				"--auto-select-kind":
 					auto_select_kind = value
+				"--auto-select-diagnostic":
+					auto_select_diagnostic = value
 			i += 2
 		else:
 			i += 1
@@ -423,12 +458,12 @@ func _build_viewport(body: HBoxContainer) -> void:
 	var kind_row := HBoxContainer.new()
 	kind_row.add_theme_constant_override("separation", 16)
 	legend_col.add_child(kind_row)
-	_add_legend_item(kind_row, PROP_COLOR, "Prop (warm blocks)")
-	_add_legend_item(kind_row, PLANT_COLOR, "Plant (green low blocks)")
-	_add_legend_item(kind_row, ENTRY_COLOR, "Entry (cyan beacons)")
+	_add_legend_item(kind_row, PROP_COLOR, "BRF models (real meshes/textures)")
+	_add_legend_item(kind_row, PLACEHOLDER_COLOR, "Unresolved placeholder")
+	_add_legend_item(kind_row, ENTRY_COLOR, "Entry beacon (no mesh)")
 
 	legend_col.add_child(_label(
-		"Native X,Y -> ground axes  |  Native Z -> height (0.1 world units per native unit)  |  SCO terrain + object volumes",
+		"Native X,Y -> ground axes  |  Native Z -> height (0.1 world units per native unit)  |  SCO terrain + BRF model projection",
 		11, C_MUTED))
 	terrain_legend_label = _wrap_label("Terrain: waiting for bounded MCP terrain read...", 11, C_MUTED)
 	legend_col.add_child(terrain_legend_label)
@@ -497,7 +532,7 @@ func _build_banner(parent: VBoxContainer) -> void:
 	head.add_child(_label("PROJECTION PROTOTYPE", 11, C_ORANGE))
 	head.add_child(_label("|  not a production adapter", 11, Color("#c9a27d")))
 	col.add_child(_wrap_label(
-		"Native X,Y = ground axes; Z = height. SCO terrain heightfield is projected from bounded MCP reads; object points/volumes only; BRF meshes are NOT projected.",
+		"Native X,Y = ground axes; Z = height. SCO terrain heightfield and real BRF meshes/textures are projected from bounded MCP reads; unresolved resources use explicit diagnostic placeholders.",
 		11, Color("#ddcfc0")))
 
 
@@ -510,6 +545,7 @@ func _build_scene_section(parent: VBoxContainer) -> void:
 	source_label = _info_row(grid, "SOURCE", "--")
 	objects_label = _info_row(grid, "OBJECTS", "--")
 	terrain_label = _info_row(grid, "TERRAIN", "--")
+	resource_label = _info_row(grid, "RESOURCES", "--")
 	revision_label = _info_row(grid, "REVISION", "--")
 	hash_label = _info_row(grid, "CONTENT HASH", "--")
 	validation_label = _info_row(grid, "VALIDATION", "--")
@@ -542,6 +578,8 @@ func _build_selection_section(parent: VBoxContainer) -> void:
 	col.add_child(sel_title)
 	sel_id_label = _wrap_label("Left-click a marker in the 3D view.", 11, C_MUTED, true)
 	col.add_child(sel_id_label)
+	sel_resource_label = _wrap_label("Resource: --", 11, C_MUTED, true)
+	col.add_child(sel_resource_label)
 
 	var xyz := HBoxContainer.new()
 	xyz.add_theme_constant_override("separation", 8)
@@ -718,6 +756,7 @@ func _apply_snapshot(snap: Dictionary, reset_view: bool) -> void:
 
 	_apply_terrain(snap)
 	_refresh_terrain()
+	_apply_resources(snap)
 	_refresh_static_geometry()
 	_rebuild_objects()
 	_update_highlight()
@@ -738,10 +777,14 @@ func _apply_snapshot(snap: Dictionary, reset_view: bool) -> void:
 			terrain_width, terrain_height, terrain_vertex_count, _terrain_page_count()]
 	else:
 		terrain_note = "terrain %s: %s" % [terrain_status, terrain_diagnostic]
+	var resource_note := "BRF unresolved (module_status=%s)" % resource_module_status
+	if resource_module_status == "available":
+		resource_note = "BRF %d resolved / %d placeholders (%d texture load failures)" % [
+			resource_resolved_count, resource_placeholder_count, texture_load_failures]
 	_set_status(
-		"Ready | loaded %d objects via MCP in %d bounded pages | %s." % [
-			object_count, _page_count(), terrain_note],
-		C_GREEN if terrain_available else C_ORANGE)
+		"Ready | loaded %d objects via MCP in %d bounded pages | %s | %s." % [
+			object_count, _page_count(), terrain_note, resource_note],
+		C_GREEN if terrain_available and resource_module_status == "available" and texture_load_failures == 0 and resource_unresolved_count == 0 else C_ORANGE)
 
 
 func _page_count() -> int:
@@ -774,6 +817,7 @@ func _refresh_project_info() -> void:
 		color = C_ORANGE
 	validation_label.add_theme_color_override("font_color", color)
 
+	_refresh_resource_label()
 	rev_chip.text = "REV %d" % revision
 	objects_chip.text = "%d OBJECTS" % object_count
 	ai_chip.text = "AI STALE" if stale else "AI FRESH"
@@ -786,6 +830,8 @@ func _refresh_selection_panel() -> void:
 		sel_title.add_theme_color_override("font_color", C_MUTED)
 		sel_id_label.text = "Left-click a marker in the 3D view."
 		sel_id_label.add_theme_color_override("font_color", C_MUTED)
+		sel_resource_label.text = "Resource: --"
+		sel_resource_label.add_theme_color_override("font_color", C_MUTED)
 		sel_x_value.text = "--"
 		sel_y_value.text = "--"
 		sel_z_value.text = "--"
@@ -797,6 +843,20 @@ func _refresh_selection_panel() -> void:
 	sel_title.add_theme_color_override("font_color", _kind_color(kind))
 	sel_id_label.text = "Full ID: %s" % object_id
 	sel_id_label.add_theme_color_override("font_color", C_MUTED)
+	var res: Variant = selected_object.get("resource", {})
+	if typeof(res) == TYPE_DICTIONARY and str((res as Dictionary).get("status", "")) == "resolved":
+		sel_resource_label.text = "BRF group: %s (%d submeshes)" % [
+			str((res as Dictionary).get("mesh_group", "")),
+			int((res as Dictionary).get("submesh_count", 0))]
+		sel_resource_label.add_theme_color_override("font_color", C_GREEN)
+	else:
+		var code := "unresolved"
+		var message := "No BRF mesh resolved."
+		if typeof(res) == TYPE_DICTIONARY:
+			code = str((res as Dictionary).get("diagnostic_code", "unresolved"))
+			message = str((res as Dictionary).get("diagnostic", "No BRF mesh resolved."))
+		sel_resource_label.text = "PLACEHOLDER [%s]: %s" % [code, message]
+		sel_resource_label.add_theme_color_override("font_color", C_ORANGE)
 	sel_x_value.text = "%.4f" % float(position.get("x", 0.0))
 	sel_y_value.text = "%.4f" % float(position.get("y", 0.0))
 	sel_z_value.text = "%.4f" % float(position.get("z", 0.0))
@@ -900,6 +960,8 @@ func _setup_object_resources() -> void:
 		"Entry": _kind_material(ENTRY_COLOR, 0.95),
 	}
 
+	placeholder_material = _kind_material(PLACEHOLDER_COLOR, 0.6)
+
 	highlight_material = StandardMaterial3D.new()
 	highlight_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	highlight_material.albedo_color = Color("#ffe66d")
@@ -979,6 +1041,226 @@ func _marker_center(data: Dictionary) -> Vector3:
 	var kind := str(data.get("kind", ""))
 	return _obj_base(data) + Vector3(0.0, _marker_height(kind) * 0.5, 0.0)
 
+
+
+func _apply_resources(snap: Dictionary) -> void:
+	var models_value: Variant = snap.get("models", {})
+	models = models_value if typeof(models_value) == TYPE_DICTIONARY else {}
+	var info_value: Variant = snap.get("resources", {})
+	if typeof(info_value) == TYPE_DICTIONARY:
+		var info: Dictionary = info_value
+		resource_module_status = str(info.get("module_status", "unknown"))
+		var code_value: Variant = info.get("module_diagnostic_code", null)
+		resource_module_diagnostic_code = str(code_value) if code_value != null else ""
+		var diag_value: Variant = info.get("module_diagnostic", null)
+		resource_module_diagnostic = str(diag_value) if diag_value != null else ""
+		resource_module_files_scanned = int(info.get("module_files_scanned", 0))
+		resource_module_files_skipped = int(info.get("module_files_skipped", 0))
+		resource_mesh_group_count = int(info.get("mesh_group_count", 0))
+		resource_material_count = int(info.get("material_count", 0))
+	else:
+		resource_module_status = "unavailable"
+		resource_module_diagnostic_code = "module_unavailable"
+		resource_module_diagnostic = "Snapshot has no bounded resource metadata."
+		resource_module_files_scanned = 0
+		resource_module_files_skipped = 0
+		resource_mesh_group_count = 0
+		resource_material_count = 0
+	_rebuild_model_cache()
+
+
+func _refresh_resource_label() -> void:
+	if resource_label == null:
+		return
+	if resource_module_status == "available":
+		resource_label.text = "%d resolved / %d placeholders | %d group meshes | %d triangles | %d textures" % [
+			resource_resolved_count, resource_placeholder_count,
+			model_group_meshes.size(), model_triangle_count, model_texture_count]
+		resource_label.add_theme_color_override("font_color",
+			C_GREEN if resource_unresolved_count == 0 and texture_load_failures == 0 else C_ORANGE)
+	else:
+		var diag := resource_module_diagnostic if resource_module_diagnostic != "" else "resource lookup unavailable"
+		resource_label.text = "%s: %s" % [resource_module_status, diag]
+		resource_label.add_theme_color_override("font_color", C_RED)
+
+
+func _rebuild_model_cache() -> void:
+	model_group_meshes.clear()
+	model_submesh_count = 0
+	model_triangle_count = 0
+	model_texture_count = 0
+	texture_applied_surface_count = 0
+	texture_load_failures = 0
+	var seen_textures := {}
+	for group_key in models.keys():
+		var group_value: Variant = models[group_key]
+		if typeof(group_value) != TYPE_DICTIONARY:
+			continue
+		var group_data: Dictionary = group_value
+		var submeshes_value: Variant = group_data.get("submeshes", [])
+		if typeof(submeshes_value) != TYPE_ARRAY:
+			continue
+		var array_mesh := ArrayMesh.new()
+		var surface_index := 0
+		for sub_value in submeshes_value:
+			if typeof(sub_value) != TYPE_DICTIONARY:
+				continue
+			var sub: Dictionary = sub_value
+			var arrays := _submesh_arrays(sub)
+			if arrays.is_empty():
+				continue
+			var texture_value: Variant = sub.get("texture", null)
+			if typeof(texture_value) == TYPE_DICTIONARY and str((texture_value as Dictionary).get("status", "")) == "resolved":
+				seen_textures[str((texture_value as Dictionary).get("png_path", ""))] = true
+			array_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			var material := _material_for_submesh(sub)
+			if material != null:
+				array_mesh.surface_set_material(surface_index, material)
+				if material.albedo_texture != null:
+					texture_applied_surface_count += 1
+			surface_index += 1
+			model_submesh_count += 1
+			model_triangle_count += int(sub.get("triangle_count", 0))
+		if surface_index > 0:
+			model_group_meshes[str(group_key)] = array_mesh
+	model_texture_count = seen_textures.size()
+
+
+func _submesh_arrays(sub: Dictionary) -> Array:
+	var positions_value: Variant = sub.get("positions", [])
+	var pidx_value: Variant = sub.get("vertex_position_indices", [])
+	var normals_value: Variant = sub.get("normals", [])
+	var uvs_value: Variant = sub.get("uvs", [])
+	var triangles_value: Variant = sub.get("triangles", [])
+	if typeof(positions_value) != TYPE_ARRAY or typeof(pidx_value) != TYPE_ARRAY or 			typeof(normals_value) != TYPE_ARRAY or typeof(uvs_value) != TYPE_ARRAY or 			typeof(triangles_value) != TYPE_ARRAY:
+		return []
+	var positions: Array = positions_value
+	var pidx: Array = pidx_value
+	var normals: Array = normals_value
+	var uvs: Array = uvs_value
+	var triangles: Array = triangles_value
+	var vertex_count := int(sub.get("vertex_count", 0))
+	if vertex_count <= 0 or pidx.size() < vertex_count or normals.size() < vertex_count * 3 			or uvs.size() < vertex_count * 2 or triangles.size() % 3 != 0:
+		return []
+	var vertices := PackedVector3Array()
+	vertices.resize(vertex_count)
+	var normals_out := PackedVector3Array()
+	normals_out.resize(vertex_count)
+	var uvs_out := PackedVector2Array()
+	uvs_out.resize(vertex_count)
+	for i in range(vertex_count):
+		var pi := int(pidx[i]) * 3
+		if pi < 0 or pi + 2 >= positions.size():
+			return []
+		vertices[i] = Vector3(float(positions[pi]), float(positions[pi + 2]), float(positions[pi + 1])) * NATIVE_SCALE
+		var normal := Vector3(float(normals[i * 3]), float(normals[i * 3 + 2]), float(normals[i * 3 + 1]))
+		normals_out[i] = normal.normalized() if normal.length_squared() > 1e-12 else Vector3.UP
+		uvs_out[i] = Vector2(float(uvs[i * 2]), float(uvs[i * 2 + 1]))
+	var indices := PackedInt32Array()
+	indices.resize(triangles.size())
+	for i in range(triangles.size()):
+		indices[i] = int(triangles[i])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals_out
+	arrays[Mesh.ARRAY_TEX_UV] = uvs_out
+	arrays[Mesh.ARRAY_INDEX] = indices
+	return arrays
+
+
+func _material_for_submesh(sub: Dictionary) -> StandardMaterial3D:
+	var texture_value: Variant = sub.get("texture", null)
+	if typeof(texture_value) == TYPE_DICTIONARY:
+		var texture: Dictionary = texture_value
+		if str(texture.get("status", "")) == "resolved":
+			var png_path := str(texture.get("png_path", ""))
+			if texture_material_cache.has(png_path):
+				var cached: Variant = texture_material_cache[png_path]
+				return cached if cached != null else null
+			var image := Image.new()
+			var load_error := image.load(png_path)
+			if load_error != OK:
+				texture_load_failures += 1
+				return null
+			var material := StandardMaterial3D.new()
+			material.albedo_texture = ImageTexture.create_from_image(image)
+			material.albedo_color = Color.WHITE
+			material.vertex_color_use_as_albedo = false
+			material.roughness = 0.85
+			material.metallic = 0.0
+			material.cull_mode = BaseMaterial3D.CULL_DISABLED
+			material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			material.alpha_scissor_threshold = 0.35
+			texture_material_cache[png_path] = material
+			return material
+	var fallback_key := "__fallback__" + str(sub.get("material", ""))
+	if texture_material_cache.has(fallback_key):
+		var fallback_cached: Variant = texture_material_cache[fallback_key]
+		return fallback_cached if fallback_cached != null else null
+	var fallback := StandardMaterial3D.new()
+	fallback.albedo_color = Color("#9a8f7a")
+	fallback.roughness = 0.9
+	fallback.cull_mode = BaseMaterial3D.CULL_DISABLED
+	texture_material_cache[fallback_key] = fallback
+	return fallback
+
+
+func _instance_transform(item: Dictionary) -> Transform3D:
+	var m := [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+	var rotation_value: Variant = item.get("rotation", [])
+	if typeof(rotation_value) == TYPE_ARRAY and (rotation_value as Array).size() == 9:
+		var rotation: Array = rotation_value
+		for i in range(9):
+			m[i] = float(rotation[i])
+	var sx := 1.0
+	var sy := 1.0
+	var sz := 1.0
+	var scale_value: Variant = item.get("scale", [])
+	if typeof(scale_value) == TYPE_ARRAY and (scale_value as Array).size() == 3:
+		var scale: Array = scale_value
+		sx = float(scale[0])
+		sy = float(scale[1])
+		sz = float(scale[2])
+	var basis := Basis.IDENTITY
+	basis.x = Vector3(m[0] * sx, m[6] * sx, m[3] * sx)
+	basis.y = Vector3(m[2] * sz, m[8] * sz, m[5] * sz)
+	basis.z = Vector3(m[1] * sy, m[7] * sy, m[4] * sy)
+	return Transform3D(basis, _obj_base(item))
+
+
+func _selected_resource_meta() -> Variant:
+	if selected_object.is_empty():
+		return null
+	var res_value: Variant = selected_object.get("resource", {})
+	var res: Dictionary = res_value if typeof(res_value) == TYPE_DICTIONARY else {}
+	var code_value: Variant = res.get("diagnostic_code", null)
+	var diag_value: Variant = res.get("diagnostic", null)
+	var group_value: Variant = res.get("mesh_group", null)
+	var result := {
+		"object_id": str(selected_object.get("id", "")),
+		"kind": str(selected_object.get("kind", "")),
+		"name": str(selected_object.get("name", "")),
+		"status": str(res.get("status", "unresolved")),
+		"mesh_group": str(group_value) if group_value != null else "",
+		"submesh_count": int(res.get("submesh_count", 0)),
+		"diagnostic_code": str(code_value) if code_value != null else "",
+		"diagnostic": str(diag_value) if diag_value != null else "",
+		"native_position": selected_object.get("position", {}),
+		"rotation": selected_object.get("rotation", []),
+		"scale": selected_object.get("scale", []),
+	}
+	if object_nodes.has(selected_id):
+		var node: MeshInstance3D = object_nodes[selected_id]
+		result["instance_position"] = [node.position.x, node.position.y, node.position.z]
+		result["instance_basis"] = [
+			[node.basis.x.x, node.basis.x.y, node.basis.x.z],
+			[node.basis.y.x, node.basis.y.y, node.basis.y.z],
+			[node.basis.z.x, node.basis.z.y, node.basis.z.z],
+		]
+		result["rendered_as"] = str(node.get_meta("resource_kind", "placeholder"))
+	return result
 
 
 func _apply_terrain(snap: Dictionary) -> void:
@@ -1248,12 +1530,12 @@ func _refresh_static_geometry() -> void:
 		for item in objects:
 			var base := _obj_base(item)
 			var height := _marker_height(str(item.get("kind", "")))
-			min_x = minf(min_x, base.x - 0.35)
-			max_x = maxf(max_x, base.x + 0.35)
-			min_z = minf(min_z, base.z - 0.35)
-			max_z = maxf(max_z, base.z + 0.35)
-			min_y = minf(min_y, base.y - 0.08)
-			max_y = maxf(max_y, base.y + height + 0.18)
+			min_x = minf(min_x, base.x - 1.8)
+			max_x = maxf(max_x, base.x + 1.8)
+			min_z = minf(min_z, base.z - 1.8)
+			max_z = maxf(max_z, base.z + 1.8)
+			min_y = minf(min_y, base.y - 0.25)
+			max_y = maxf(max_y, base.y + maxf(height, 2.0) + 0.25)
 		if terrain_available:
 			min_x = minf(min_x, terrain_mesh_bounds_min.x - 0.35)
 			max_x = maxf(max_x, terrain_mesh_bounds_max.x + 0.35)
@@ -1359,32 +1641,88 @@ func _rebuild_objects() -> void:
 		child.queue_free()
 	object_nodes.clear()
 	object_kinds.clear()
+	object_base_transforms.clear()
+	resource_resolved_count = 0
+	resource_unresolved_count = 0
+	resource_placeholder_count = 0
+	resource_real_node_count = 0
+	resource_diagnostics.clear()
+	resource_resolved_kinds = {"Prop": 0, "Plant": 0, "Entry": 0}
+	resource_placeholder_kinds = {"Prop": 0, "Plant": 0, "Entry": 0}
+	resource_sample_unresolved = []
+	resource_sample_resolved = []
 	for item in objects:
 		var kind := str(item.get("kind", ""))
 		if not kind_meshes.has(kind):
 			continue
 		var object_id := str(item.get("id", ""))
+		var res_value: Variant = item.get("resource", {})
+		var res: Dictionary = res_value if typeof(res_value) == TYPE_DICTIONARY else {}
+		var status := str(res.get("status", "unresolved"))
+		var group_value: Variant = res.get("mesh_group", null)
+		var group := str(group_value) if group_value != null else ""
 		var node := MeshInstance3D.new()
-		node.mesh = kind_meshes[kind]
-		node.material_override = kind_materials[kind]
-		node.position = _marker_center(item)
+		var uses_real_mesh := status == "resolved" and group != "" and model_group_meshes.has(group)
+		if uses_real_mesh:
+			node.mesh = model_group_meshes[group]
+			node.material_override = null
+			node.transform = _instance_transform(item)
+			node.set_meta("resource_kind", "brf")
+			node.set_meta("mesh_group", group)
+			resource_resolved_count += 1
+			resource_real_node_count += 1
+			resource_resolved_kinds[kind] = int(resource_resolved_kinds.get(kind, 0)) + 1
+			if resource_sample_resolved.size() < 8:
+				resource_sample_resolved.append({
+					"id": object_id, "kind": kind, "name": str(item.get("name", "")),
+					"mesh_group": group, "submesh_count": int(res.get("submesh_count", 0)),
+				})
+		else:
+			node.mesh = kind_meshes[kind]
+			if kind == "Prop" or kind == "Plant":
+				node.material_override = placeholder_material
+			else:
+				node.material_override = kind_materials.get(kind, highlight_material)
+			node.position = _marker_center(item)
+			node.scale = Vector3.ONE
+			node.set_meta("resource_kind", "placeholder")
+			resource_placeholder_count += 1
+			resource_unresolved_count += 1
+			resource_placeholder_kinds[kind] = int(resource_placeholder_kinds.get(kind, 0)) + 1
+			var diag_code := "mesh_data_missing" if status == "resolved" else str(res.get("diagnostic_code", "unresolved"))
+			var diag_message := "Resolved mesh data is missing from the snapshot." if status == "resolved" else str(res.get("diagnostic", "No BRF resource resolved."))
+			resource_diagnostics[diag_code] = int(resource_diagnostics.get(diag_code, 0)) + 1
+			if resource_sample_unresolved.size() < 12:
+				resource_sample_unresolved.append({
+					"id": object_id, "kind": kind, "name": str(item.get("name", "")),
+					"mesh_group": group, "diagnostic_code": diag_code, "diagnostic": diag_message,
+				})
 		node.set_meta("object_id", object_id)
 		object_root.add_child(node)
 		object_nodes[object_id] = node
 		object_kinds[object_id] = kind
+		object_base_transforms[object_id] = node.transform
 
 
 func _update_highlight() -> void:
 	for object_id in object_nodes.keys():
 		var node: MeshInstance3D = object_nodes[object_id]
 		var kind := str(object_kinds.get(object_id, ""))
-		node.material_override = kind_materials.get(kind, highlight_material)
-		node.scale = Vector3.ONE
+		var base_transform: Variant = object_base_transforms.get(object_id)
+		if base_transform != null:
+			node.transform = base_transform
+		if str(node.get_meta("resource_kind", "placeholder")) == "placeholder":
+			if kind == "Prop" or kind == "Plant":
+				node.material_override = placeholder_material
+			else:
+				node.material_override = kind_materials.get(kind, highlight_material)
+		else:
+			node.material_override = null
 
 	if selected_id != "" and object_nodes.has(selected_id) and not selected_object.is_empty():
 		var selected_node: MeshInstance3D = object_nodes[selected_id]
-		selected_node.material_override = highlight_material
-		selected_node.scale = Vector3.ONE * 1.65
+		if str(selected_node.get_meta("resource_kind", "placeholder")) == "placeholder":
+			selected_node.scale = Vector3.ONE * 1.65
 		selection_ring.visible = true
 		selection_ring.position = _obj_base(selected_object) + Vector3(0.0, 0.05, 0.0)
 		var ring_scale := 1.2
@@ -1513,6 +1851,72 @@ func _auto_select_kind(kind: String) -> void:
 			return
 	if fallback != "":
 		_select_object(fallback)
+
+
+func _auto_select_diagnostic(code: String) -> void:
+	for item in objects:
+		var res_value: Variant = item.get("resource", {})
+		if typeof(res_value) == TYPE_DICTIONARY and str((res_value as Dictionary).get("diagnostic_code", "")) == code:
+			_select_object(str(item.get("id", "")))
+			_focus_selected()
+			orbit_distance = 6.0
+			_update_camera()
+			return
+	if not objects.is_empty():
+		_select_object(str(objects[0].get("id", "")))
+
+
+func _resource_transform_samples() -> Array:
+	var result := []
+	var seen := {}
+	var rotated_count := 0
+	var scaled_count := 0
+	for item in objects:
+		if rotated_count >= 4 and scaled_count >= 4:
+			break
+		var res_value: Variant = item.get("resource", {})
+		if typeof(res_value) != TYPE_DICTIONARY or str((res_value as Dictionary).get("status", "")) != "resolved":
+			continue
+		var object_id := str(item.get("id", ""))
+		if seen.has(object_id) or not object_nodes.has(object_id):
+			continue
+		var node: MeshInstance3D = object_nodes[object_id]
+		if str(node.get_meta("resource_kind", "")) != "brf":
+			continue
+		var scale_value: Variant = item.get("scale", [])
+		var non_unit := false
+		if typeof(scale_value) == TYPE_ARRAY and (scale_value as Array).size() == 3:
+			var sc: Array = scale_value
+			non_unit = absf(float(sc[0]) - 1.0) > 1e-6 or absf(float(sc[1]) - 1.0) > 1e-6 or absf(float(sc[2]) - 1.0) > 1e-6
+		var rot_value: Variant = item.get("rotation", [])
+		var rotated := false
+		if typeof(rot_value) == TYPE_ARRAY and (rot_value as Array).size() == 9:
+			var rr: Array = rot_value
+			rotated = absf(float(rr[0]) - 1.0) > 1e-6 or absf(float(rr[4]) - 1.0) > 1e-6 				or absf(float(rr[8]) - 1.0) > 1e-6 or absf(float(rr[1])) > 1e-6 or absf(float(rr[3])) > 1e-6
+		if not non_unit and not rotated:
+			continue
+		if rotated and rotated_count >= 4 and not non_unit:
+			continue
+		if non_unit and scaled_count >= 4 and not rotated:
+			continue
+		seen[object_id] = true
+		if rotated:
+			rotated_count += 1
+		if non_unit:
+			scaled_count += 1
+		result.append({
+			"object_id": object_id, "kind": str(item.get("kind", "")), "name": str(item.get("name", "")),
+			"native_position": item.get("position", {}),
+			"rotation": item.get("rotation", []), "scale": item.get("scale", []),
+			"instance_position": [node.position.x, node.position.y, node.position.z],
+			"instance_basis": [
+				[node.basis.x.x, node.basis.x.y, node.basis.x.z],
+				[node.basis.y.x, node.basis.y.y, node.basis.y.z],
+				[node.basis.z.x, node.basis.z.y, node.basis.z.z],
+			],
+			"mesh_group": str((res_value as Dictionary).get("mesh_group", "")),
+		})
+	return result
 
 
 func _on_viewport_gui_input(event: InputEvent) -> void:
@@ -1748,6 +2152,33 @@ func _capture_and_quit(path: String) -> void:
 		"selected_kind": str(selected_object.get("kind", "")),
 		"selected_native_position": selected_object.get("position", {}),
 		"selected_screen_position": selected_screen,
+		"selected_resource": _selected_resource_meta(),
+		"resources": {
+			"module_status": resource_module_status,
+			"module_diagnostic_code": resource_module_diagnostic_code,
+			"module_diagnostic": resource_module_diagnostic,
+			"module_files_scanned": resource_module_files_scanned,
+			"module_files_skipped": resource_module_files_skipped,
+			"mesh_group_count": resource_mesh_group_count,
+			"material_count": resource_material_count,
+			"model_group_count": model_group_meshes.size(),
+			"submesh_count": model_submesh_count,
+			"triangle_count": model_triangle_count,
+			"texture_count": model_texture_count,
+			"texture_applied_surface_count": texture_applied_surface_count,
+			"texture_load_failures": texture_load_failures,
+			"resolved_object_count": resource_resolved_count,
+			"unresolved_object_count": resource_unresolved_count,
+			"placeholder_node_count": resource_placeholder_count,
+			"real_model_node_count": resource_real_node_count,
+			"diagnostics": resource_diagnostics,
+			"resolved_kinds": resource_resolved_kinds,
+			"placeholder_kinds": resource_placeholder_kinds,
+			"sample_unresolved": resource_sample_unresolved,
+			"sample_resolved": resource_sample_resolved,
+			"transform_samples": _resource_transform_samples(),
+			"coordinate_mapping": "native X,Y -> Godot X,Z; native Z -> Godot Y; row-major rotation acts on scaled native local column vector; 0.1 world units per native unit; prototype convention, not engine-verified",
+		},
 		"viewport_size": [subviewport.size.x, subviewport.size.y],
 		"window_size": [get_window().size.x, get_window().size.y],
 		"auto_select_kind": auto_select_kind,

@@ -29,7 +29,7 @@ EXPECTED_GATES = {
     "G1": "PASS", "G2": "NOT VERIFIED", "G3": "NOT VERIFIED",
     "G4": "NOT VERIFIED", "G5": "NOT VERIFIED",
 }
-MCP_TOOLS = ["commit", "export", "preview", "read", "read_delta", "read_objects", "terrain", "undo", "validate"]
+MCP_TOOLS = ["commit", "export", "mesh", "preview", "read", "read_delta", "read_objects", "resources", "terrain", "undo", "validate"]
 TERRAIN_PAGE_LIMIT = 2048
 EXPECTED_TERRAIN = {"width": 101, "height": 101, "layers": 13}
 EXPECTED_TERRAIN_TOTAL = 10201
@@ -41,6 +41,20 @@ EXPECTED_TERRAIN_PAGE_OFFSETS = [0, 2048, 4096, 6144, 8192]
 EXPECTED_ENABLED_MATERIALS = ["gray_stone", "turf", "steppe", "forest", "village", "path"]
 EXPECTED_PAINTED_MATERIALS = ["gray_stone", "turf", "forest", "village", "path"]
 EXPECTED_TERRAIN_MATERIAL_WEIGHTS = {0: 56913, 2: 107281, 7: 33285, 9: 32299, 10: 2040}
+EXPECTED_MODULE_FILES_SCANNED = 220
+EXPECTED_MODULE_FILES_SKIPPED = 1
+EXPECTED_MESH_GROUP_COUNT = 2939
+EXPECTED_MATERIAL_COUNT = 633
+EXPECTED_RESOLVED_KINDS = {"Prop": 212, "Plant": 290, "Entry": 0}
+EXPECTED_PLACEHOLDER_KINDS = {"Prop": 0, "Plant": 33, "Entry": 89}
+EXPECTED_RESOURCE_DIAGNOSTICS = {"mesh_not_found": 33, "entry_point_no_mesh": 89}
+EXPECTED_MODEL_GROUPS = 69
+EXPECTED_MODEL_SUBMESHES = 134
+EXPECTED_MODEL_TRIANGLES = 32139
+EXPECTED_RESOURCE_TEXTURES = 34
+EXPECTED_TEXTURED_SURFACES = 134
+EXPECTED_RESOLVED_OBJECTS = 502
+EXPECTED_PLACEHOLDER_OBJECTS = 122
 
 
 class AcceptanceError(Exception):
@@ -231,6 +245,180 @@ def terrain_evidence(td):
     }
 
 
+def expected_instance_transform(position, rotation, scale):
+    m = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+    if isinstance(rotation, list) and len(rotation) == 9:
+        m = [float(value) for value in rotation]
+    sx, sy, sz = 1.0, 1.0, 1.0
+    if isinstance(scale, list) and len(scale) == 3:
+        sx, sy, sz = [float(value) for value in scale]
+    basis = [
+        [m[0] * sx, m[6] * sx, m[3] * sx],
+        [m[2] * sz, m[8] * sz, m[5] * sz],
+        [m[1] * sy, m[7] * sy, m[4] * sy],
+    ]
+    pos = [float(position["x"]) * 0.1, float(position["z"]) * 0.1, float(position["y"]) * 0.1]
+    return pos, basis
+
+
+def vectors_close(left, right, tolerance=1e-5):
+    return all(abs(float(a) - float(b)) <= tolerance for a, b in zip(left, right))
+
+
+def check_resource_data(snapshot, label):
+    resources = snapshot.get("resources")
+    require(isinstance(resources, dict), f"{label}: resources metadata missing")
+    require(resources.get("module_status") == "available", f"{label}: module resources are not available: {resources}")
+    require(resources.get("module_diagnostic_code") in (None, "") and
+            resources.get("module_diagnostic") in (None, ""), f"{label}: available module has a diagnostic")
+    require(resources.get("module_files_scanned") == EXPECTED_MODULE_FILES_SCANNED,
+            f"{label}: module file scan count mismatch: {resources.get('module_files_scanned')}")
+    require(resources.get("module_files_skipped") == EXPECTED_MODULE_FILES_SKIPPED,
+            f"{label}: module skipped file count mismatch: {resources.get('module_files_skipped')}")
+    require(resources.get("mesh_group_count") == EXPECTED_MESH_GROUP_COUNT,
+            f"{label}: mesh group count mismatch: {resources.get('mesh_group_count')}")
+    require(resources.get("material_count") == EXPECTED_MATERIAL_COUNT,
+            f"{label}: material count mismatch: {resources.get('material_count')}")
+
+    objects = snapshot["objects"]
+    resolved = [obj for obj in objects if obj.get("resource", {}).get("status") == "resolved"]
+    unresolved = [obj for obj in objects if obj.get("resource", {}).get("status") != "resolved"]
+    require(len(resolved) == EXPECTED_RESOLVED_OBJECTS and len(unresolved) == EXPECTED_PLACEHOLDER_OBJECTS,
+            f"{label}: resource resolution counts mismatch: {len(resolved)}/{len(unresolved)}")
+    resolved_kinds = {}
+    placeholder_kinds = {}
+    diagnostics = {}
+    for obj in objects:
+        res = obj.get("resource")
+        require(isinstance(res, dict), f"{label}: object is missing resource metadata")
+        require(isinstance(obj.get("name"), str) and isinstance(obj.get("rotation"), list) and
+                len(obj.get("rotation")) == 9 and isinstance(obj.get("scale"), list) and len(obj.get("scale")) == 3,
+                f"{label}: object is missing name/rotation/scale")
+        kind = obj["kind"]
+        if res.get("status") == "resolved":
+            resolved_kinds[kind] = resolved_kinds.get(kind, 0) + 1
+            require(isinstance(res.get("mesh_group"), str) and res["mesh_group"], f"{label}: resolved object missing mesh group")
+            require(res.get("diagnostic_code") is None and res.get("diagnostic") is None,
+                    f"{label}: resolved object has a resource diagnostic")
+        else:
+            placeholder_kinds[kind] = placeholder_kinds.get(kind, 0) + 1
+            code = res.get("diagnostic_code")
+            require(isinstance(code, str) and code, f"{label}: unresolved object has no diagnostic code")
+            require(isinstance(res.get("diagnostic"), str) and res["diagnostic"].strip(),
+                    f"{label}: unresolved object has no diagnostic detail")
+            diagnostics[code] = diagnostics.get(code, 0) + 1
+    require(resolved_kinds == {k: v for k, v in EXPECTED_RESOLVED_KINDS.items() if v} or resolved_kinds == EXPECTED_RESOLVED_KINDS,
+            f"{label}: resolved kind counts mismatch: {resolved_kinds}")
+    require(placeholder_kinds == {k: v for k, v in EXPECTED_PLACEHOLDER_KINDS.items() if v} or placeholder_kinds == EXPECTED_PLACEHOLDER_KINDS,
+            f"{label}: placeholder kind counts mismatch: {placeholder_kinds}")
+    require(diagnostics == EXPECTED_RESOURCE_DIAGNOSTICS,
+            f"{label}: resource diagnostics mismatch: {diagnostics}")
+    for obj in objects:
+        if obj["kind"] == "Plant" and obj.get("name") == "small_rock":
+            require(obj["resource"].get("status") == "unresolved" and
+                    obj["resource"].get("diagnostic_code") == "mesh_not_found",
+                    f"{label}: small_rock missing asset diagnostic mismatch")
+        if obj["kind"] == "Entry":
+            require(obj["resource"].get("diagnostic_code") == "entry_point_no_mesh",
+                    f"{label}: Entry diagnostic mismatch")
+
+    models = snapshot.get("models")
+    require(isinstance(models, dict) and len(models) == EXPECTED_MODEL_GROUPS,
+            f"{label}: model group count mismatch: {len(models) if isinstance(models, dict) else models}")
+    resolved_groups = {obj["resource"]["mesh_group"] for obj in resolved}
+    require(resolved_groups == set(models), f"{label}: models do not match resolved object mesh groups")
+    submesh_count = 0
+    triangle_count = 0
+    textured_surfaces = 0
+    texture_hashes = set()
+    brf_hashes = {}
+    for group, model in models.items():
+        require(isinstance(model, dict) and model.get("group") == group, f"{label}: model identity mismatch for {group}")
+        require(isinstance(model.get("submeshes"), list) and model["submeshes"], f"{label}: model {group} has no submeshes")
+        for submesh in model["submeshes"]:
+            require(isinstance(submesh, dict), f"{label}: invalid submesh in {group}")
+            for key in ("name", "material", "brf_file", "brf_sha256", "vertex_count", "triangle_count",
+                        "position_count", "positions", "vertex_position_indices", "normals", "uvs",
+                        "colors", "triangles", "texture"):
+                require(key in submesh, f"{label}: submesh in {group} lacks {key}")
+            vertex_count = submesh["vertex_count"]
+            position_count = submesh["position_count"]
+            tri_count = submesh["triangle_count"]
+            require(vertex_count > 0 and position_count > 0 and tri_count > 0, f"{label}: empty geometry in {group}")
+            require(len(submesh["positions"]) == position_count * 3, f"{label}: positions length mismatch")
+            require(len(submesh["vertex_position_indices"]) == vertex_count, f"{label}: position index count mismatch")
+            require(len(submesh["normals"]) == vertex_count * 3 and len(submesh["uvs"]) == vertex_count * 2,
+                    f"{label}: vertex attribute length mismatch")
+            require(len(submesh["colors"]) == vertex_count and len(submesh["triangles"]) == tri_count * 3,
+                    f"{label}: color/index array length mismatch")
+            require(all(0 <= int(i) < position_count for i in submesh["vertex_position_indices"]),
+                    f"{label}: vertex position index out of range")
+            require(all(0 <= int(i) < vertex_count for i in submesh["triangles"]),
+                    f"{label}: triangle index out of range")
+            require(all(math.isfinite(float(value)) for value in submesh["positions"][:300]),
+                    f"{label}: non-finite BRF positions")
+            require(isinstance(submesh["brf_file"], str) and not submesh["brf_file"].startswith("/") and
+                    ".." not in submesh["brf_file"], f"{label}: BRF source path is not relative")
+            require(isinstance(submesh["brf_sha256"], str) and len(submesh["brf_sha256"]) == 64,
+                    f"{label}: BRF source hash missing")
+            brf_hashes[submesh["brf_file"]] = submesh["brf_sha256"]
+            texture = submesh["texture"]
+            require(isinstance(texture, dict) and texture.get("status") == "resolved",
+                    f"{label}: resolved model submesh lacks a real texture")
+            require(isinstance(texture.get("source_relative"), str) and texture["source_relative"].startswith("Textures/"),
+                    f"{label}: texture source path mismatch: {texture.get('source_relative')}")
+            require(isinstance(texture.get("source_sha256"), str) and len(texture["source_sha256"]) == 64,
+                    f"{label}: texture source hash missing")
+            png_path = Path(texture.get("png_path", ""))
+            require(png_path.is_file(), f"{label}: derived texture PNG missing")
+            require(sha256_file(png_path) == texture.get("png_sha256"), f"{label}: derived texture hash mismatch")
+            texture_hashes.add(texture["source_sha256"])
+            textured_surfaces += 1
+            submesh_count += 1
+            triangle_count += tri_count
+    require(submesh_count == EXPECTED_MODEL_SUBMESHES,
+            f"{label}: submesh count mismatch: {submesh_count}")
+    require(triangle_count == EXPECTED_MODEL_TRIANGLES,
+            f"{label}: model triangle count mismatch: {triangle_count}")
+    require(len(texture_hashes) == EXPECTED_RESOURCE_TEXTURES,
+            f"{label}: unique texture count mismatch: {len(texture_hashes)}")
+    require(textured_surfaces == EXPECTED_TEXTURED_SURFACES,
+            f"{label}: textured surface count mismatch: {textured_surfaces}")
+    return {
+        "module_status": "available",
+        "module_files_scanned": EXPECTED_MODULE_FILES_SCANNED,
+        "module_files_skipped": EXPECTED_MODULE_FILES_SKIPPED,
+        "mesh_group_count": EXPECTED_MESH_GROUP_COUNT,
+        "material_count": EXPECTED_MATERIAL_COUNT,
+        "model_group_count": len(models),
+        "submesh_count": submesh_count,
+        "triangle_count": triangle_count,
+        "unique_textures": len(texture_hashes),
+        "textured_surfaces": textured_surfaces,
+        "resolved_objects": len(resolved),
+        "placeholder_objects": len(unresolved),
+        "resolved_kinds": resolved_kinds,
+        "placeholder_kinds": placeholder_kinds,
+        "diagnostics": diagnostics,
+        "brf_files": brf_hashes,
+        "texture_source_hashes": sorted(texture_hashes),
+    }
+
+
+def tree_digest(root):
+    root = Path(root)
+    digest = hashlib.sha256()
+    count = 0
+    for path in sorted(p for p in root.rglob("*") if p.is_file()):
+        rel = path.relative_to(root).as_posix()
+        digest.update(rel.encode("utf-8") + b"\0" + str(path.stat().st_size).encode() + b"\0")
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1 << 20), b""):
+                digest.update(chunk)
+        count += 1
+    return digest.hexdigest(), count
+
+
 def check_snapshot_shape(snapshot, label):
     require(snapshot["object_count"] == EXPECTED_OBJECTS, f"{label}: object_count is not {EXPECTED_OBJECTS}")
     require(len(snapshot["objects"]) == EXPECTED_OBJECTS, f"{label}: paginated object list is not {EXPECTED_OBJECTS}")
@@ -246,6 +434,7 @@ def check_snapshot_shape(snapshot, label):
     require(pages[-1]["next_offset"] is None, f"{label}: last page still has next_offset")
     require(sum(p["count"] for p in pages) == EXPECTED_OBJECTS, f"{label}: page sum mismatch")
     check_terrain_data(snapshot, label)
+    check_resource_data(snapshot, label)
 
 
 def png_metadata_and_stats(path):
@@ -318,6 +507,7 @@ def png_metadata_and_stats(path):
     total = 0
     bright = 0
     terrain_like = 0
+    placeholder_like = 0
     sums = [0, 0, 0]
     buckets = set()
     for y in range(0, height, 2):
@@ -333,12 +523,15 @@ def png_metadata_and_stats(path):
                 bright += 1
             if 30 <= red <= 140 and green >= red + 4 and green >= blue + 4 and green <= 160 and blue <= 140:
                 terrain_like += 1
+            if red >= 110 and blue >= 110 and red >= green + 35 and blue >= green + 35:
+                placeholder_like += 1
             buckets.add(((red >> 3) << 10) | ((green >> 3) << 5) | (blue >> 3))
     stats = {
         "sampled_pixels": total,
         "mean_rgb": [round(sums[i] / total, 2) for i in range(3)],
         "bright_fraction": round(bright / total, 4),
         "terrain_like_fraction": round(terrain_like / total, 4),
+        "placeholder_like_fraction": round(placeholder_like / total, 4),
         "distinct_color_buckets_5bit": len(buckets),
     }
     return {
@@ -434,6 +627,75 @@ def capture_gui(repo, source, sdk, godot, mcp_dll, backend, project_b, snapshot_
             f"capture appears blank or nearly uniform: {stats}")
     require(stats["terrain_like_fraction"] >= 0.03,
             f"capture does not show the rendered SCO terrain surface: {stats}")
+    resources = meta.get("resources", {})
+    require(resources.get("module_status") == "available",
+            f"GUI did not resolve the read-only module resources: {resources.get('module_status')}")
+    require(resources.get("module_files_scanned") == EXPECTED_MODULE_FILES_SCANNED and
+            resources.get("module_files_skipped") == EXPECTED_MODULE_FILES_SKIPPED,
+            f"GUI module scan counts mismatch: {resources}")
+    require(resources.get("mesh_group_count") == EXPECTED_MESH_GROUP_COUNT and
+            resources.get("material_count") == EXPECTED_MATERIAL_COUNT,
+            f"GUI module catalog counts mismatch: {resources}")
+    require(resources.get("model_group_count") == EXPECTED_MODEL_GROUPS,
+            f"GUI model group count mismatch: {resources.get('model_group_count')}")
+    require(resources.get("submesh_count") == EXPECTED_MODEL_SUBMESHES,
+            f"GUI submesh count mismatch: {resources.get('submesh_count')}")
+    require(resources.get("triangle_count") == EXPECTED_MODEL_TRIANGLES,
+            f"GUI BRF triangle count mismatch: {resources.get('triangle_count')}")
+    require(resources.get("texture_count") == EXPECTED_RESOURCE_TEXTURES,
+            f"GUI texture count mismatch: {resources.get('texture_count')}")
+    require(resources.get("texture_applied_surface_count") == EXPECTED_TEXTURED_SURFACES,
+            f"GUI textured surface count mismatch: {resources.get('texture_applied_surface_count')}")
+    require(resources.get("texture_load_failures") == 0,
+            f"GUI failed to load derived textures: {resources.get('texture_load_failures')}")
+    require(resources.get("resolved_object_count") == EXPECTED_RESOLVED_OBJECTS and
+            resources.get("real_model_node_count") == EXPECTED_RESOLVED_OBJECTS,
+            f"GUI real model node count mismatch: {resources.get('real_model_node_count')}")
+    require(resources.get("placeholder_node_count") == EXPECTED_PLACEHOLDER_OBJECTS and
+            resources.get("unresolved_object_count") == EXPECTED_PLACEHOLDER_OBJECTS,
+            f"GUI placeholder node count mismatch: {resources.get('placeholder_node_count')}")
+    require(resources.get("diagnostics") == EXPECTED_RESOURCE_DIAGNOSTICS,
+            f"GUI resource diagnostics mismatch: {resources.get('diagnostics')}")
+    for kind, expected in EXPECTED_RESOLVED_KINDS.items():
+        if expected:
+            require(resources.get("resolved_kinds", {}).get(kind) == expected,
+                    f"GUI resolved kind mismatch for {kind}")
+    for kind, expected in EXPECTED_PLACEHOLDER_KINDS.items():
+        if expected:
+            require(resources.get("placeholder_kinds", {}).get(kind) == expected,
+                    f"GUI placeholder kind mismatch for {kind}")
+    samples = resources.get("transform_samples", [])
+    require(isinstance(samples, list) and len(samples) >= 1, "GUI has no BRF transform samples")
+    saw_scale = saw_rotation = False
+    for sample in samples:
+        expected_position, expected_basis = expected_instance_transform(
+            sample["native_position"], sample["rotation"], sample["scale"])
+        require(vectors_close(sample["instance_position"], expected_position),
+                f"BRF instance position mapping mismatch: {sample['object_id']}")
+        basis = sample["instance_basis"]
+        for axis in range(3):
+            require(vectors_close(basis[axis], expected_basis[axis]),
+                    f"BRF instance rotation/scale mapping mismatch: {sample['object_id']}")
+        if any(abs(float(value) - 1.0) > 1e-6 for value in sample["scale"]):
+            saw_scale = True
+        rotation = sample["rotation"]
+        if abs(float(rotation[0]) - 1.0) > 1e-6 or abs(float(rotation[4]) - 1.0) > 1e-6 or \
+                abs(float(rotation[8]) - 1.0) > 1e-6 or abs(float(rotation[1])) > 1e-6 or \
+                abs(float(rotation[3])) > 1e-6:
+            saw_rotation = True
+    require(saw_scale, "BRF transform samples do not cover non-unit scale")
+    require(saw_rotation, "BRF transform samples do not cover rotation")
+    selected_resource = meta.get("selected_resource")
+    require(isinstance(selected_resource, dict) and selected_resource.get("status") == "resolved" and
+            selected_resource.get("rendered_as") == "brf" and selected_resource.get("mesh_group"),
+            f"GUI auto-selected object is not a resolved BRF model: {selected_resource}")
+    selected_position, selected_basis = expected_instance_transform(
+        selected_resource["native_position"], selected_resource["rotation"], selected_resource["scale"])
+    require(vectors_close(selected_resource.get("instance_position", []), selected_position),
+            "selected BRF instance position differs from recorded native position")
+    for axis in range(3):
+        require(vectors_close(selected_resource["instance_basis"][axis], selected_basis[axis]),
+                "selected BRF instance rotation/scale differs from recorded native data")
     return meta, png, [str(path) for path in already if path != evidence_png]
 
 
@@ -577,6 +839,66 @@ def capture_missing_gui(repo, source, sdk, godot, mcp_dll, backend, project, sna
     return meta, png
 
 
+def capture_missing_resource_gui(repo, source, sdk, godot, mcp_dll, backend, project, snapshot, evidence_png, work_dir):
+    """Render a focused unresolved BRF object and verify its explicit placeholder and diagnostics."""
+    snapshot_file = work_dir / f"accept-missing-resource-{secrets.token_hex(4)}.json"
+    write_json(snapshot_file, {"ok": True, "snapshot": snapshot})
+    if evidence_png.exists():
+        evidence_png.unlink()
+    godot_project = repo / "tools/godot-map/project"
+    command = [
+        "xvfb-run", "-a", "-s", "-screen 0 1440x960x24",
+        str(godot), "--path", str(godot_project), "--audio-driver", "Dummy", "--",
+        "--project", str(project), "--snapshot", str(snapshot_file),
+        "--mcp-dll", str(mcp_dll), "--sdk", str(sdk), "--backend", str(backend),
+        "--python", sys.executable, "--source", str(source),
+        "--capture", str(evidence_png), "--auto-select-diagnostic", "mesh_not_found",
+    ]
+    environment = os.environ.copy()
+    environment.update({
+        "LIBGL_ALWAYS_SOFTWARE": "1",
+        "DOTNET_ROOT": str(sdk),
+        "PATH": str(sdk) + os.pathsep + environment.get("PATH", ""),
+        "DOTNET_NOLOGO": "1", "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
+    })
+    result = subprocess.run(command, text=True, capture_output=True, timeout=150, env=environment)
+    if result.returncode != 0:
+        raise AcceptanceError(
+            f"Godot missing-resource capture exited {result.returncode}\nSTDOUT tail:\n{result.stdout[-2000:]}\n"
+            f"STDERR tail:\n{result.stderr[-3000:]}")
+    markers = [line[len("GODOT_CAPTURE_JSON="):] for line in result.stdout.splitlines()
+               if line.startswith("GODOT_CAPTURE_JSON=")]
+    require(len(markers) == 1, "Godot missing-resource capture marker missing or duplicated")
+    try:
+        meta = json.loads(markers[0])
+    except json.JSONDecodeError as error:
+        raise AcceptanceError(f"Godot missing-resource capture marker is not valid JSON: {error}")
+    require(evidence_png.is_file(), "Godot reported success but the missing-resource evidence PNG is missing")
+    png = png_metadata_and_stats(evidence_png)
+    require([png["width"], png["height"]] == [1360, 840],
+            f"missing-resource capture resolution is {png['width']}x{png['height']}, expected 1360x840")
+    require(meta.get("sha256") == png["sha256"],
+            "Godot-reported missing-resource capture hash differs from disk hash")
+    require(meta.get("object_count") == EXPECTED_OBJECTS and meta.get("revision") == snapshot["revision"] == 0,
+            "missing-resource capture loaded the wrong snapshot")
+    selected = meta.get("selected_resource")
+    require(isinstance(selected, dict) and selected.get("status") == "unresolved" and
+            selected.get("diagnostic_code") == "mesh_not_found" and
+            selected.get("name") == "small_rock" and selected.get("kind") == "Plant" and
+            selected.get("rendered_as") == "placeholder" and selected.get("mesh_group") == "",
+            f"missing-resource capture did not focus the unresolved placeholder: {selected}")
+    resources = meta.get("resources", {})
+    require(resources.get("diagnostics") == EXPECTED_RESOURCE_DIAGNOSTICS and
+            resources.get("placeholder_node_count") == EXPECTED_PLACEHOLDER_OBJECTS and
+            resources.get("real_model_node_count") == EXPECTED_RESOLVED_OBJECTS and
+            resources.get("texture_load_failures") == 0,
+            f"missing-resource GUI resource metadata mismatch: {resources.get('diagnostics')}")
+    stats = png["pixel_stats"]
+    require(stats["placeholder_like_fraction"] > 0.0005,
+            f"missing-resource capture shows no distinguishable placeholder pixels: {stats}")
+    return meta, png
+
+
 def main():
     args = parse_args()
     repo = Path(args.repo).resolve()
@@ -588,9 +910,10 @@ def main():
     evidence_png = repo / "docs/evidence/godot-map-gui.png"
     evidence_json = repo / "docs/evidence/godot-map-gui.json"
     missing_evidence_png = repo / "docs/evidence/godot-map-gui-missing-terrain.png"
+    missing_resource_png = repo / "docs/evidence/godot-map-gui-missing-resource.png"
     work_dir = repo / ".temp/godot-map"
 
-    for path in (evidence_png, evidence_json, missing_evidence_png):
+    for path in (evidence_png, evidence_json, missing_evidence_png, missing_resource_png):
         if path.exists():
             path.unlink()
 
@@ -605,6 +928,15 @@ def main():
     require(missing_source.is_file(), f"missing-terrain fixture SCO not found: {missing_source}")
     require(missing_source != source, "missing-terrain fixture must differ from the fixed Native source")
     missing_before = sha256_file(missing_source)
+
+    module_root = source.parent.parent
+    game_root = module_root.parent.parent if module_root.parent.name == "Modules" else module_root
+    module_digest_roots = {
+        "module": module_root,
+        "common_res": game_root / "CommonRes",
+        "textures": game_root / "Textures",
+    }
+    module_digests_before = {name: tree_digest(path) for name, path in module_digest_roots.items()}
 
     sdk_env = os.environ.copy()
     sdk_env.update({"DOTNET_ROOT": str(sdk), "DOTNET_NOLOGO": "1", "DOTNET_CLI_TELEMETRY_OPTOUT": "1"})
@@ -632,6 +964,26 @@ def main():
     require(snap0["sco_version"] == 4, "unexpected SCO version")
     first_prop = next(item for item in snap0["objects"] if item["kind"] == "Prop")
     require(uuid.UUID(first_prop["id"]), "first Prop id is not a UUID")
+
+    resource_source_hashes = {}
+    for model in snap0["models"].values():
+        for submesh in model["submeshes"]:
+            resource_source_hashes[submesh["brf_file"]] = submesh["brf_sha256"]
+            texture = submesh["texture"]
+            resource_source_hashes[texture["source_relative"]] = texture["source_sha256"]
+    for relative, expected_hash in resource_source_hashes.items():
+        path = game_root / relative
+        require(path.is_file(), f"Resource source path is not inside the game root: {relative}")
+        require(sha256_file(path) == expected_hash,
+                f"Snapshot resource hash does not match the read-only module file: {relative}")
+    resource_source_summary = {
+        "checked_files": len(resource_source_hashes),
+        "brf_files": len({m["brf_file"] for model in snap0["models"].values() for m in model["submeshes"]}),
+        "texture_files": len({s["texture"]["source_relative"] for model in snap0["models"].values()
+                              for s in model["submeshes"]}),
+        "all_snapshot_hashes_match_sources": True,
+        "source_hashes": resource_source_hashes,
+    }
 
     # Error path: zero offsets must be rejected without changing project state.
     no_change = run_backend(repo, backend, source, sdk, mcp_dll, project_a, "commit-move",
@@ -759,6 +1111,8 @@ def main():
                                evidence_png, run_dir)
     selected_rank = next(index for index, item in enumerate(snapshot_b["objects"]) if item["id"] == meta["selected_id"])
     selected_snapshot_object = find_object(snapshot_b["objects"], meta["selected_id"])
+    missing_resource_meta, missing_resource_png_stats = capture_missing_resource_gui(
+        repo, source, sdk, godot, mcp_dll, backend, project_b, snapshot_b, missing_resource_png, run_dir)
 
     # 5b) Real GUI callback/pick smoke on its own fresh project (revisions 0 -> 1 -> 2 -> 3 -> 4).
     project_c = new_project(projects, "guismoke")
@@ -805,6 +1159,17 @@ def main():
     require(missing_after == missing_before, "missing-terrain fixture SCO hash changed during acceptance")
     require(sha256_file(project_d / "source.sco") == missing_before,
             "missing-terrain project source copy differs from fixture SCO")
+    module_digests_after = {name: tree_digest(path) for name, path in module_digest_roots.items()}
+    require(module_digests_after == module_digests_before,
+            "Read-only module resources changed during acceptance")
+    module_resource_check = {
+        "roots": {name: {"file_count": value[1], "tree_sha256_before": value[0],
+                         "tree_sha256_after": module_digests_after[name][0],
+                         "unchanged": module_digests_after[name] == value}
+                  for name, value in module_digests_before.items()},
+        "all_unchanged": module_digests_after == module_digests_before,
+        **resource_source_summary,
+    }
 
     # 6) Persist evidence only after every check above has passed.
     evidence = {
@@ -851,8 +1216,36 @@ def main():
             "sco_version": snap0["sco_version"],
             "terrain": snap0["terrain"],
             "terrain_projection": terrain_evidence(snap0["terrain_data"]),
+            "resource_projection": {
+                "module_status": snap0["resources"]["module_status"],
+                "module_files_scanned": snap0["resources"]["module_files_scanned"],
+                "module_files_skipped": snap0["resources"]["module_files_skipped"],
+                "mesh_group_count": snap0["resources"]["mesh_group_count"],
+                "material_count": snap0["resources"]["material_count"],
+                "model_group_count": len(snap0["models"]),
+                "submesh_count": sum(len(model["submeshes"]) for model in snap0["models"].values()),
+                "triangle_count": sum(sub["triangle_count"] for model in snap0["models"].values()
+                                      for sub in model["submeshes"]),
+                "texture_count": len({sub["texture"]["source_sha256"] for model in snap0["models"].values()
+                                      for sub in model["submeshes"]}),
+                "resolved_object_count": sum(1 for item in snap0["objects"]
+                                             if item["resource"]["status"] == "resolved"),
+                "placeholder_object_count": sum(1 for item in snap0["objects"]
+                                                if item["resource"]["status"] != "resolved"),
+                "diagnostics": dict(sorted(
+                    (code, sum(1 for item in snap0["objects"]
+                               if item["resource"].get("diagnostic_code") == code))
+                    for code in {item["resource"].get("diagnostic_code") for item in snap0["objects"]
+                                 if item["resource"].get("diagnostic_code")}
+                )),
+                "coordinate_convention": (
+                    "native X,Y -> Godot X,Z; native Z -> Godot Y; row-major rotation acts on scaled native "
+                    "local column vector; 0.1 world units per native unit; prototype convention, not engine-verified"
+                ),
+            },
             "ai_mesh": snap0["ai_mesh"],
         },
+        "module_resources": module_resource_check,
         "flow": {
             "no_change_error": {
                 "ok": False, "code": no_change["error"]["code"],
@@ -961,6 +1354,8 @@ def main():
                 "mapping": meta["terrain_mapping"],
             },
             "snapshot_project": str(project_b.relative_to(repo)),
+            "resources": meta["resources"],
+            "selected_resource": meta["selected_resource"],
             "interaction_smoke": smoke_checks,
             "labels": [
                 "Projection prototype",
@@ -1020,15 +1415,29 @@ def main():
                 "terrain_elevation": missing_meta["terrain_elevation"],
             },
         },
+        "missing_resource_fixture": {
+            "source": source.name,
+            "capture_path": str(missing_resource_png.relative_to(repo)),
+            "resolution": {"width": missing_resource_png_stats["width"],
+                           "height": missing_resource_png_stats["height"]},
+            "sha256": missing_resource_png_stats["sha256"],
+            "file_bytes": missing_resource_png_stats["file_bytes"],
+            "pixel_stats": missing_resource_png_stats["pixel_stats"],
+            "selected_resource": missing_resource_meta["selected_resource"],
+            "resources": missing_resource_meta["resources"],
+            "how": "Real Native snapshot with auto-select-diagnostic mesh_not_found focusing the unresolved Plant small_rock; placeholder only, no BRF geometry for that object.",
+        },
         "boundaries": {
             "projection": (
                 "Derived 3D projection only: native X and native Y are the ground axes; native Z is height "
                 "(0.1 world units per native unit). The SCO terrain heightfield is rendered from bounded, "
-                "revision-aware MCP terrain pages (101x101 cells, elevation and enabled material layers); "
-                "BRF meshes remain NOT projected. The terrain cell mapping (cell index * 3.0 native units, "
-                "origin 0) is derived from the scn_multi_scene_1 terrain-code step, active bbox and AI/object "
-                "fit, and is not a production engine-verified coordinate/rotation mapping. This is not a "
-                "production adapter."
+                "revision-aware MCP terrain pages (101x101 cells, elevation and enabled material layers). "
+                "Prop and Plant objects resolve read-only module BRF meshes and DDS diffuse textures through "
+                "bounded MCP resource/model reads; unresolved resources use magenta diagnostic placeholders and "
+                "never real mesh geometry. The terrain cell mapping (cell index * 3.0 native units, origin 0), "
+                "row-major object rotation convention and DDS-to-overview texture presentation remain a "
+                "documented prototype, not a production engine-verified coordinate/rotation mapping. This is "
+                "not a production adapter."
             ),
             "canonical_state": (
                 "Existing MapCore is the only canonical state. Every edit goes through Mcp.dll tools "
@@ -1047,7 +1456,8 @@ def main():
                 "gui_is_gate_evidence": False,
             },
             "known_limits": [
-                "UI displays the SCO terrain heightfield through bounded MCP reads and object markers; BRF meshes/textures are not projected and marker sizes are presentation volumes.",
+                "Resolved Prop/Plant objects display real BRF mesh geometries and DDS diffuse textures converted to derived PNGs; Entry points and unresolved names (small_rock in the Native sample) render explicit placeholder markers with machine-readable diagnostics instead of fabricated model geometry.",
+                "BRF rotation uses a documented row-major column-vector prototype convention and DDS textures use the diffuse layer only; normal maps, shaders, vertex animation frames, skeletal animation and engine-verified axis/rotation conventions are not implemented.",
                 "Terrain surface colors use a presentation palette keyed by real enabled material layer names and weights from the SCO; unpainted cells use a neutral base color, and ground_leveling is applied as raw RGB tinting.",
                 "Terrain cell-to-native spacing/origin is derived from the fixed Native sample evidence and has not been engine-verified; true in-game ground height may include terrain-code base contribution not stored in the SCO.",
                 "Only Prop objects can be moved; selecting a Plant or Entry shows details, and a move attempt returns a GUI error without changing state.",
@@ -1070,6 +1480,9 @@ def main():
             "Bounded revision-aware MCP terrain pages returned the real 101x101 Native terrain: 13 layers, enabled gray_stone/turf/steppe/forest/village/path, elevation -1.03693..18.92207, 5088 non-zero cells, 869 material cells, 11 leveling cells (5 pages of 2048).",
             "Real Godot terrain mesh has 10201 vertices, 20000 triangles and vertex colors from the real material weights + raw leveling tint; capture is non-blank and the source SCO hash is unchanged.",
             "Missing-terrain fixture (valid SCO with no terrain section) reported status=missing with a diagnostic, rendered zero terrain vertices/triangles and no fabricated mesh; fixture SHA was unchanged.",
+            "Bounded MCP resources/mesh reads resolved 220 read-only BRF files (1 skipped) into 2939 mesh groups and 633 materials; 502/624 objects resolved to 69 BRF model groups with 134 submeshes, 32139 triangles and 34 real DDS textures; 122 unresolved objects (33 Plants with mesh_not_found, 89 Entry points with entry_point_no_mesh) rendered diagnostic placeholders.",
+            "Real Godot frame rendered explicit BRF model geometry and applied 134 textured surfaces with zero texture load failures; recorded non-unit scale and rotation transform samples match recorded native position/rotation/scale within tolerance under the documented prototype convention.",
+            "Missing-asset capture focused the unresolved small_rock Plant and rendered a distinguishable magenta placeholder with mesh_not_found diagnostics; read-only module resource tree digests and source hashes stayed unchanged.",
         ],
     }
     write_json(evidence_json, evidence)
@@ -1095,6 +1508,24 @@ def main():
             "mesh_triangles": meta["terrain_triangle_count"],
             "elevation": meta["terrain_elevation"],
             "enabled_material_layers": meta["terrain_material_layers"],
+        },
+        "resources": {
+            "status": meta["resources"]["module_status"],
+            "model_groups": meta["resources"]["model_group_count"],
+            "submeshes": meta["resources"]["submesh_count"],
+            "triangles": meta["resources"]["triangle_count"],
+            "real_textures": meta["resources"]["texture_count"],
+            "resolved_objects": meta["resources"]["resolved_object_count"],
+            "placeholder_objects": meta["resources"]["placeholder_node_count"],
+            "texture_load_failures": meta["resources"]["texture_load_failures"],
+        },
+        "missing_resource_fixture": {
+            "source": source.name,
+            "selected_object": missing_resource_meta["selected_resource"]["name"],
+            "diagnostic_code": missing_resource_meta["selected_resource"]["diagnostic_code"],
+            "rendered_as": missing_resource_meta["selected_resource"]["rendered_as"],
+            "capture_png": str(missing_resource_png),
+            "capture_sha256": missing_resource_png_stats["sha256"],
         },
         "missing_terrain_fixture": {
             "source": missing_source.name,

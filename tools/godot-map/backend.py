@@ -2,8 +2,10 @@
 """One-command bridge from the Godot map prototype to the canonical MapCore MCP server.
 
 Every command opens a fresh stdio MCP session against the real Mcp.dll and uses only its
-public tools. The source SCO is read once by `--import`; rules, parsing and serialization
-stay inside MapCore. Output is one JSON object per invocation.
+public tools. The source SCO is read once by `--import`; SCO/BRF parsing and serialization
+stay inside MapCore. Read-only module DDS diffuse textures are converted by the backend
+to derived PNG cache files outside the canonical project. Output is one JSON object per
+invocation.
 """
 
 import argparse
@@ -14,6 +16,7 @@ import os
 import select
 import subprocess
 import sys
+import tempfile
 import uuid
 from pathlib import Path
 
@@ -23,7 +26,8 @@ INITIALIZE = {
     "clientInfo": {"name": "godot-map-prototype", "version": "1"},
 }
 MCP_TOOLS = [
-    "commit", "export", "preview", "read", "read_delta", "read_objects", "terrain", "undo", "validate",
+    "commit", "export", "mesh", "preview", "read", "read_delta", "read_objects",
+    "resources", "terrain", "undo", "validate",
 ]
 NATIVE_SOURCE_SHA = "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f"
 PAGE_LIMIT = 200
@@ -69,6 +73,10 @@ def tool_message(raw, tool):
         "io_error": "The MCP server could not read or write project files.",
         "invalid_data": "The project or staged export failed data validation.",
         "inconsistent_read": "The project was inconsistent while reading; retry.",
+        "unknown_mesh_group": "The requested BRF mesh group does not exist in the source module resources.",
+        "mesh_exceeds_bounds": "The BRF mesh exceeds the bounded geometry read limits.",
+        "mesh_invalid": "The BRF mesh could not be decoded from the module resources.",
+        "module_unavailable": "The source module resources are unavailable for BRF lookup.",
     }
     if raw == "invalid_operation":
         if tool == "undo":
@@ -82,7 +90,7 @@ def tool_message(raw, tool):
 class McpSession:
     """Owns one Mcp.dll process and one MCP session for the duration of a command."""
 
-    def __init__(self, mcp_dll, project, sdk, import_source=None):
+    def __init__(self, mcp_dll, project, sdk, import_source=None, module_root=None):
         self.mcp_dll = Path(mcp_dll).resolve()
         self.sdk = Path(sdk).resolve()
         dotnet = self.sdk / "dotnet"
@@ -93,6 +101,8 @@ class McpSession:
         command = [str(dotnet), str(self.mcp_dll), "--headless", str(project), ]
         if import_source is not None:
             command += ["--import", str(Path(import_source).resolve())]
+        if module_root is not None:
+            command += ["--module-root", str(Path(module_root).resolve())]
         environment = os.environ.copy()
         environment.update({
             "DOTNET_ROOT": str(self.sdk),
@@ -275,6 +285,145 @@ def terrain_from_session(session, revision, content_hash):
     }
 
 
+def module_root_for(source):
+    if source is None:
+        return None
+    try:
+        scene_dir = Path(source).resolve().parent
+        if scene_dir.name.lower() != "sceneobj":
+            return None
+        module = scene_dir.parent
+        if not (module / "module.ini").is_file():
+            return None
+        return str(module)
+    except OSError:
+        return None
+
+
+def texture_cache_dir(project):
+    key = hashlib.sha256(str(Path(project).resolve()).encode("utf-8")).hexdigest()[:16]
+    return Path(tempfile.gettempdir()) / "godotmbtoolset-textures" / key
+
+
+def convert_dds_to_png(source_path, png_path):
+    from PIL import Image
+
+    temp = png_path.with_name(png_path.name + f".tmp-{os.getpid()}")
+    try:
+        with Image.open(source_path) as image:
+            image.load()
+            rgba = image.convert("RGBA")
+            rgba.save(temp, format="PNG")
+        os.replace(temp, png_path)
+    finally:
+        try:
+            temp.unlink()
+        except OSError:
+            pass
+
+
+def resources_from_session(session, project, revision, content_hash, objects):
+    resolutions = {}
+    module = None
+    for start in range(0, len(objects), PAGE_LIMIT):
+        page = session.call_tool("resources", {
+            "object_ids": [item["id"] for item in objects[start:start + PAGE_LIMIT]],
+            "expected_revision": revision,
+        })
+        if page["revision"] != revision or page["content_hash"] != content_hash:
+            raise BackendError("inconsistent_read", "Resource page revision/hash does not match the summary.")
+        if module is None:
+            module = {key: page.get(key) for key in (
+                "module_status", "module_diagnostic_code", "module_diagnostic",
+                "module_files_scanned", "module_files_skipped", "mesh_group_count", "material_count",
+            )}
+        for item in page["objects"]:
+            if item["id"] in resolutions:
+                raise BackendError("inconsistent_read", "Resource page repeated an object ID.")
+            resolutions[item["id"]] = item
+    if len(resolutions) != len(objects):
+        raise BackendError("inconsistent_read", "Resource resolution count does not match the object count.",
+                           collected=len(resolutions), expected=len(objects))
+    enriched = []
+    groups = []
+    for obj in objects:
+        item = resolutions[obj["id"]]
+        merged = dict(obj)
+        merged["name"] = item["name"]
+        merged["rotation"] = item["rotation"]
+        merged["scale"] = item["scale"]
+        merged["resource"] = {
+            key: item.get(key) for key in
+            ("status", "mesh_group", "submesh_count", "diagnostic_code", "diagnostic")
+        }
+        group = item.get("mesh_group")
+        if item["status"] == "resolved" and isinstance(group, str) and group not in groups:
+            groups.append(group)
+        enriched.append(merged)
+    models = {}
+    cache_dir = texture_cache_dir(project)
+    cache_ready = False
+    for group in groups:
+        model = session.call_tool("mesh", {"group": group, "expected_revision": revision})
+        if model["revision"] != revision or model["content_hash"] != content_hash:
+            raise BackendError("inconsistent_read", "Mesh page revision/hash does not match the summary.")
+        submeshes = []
+        for mesh in model["meshes"]:
+            raw_texture = mesh.get("texture")
+            texture = None
+            if raw_texture is not None:
+                status = raw_texture.get("status")
+                if status == "resolved":
+                    source_path = Path(raw_texture.get("path", ""))
+                    if not source_path.is_file():
+                        raise BackendError("resource_unavailable", "A resolved DDS texture is missing from the module resources.")
+                    source_sha = digest_file(source_path)
+                    png_name = source_sha + ".png"
+                    png_path = cache_dir / png_name
+                    if not cache_ready:
+                        cache_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+                        cache_ready = True
+                    if not png_path.is_file():
+                        try:
+                            convert_dds_to_png(source_path, png_path)
+                        except Exception as error:
+                            raise BackendError("texture_decode_failed", "The resolved DDS texture could not be converted.",
+                                               cause=type(error).__name__)
+                    texture = {
+                        "status": "resolved",
+                        "name": raw_texture.get("name"),
+                        "source_relative": raw_texture.get("relative_path"),
+                        "source_sha256": source_sha,
+                        "png_path": str(png_path),
+                        "png_sha256": digest_file(png_path),
+                    }
+                elif status == "none":
+                    texture = {"status": "none", "name": raw_texture.get("name", "")}
+                else:
+                    raise BackendError("resource_unavailable", "A mesh references an unavailable texture.")
+            submeshes.append({
+                "name": mesh["name"], "material": mesh["material"],
+                "brf_file": mesh.get("brf_file"), "brf_sha256": mesh.get("brf_sha256"),
+                "texture": texture,
+                "vertex_count": mesh["vertex_count"],
+                "triangle_count": mesh["triangle_count"],
+                "position_count": mesh["position_count"],
+                "positions": mesh["positions"],
+                "vertex_position_indices": mesh["vertex_position_indices"],
+                "normals": mesh["normals"], "uvs": mesh["uvs"], "colors": mesh["colors"],
+                "triangles": mesh["triangles"], "diagnostic": mesh.get("diagnostic"),
+            })
+        models[group] = {"group": group, "mesh_count": model["mesh_count"], "submeshes": submeshes}
+    if module is None:
+        module = {
+            "module_status": "unavailable", "module_diagnostic_code": "module_unavailable",
+            "module_diagnostic": "No scene objects were available for resource lookup.",
+            "module_files_scanned": 0, "module_files_skipped": 0,
+            "mesh_group_count": 0, "material_count": 0,
+        }
+    return module, enriched, models
+
+
 def snapshot_from_session(session, project, source_path):
     scene = session.call_tool("read")
     revision = scene["revision"]
@@ -307,6 +456,7 @@ def snapshot_from_session(session, project, source_path):
     if len({item["id"] for item in objects}) != len(objects):
         raise BackendError("inconsistent_read", "Paginated objects contain duplicate stable IDs.")
     terrain_data = terrain_from_session(session, revision, content_hash)
+    module_meta, objects, models = resources_from_session(session, project, revision, content_hash, objects)
     source_file = Path(project) / "source.sco"
     source_sha = digest_file(source_file)
     if source_path is not None:
@@ -329,6 +479,8 @@ def snapshot_from_session(session, project, source_path):
         "object_count": scene["object_count"],
         "kind_counts": scene["kind_counts"],
         "objects": objects,
+        "models": models,
+        "resources": module_meta,
         "pagination": {"limit": PAGE_LIMIT, "pages": pages},
     }
 
@@ -349,7 +501,7 @@ def command_init(options, project, source):
         raise BackendError("project_exists", "The new project directory already exists.")
     original_sha = digest_file(source)
     project.parent.mkdir(parents=True, exist_ok=True)
-    with McpSession(options.mcp_dll, project, options.sdk, import_source=source) as session:
+    with McpSession(options.mcp_dll, project, options.sdk, import_source=source, module_root=module_root_for(source)) as session:
         session.initialize()
         snapshot = snapshot_from_session(session, project, source)
     if snapshot["source"]["sha256"] != original_sha:
@@ -360,7 +512,7 @@ def command_init(options, project, source):
 def command_snapshot(options, project, source):
     if not (project / "project.json").is_file():
         raise BackendError("project_missing", "The project directory does not exist.")
-    with McpSession(options.mcp_dll, project, options.sdk) as session:
+    with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
         session.initialize()
         snapshot = snapshot_from_session(session, project, source)
     return {"snapshot": snapshot}
@@ -377,7 +529,7 @@ def command_commit_move(options, project, source):
         raise BackendError("invalid_object_id", "The selected object ID is not a valid UUID.")
     if object_id == str(uuid.UUID(int=0)):
         raise BackendError("invalid_object_id", "The selected object ID is empty.")
-    with McpSession(options.mcp_dll, project, options.sdk) as session:
+    with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
         session.initialize()
         scene = session.call_tool("read")
         revision = scene["revision"]
@@ -432,7 +584,7 @@ def command_commit_move(options, project, source):
 
 
 def command_undo(options, project, source):
-    with McpSession(options.mcp_dll, project, options.sdk) as session:
+    with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
         session.initialize()
         scene = session.call_tool("read")
         owner = scene["session_id"]
@@ -460,7 +612,7 @@ def command_undo(options, project, source):
 
 
 def command_export(options, project, source):
-    with McpSession(options.mcp_dll, project, options.sdk) as session:
+    with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
         session.initialize()
         scene = session.call_tool("read")
         owner = scene["session_id"]

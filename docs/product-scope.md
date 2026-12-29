@@ -95,7 +95,7 @@ current G1 evidence to that milestone at G4.
 
 ## Existing evidence
 
-- The [headless MCP server](design/mcp-export.md) exposes eight scene tools:
+- The [headless MCP server](design/mcp-export.md) exposes eleven scene/resource tools:
   a bounded summary, filtered object pages, revision-keyed deltas, preview,
   commit, undo, validation, and export.
   The [staged Native export](evidence/mcp-export.json) passed G1 at revision 1
@@ -105,9 +105,12 @@ current G1 evidence to that milestone at G4.
   Native scene from bounded MCP pages and drives select, preview-to-commit,
   undo and validated export through MapCore. Its
   [screenshot and replay](evidence/godot-map-gui.json) cover 624 objects, the
-  bounded SCO terrain heightfield projection and revisions 0 to 2. Object
-  markers and derived terrain presentation remain prototype projection; BRF
-  meshes are not projected and it does not replace the production Godot adapter.
+  bounded SCO terrain heightfield, 69 resolved BRF model groups with real DDS
+  diffuse textures, explicit diagnostic placeholders for 122 unresolved
+  objects, and revisions 0 to 2. Terrain and BRF presentation remains prototype
+  projection; normal maps/shader effects/animation and engine-verified
+  coordinate/rotation mapping are not included, and it does not replace the
+  production Godot adapter.
 - An edited revision 1 Native export ([run `a73e04d4…`](evidence/g2-staged-battle-load.json))
   passed G1 and loaded in an isolated no-steam WSE2 client for G2. The launcher
   mounted the verified staged bytes read-only before launch and recorded the
