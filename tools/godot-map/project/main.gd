@@ -3277,11 +3277,55 @@ func _run_backend(arguments: Array) -> Dictionary:
 func _friendly_error(response: Dictionary) -> String:
 	var error: Variant = response.get("error", {})
 	if typeof(error) != TYPE_DICTIONARY:
-		return "ERROR [unknown]: The backend reported an unknown failure."
+		return "错误 [未知]: 后端报告了未知失败。\n下一步: 检查后端日志并重试。"
 	var details: Dictionary = error
 	var code := str(details.get("code", "error"))
-	var message := str(details.get("message", "The backend reported an unknown failure."))
-	return "ERROR [%s] %s" % [code, message]
+	var message := str(details.get("message", "后端报告了未知失败。"))
+	# Chinese guidance with next action for common domain errors.
+	var guidance := _error_guidance(code)
+	if guidance != "":
+		return "错误 [%s] %s\n%s" % [code, message, guidance]
+	return "错误 [%s] %s" % [code, message]
+
+
+func _error_guidance(code: String) -> String:
+	match code:
+		"invalid_operation":
+			return "引导: 此操作在当前状态下不可用。\n下一步: 检查选中对象类型或撤销后重试。"
+		"stale_revision":
+			return "引导: 场景已被其他会话或操作更新,当前 revision 已过期。\n下一步: 点击刷新获取最新快照,然后重试操作。"
+		"export_blocked":
+			return "引导: 导出被阻止,存在未知字节风险或 AI mesh 过期。\n下一步: 先查看 preflight 面板,处理未解析资源或重新导出 AI mesh。"
+		"no_undo":
+			return "引导: 没有可撤销的操作。\n下一步: 当前已是初始状态,无需撤销。"
+		"no_redo":
+			return "引导: 没有可重做的操作。\n下一步: 当前没有已撤销的条目可重做。"
+		"unknown_object":
+			return "引导: 选中的对象不存在或已被删除。\n下一步: 重新搜索或刷新快照后选择有效对象。"
+		"invalid_object_id":
+			return "引导: 对象 ID 格式无效。\n下一步: 从检查器复制正确的 UUID。"
+		"invalid_position":
+			return "引导: 目标坐标不是有效数值。\n下一步: 检查输入是否为有限数字。"
+		"not_owner":
+			return "引导: 另一个会话正在占用此项目。\n下一步: 等待对方释放锁,或切换到最近项目。"
+		"run_missing":
+			return "引导: 找不到该 staged run。\n下一步: 点击刷新 runs 列表获取当前可用导出。"
+		"manifest_missing", "manifest_invalid":
+			return "引导: staged 验证清单缺失或损坏。\n下一步: 重新导出以生成有效清单。"
+		"artifact_missing":
+			return "引导: staged SCO 文件不存在。\n下一步: 重新导出或检查磁盘空间。"
+		"missing_source":
+			return "引导: 源 SCO 文件不存在或不可读。\n下一步: 粘贴有效的 .sco 文件路径后重试。"
+		"project_exists":
+			return "引导: 目标项目目录已存在。\n下一步: 选择新路径或删除旧项目。"
+		"source_mismatch":
+			return "引导: 导入源哈希不匹配。\n下一步: 确认 SCO 文件未被修改。"
+		"texture_decode_failed":
+			return "引导: DDS 纹理转换失败(可能磁盘空间不足)。\n下一步: 清理 ~/.cache/godotmbtoolset/textures/ 后重试。"
+		"":
+			return ""
+		_:
+			return "引导: 后端返回了未分类错误。\n下一步: 查看状态栏详情,必要时重试或检查后端日志。"
 
 
 func _after_backend_response(response: Dictionary, action: String) -> void:
