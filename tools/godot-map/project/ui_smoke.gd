@@ -427,5 +427,32 @@ func _run() -> void:
 		return
 	checks["savepoint_browser_no_mutation"] = main.revision == rev_before_batch + 2
 
+	# AI assistant: generate plan from natural language, preview ghosts, approve commits.
+	var rev_before_ai: int = main.revision
+	var first_prop_name: String = ""
+	var prop_obj: Dictionary = main._find_object(prop_id) if prop_id != "" else {}
+	if not prop_obj.is_empty():
+		first_prop_name = str(prop_obj.get("name", ""))
+	if first_prop_name == "":
+		_fail("could not find a Prop name for AI test")
+		return
+	main.ai_input.text = "move %s by dY=5" % first_prop_name
+	main._on_ai_generate_pressed()
+	checks["ai_plan_generated"] = main.ai_plan_text.text.contains("action=move") and main.ai_objects_list.item_count == 1
+	var ai_ghost_visible := 0
+	for node in main.ai_ghosts:
+		if node != null and node.visible:
+			ai_ghost_visible += 1
+	checks["ai_preview_ghosts"] = ai_ghost_visible > 0 and main.revision == rev_before_ai
+	if not checks["ai_plan_generated"] or not checks["ai_preview_ghosts"]:
+		_fail("AI plan did not generate or preview correctly")
+		return
+	main._on_ai_approve_pressed()
+	await _wait(5)
+	checks["ai_commit_advanced"] = main.revision > rev_before_ai
+	if not checks["ai_commit_advanced"]:
+		_fail("AI approve did not commit through MCP")
+		return
+
 	print("UI_SMOKE_PASS=" + JSON.stringify(checks))
 	quit(0)
