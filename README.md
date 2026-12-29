@@ -89,6 +89,34 @@ Run `bash tests/Mcp/run.sh` for the end-to-end replay. The
 The server reparsed the staged SCO and checked its structure and hash.
 The edit marked the AI mesh stale. G2 through G5 remain unverified.
 
+## THROWAWAY headless MVP prototype
+
+With Python 3, Bubblewrap, the cached .NET 8.0.428 SDK, and an existing SCO,
+start the line-oriented CLI with:
+
+```bash
+bash tools/mvp-prototype/run.sh --source /path/to/scn_multi_scene_1.sco
+```
+
+Use `--sdk /path/to/sdk` to select the pinned SDK explicitly; otherwise the
+usual cache is used. `GMBT_SCENE` can supply the normal-mode source default.
+Commands are `summary`, `props [limit]`, `next`, `offset N`,
+`move PAGE_NUMBER DX DY DZ`, `commit`, `undo`, `export`, `help`, and `quit`.
+A move previews an absolute candidate derived from the relative offset; only
+`commit` publishes it. Export validates the committed revision immediately.
+
+Each run creates a new random project under `.temp/mvp-prototype/projects/`.
+The source is read-only and staged SCOs plus `validation.json` stay there for
+inspection. The CLI cannot select a game or MOD destination. For noninteractive
+acceptance with explicit inputs, run:
+
+```bash
+bash tools/mvp-prototype/run.sh --accept --sdk /path/to/sdk --source /path/to/scn_multi_scene_1.sco
+```
+
+This is a **THROWAWAY MVP**, headless only, not production UI or an installer.
+It launches neither Godot nor Warband. G2 and G3 are **NOT VERIFIED**.
+
 ## Check Battle spawn reviews offline
 
 Run the synthetic replay suite with Python 3 and Pillow. It creates temporary
