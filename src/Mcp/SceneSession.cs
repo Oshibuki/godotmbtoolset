@@ -35,6 +35,8 @@ if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project);
                 return ReadObjects(args);
             case "read_delta":
                 return ReadDelta(args);
+            case "history":
+                return ReadHistory(args);
             case "terrain":
                 return ReadTerrain(args);
             case "resources":
@@ -157,6 +159,37 @@ if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project);
             since_revision = since, scene.Revision, scene.ContentHash, scene.Validation,
             total = objects.Length, offset, limit, objects = page.Items,
             deleted_object_ids = Array.Empty<Guid>(), has_more = page.HasMore, next_offset = page.NextOffset
+        };
+    }
+
+    private object ReadHistory(JsonElement args)
+    {
+        var expected = args.ExpectedRevision();
+        long? revision = null;
+        if (args.TryGetProperty("revision", out var target))
+        {
+            if (target.ValueKind != JsonValueKind.Number || !target.TryGetInt64(out var value) || value < 0)
+                throw RpcError.InvalidParams();
+            revision = value;
+        }
+        var limit = args.Limit();
+        var (scene, _) = ReadCommitted();
+        CheckExpected(scene, expected);
+        var entries = project.ReadHistory(scene.Revision, revision, limit);
+        return new
+        {
+            revision = scene.Revision, content_hash = scene.ContentHash, total = entries.Length, limit,
+            entries = entries.Select(entry => new
+            {
+                revision = entry.Revision, before_hash = entry.BeforeHash, after_hash = entry.AfterHash,
+                undo_of = entry.UndoOf,
+                moves = entry.Moves.Select(move => new
+                {
+                    object_id = move.ObjectId, kind = move.Kind,
+                    before = new { move.Before.X, move.Before.Y, move.Before.Z },
+                    after = new { move.After.X, move.After.Y, move.After.Z },
+                }),
+            }),
         };
     }
 

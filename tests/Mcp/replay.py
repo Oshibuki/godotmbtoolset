@@ -1366,6 +1366,18 @@ def main():
         check_delta(server, 3, four, [prop])
         check_delta(server, 0, four, [prop])
         check_delta(server, 4, four, [])
+        history = server.call("history", expected_revision=4)
+        assert history["revision"] == 4 and history["total"] == 4
+        rev2 = next(e for e in history["entries"] if e["revision"] == 2)
+        assert rev2["undo_of"] is None and len(rev2["moves"]) == 1
+        assert rev2["moves"][0]["object_id"] == prop["id"]
+        assert rev2["moves"][0]["before"] == moved_prop["position"] and rev2["moves"][0]["after"] == second_prop["position"]
+        rev4 = next(e for e in history["entries"] if e["revision"] == 4)
+        assert rev4["undo_of"] == 1 and len(rev4["moves"]) == 1
+        assert rev4["moves"][0]["before"] == moved_prop["position"] and rev4["moves"][0]["after"] == prop["position"]
+        server.call("history", expected_revision=5, error="stale_revision")
+        server.call("history", revision=-1, error=-32602)
+        server.call("history", revision="0", error=-32602)
         server.write("undo", 4, error="invalid_operation")
         assert all_objects(server, 4) == original_objects
         restored = check_export(server, four, source)

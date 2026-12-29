@@ -186,6 +186,8 @@ var sel_rotation_value: Label
 var sel_scale_value: Label
 var preflight_findings: ItemList
 var preflight_summary: Label
+var change_list: ItemList
+var change_summary: Label
 var status_label: Label
 var export_label: Label
 var spin_x: SpinBox
@@ -577,6 +579,7 @@ func _build_side_panel(body: HBoxContainer) -> void:
 	_build_layer_toggles(col)
 	_build_scene_section(col)
 	_build_preflight_section(col)
+	_build_change_list_section(col)
 	_build_search_section(col)
 	_build_selection_section(col)
 	_build_edit_section(col)
@@ -676,6 +679,92 @@ func _on_preflight_finding_selected(index: int) -> void:
 		_set_status("Preflight finding: %s | terrain overlay selected for review; no canonical mutation." % code, C_ORANGE)
 		return
 	_auto_select_diagnostic(code)
+
+
+func _build_change_list_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("CHANGE LIST  (revision diff, read-only)", C_GREEN))
+	var card := _panel(Color("#0b1622"), Color("#28443a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	change_summary = _wrap_label("Change list: loading...", 11, C_MUTED, true)
+	col.add_child(change_summary)
+	change_list = ItemList.new()
+	change_list.custom_minimum_size = Vector2(0, 110)
+	change_list.select_mode = ItemList.SELECT_SINGLE
+	change_list.item_selected.connect(_on_change_list_selected)
+	col.add_child(change_list)
+
+
+func _on_change_list_selected(index: int) -> void:
+	if change_list == null:
+		return
+	var entry := _current_history_entry()
+	if entry.is_empty():
+		return
+	var moves_value: Variant = entry.get("moves", [])
+	if typeof(moves_value) != TYPE_ARRAY:
+		return
+	var moves: Array = moves_value
+	if index < 0 or index >= moves.size():
+		return
+	var move: Dictionary = moves[index]
+	var object_id := str(move.get("object_id", ""))
+	if object_id != "":
+		_select_object(object_id)
+	_focus_selected()
+
+
+func _current_history_entry() -> Dictionary:
+	var history_value: Variant = snapshot.get("history", {})
+	if typeof(history_value) != TYPE_DICTIONARY:
+		return {}
+	var history: Dictionary = history_value
+	var entries_value: Variant = history.get("entries", [])
+	if typeof(entries_value) != TYPE_ARRAY or entries_value.is_empty():
+		return {}
+	var entries: Array = entries_value
+	for entry_value in entries:
+		if typeof(entry_value) == TYPE_DICTIONARY and int((entry_value as Dictionary).get("revision", -1)) == revision:
+			return entry_value
+	return {}
+
+
+func _refresh_change_list() -> void:
+	if change_list == null or change_summary == null:
+		return
+	change_list.clear()
+	var entry := _current_history_entry()
+	if entry.is_empty():
+		change_summary.text = "Change list: revision %d has no recorded moves yet (clean or initial state)." % revision
+		change_summary.add_theme_color_override("font_color", C_MUTED)
+		return
+	var moves_value: Variant = entry.get("moves", [])
+	var moves: Array = moves_value if typeof(moves_value) == TYPE_ARRAY else []
+	if moves.is_empty():
+		change_summary.text = "Change list: revision %d records no position changes (e.g. an undo)." % revision
+		change_summary.add_theme_color_override("font_color", C_MUTED)
+		return
+	for move_value in moves:
+		if typeof(move_value) != TYPE_DICTIONARY:
+			continue
+		var move: Dictionary = move_value
+		var object_id := str(move.get("object_id", ""))
+		var kind := str(move.get("kind", ""))
+		var before: Dictionary = move.get("before", {}) if typeof(move.get("before", {})) == TYPE_DICTIONARY else {}
+		var after: Dictionary = move.get("after", {}) if typeof(move.get("after", {})) == TYPE_DICTIONARY else {}
+		var text := "%s  |  %s\n  before (%.2f, %.2f, %.2f) -> after (%.2f, %.2f, %.2f)" % [
+			object_id.substr(0, 8), kind,
+			float(before.get("x", 0.0)), float(before.get("y", 0.0)), float(before.get("z", 0.0)),
+			float(after.get("x", 0.0)), float(after.get("y", 0.0)), float(after.get("z", 0.0)),
+		]
+		var index := change_list.add_item(text)
+		change_list.set_item_metadata(index, object_id)
+	change_summary.text = "Change list: revision %d | %d moved stable ID(s) | click a row to focus the object" % [
+		revision, moves.size()]
+	change_summary.add_theme_color_override("font_color", C_GREEN)
 
 
 func _info_row(parent: VBoxContainer, caption: String, value: String) -> Label:
@@ -1063,6 +1152,7 @@ func _refresh_project_info() -> void:
 
 	_refresh_resource_label()
 	_refresh_preflight()
+	_refresh_change_list()
 	rev_chip.text = "REV %d" % revision
 	objects_chip.text = "%d OBJECTS" % object_count
 	ai_chip.text = "AI STALE" if stale else "AI FRESH"

@@ -26,7 +26,7 @@ INITIALIZE = {
     "clientInfo": {"name": "godot-map-prototype", "version": "1"},
 }
 MCP_TOOLS = [
-    "catalog", "commit", "decode_terrain", "export", "inspect", "mesh", "preview",
+    "catalog", "commit", "decode_terrain", "export", "history", "inspect", "mesh", "preview",
     "probe", "read", "read_delta", "read_objects", "resources", "risk_report",
     "terrain", "undo", "validate",
 ]
@@ -538,6 +538,7 @@ def snapshot_from_session(session, project, source_path):
     if len({item["id"] for item in objects}) != len(objects):
         raise BackendError("inconsistent_read", "Paginated objects contain duplicate stable IDs.")
     terrain_data = terrain_from_session(session, revision, content_hash)
+    history_data = history_from_session(session, revision, content_hash)
     module_meta, objects, models = resources_from_session(session, project, source_path, revision, content_hash, objects)
     source_file = Path(project) / "source.sco"
     source_sha = digest_file(source_file)
@@ -563,7 +564,23 @@ def snapshot_from_session(session, project, source_path):
         "objects": objects,
         "models": models,
         "resources": module_meta,
+        "history": history_data,
         "pagination": {"limit": PAGE_LIMIT, "pages": pages},
+    }
+
+
+def history_from_session(session, revision, content_hash, limit=50):
+    """Read a bounded, revision-aware change list (one entry per journal revision)."""
+    result = session.call_tool("history", {
+        "expected_revision": revision, "limit": limit,
+    })
+    if result["revision"] != revision or result["content_hash"] != content_hash:
+        raise BackendError("inconsistent_read", "History revision/hash does not match the summary.")
+    return {
+        "revision": revision,
+        "content_hash": content_hash,
+        "total": result["total"],
+        "entries": result["entries"],
     }
 
 

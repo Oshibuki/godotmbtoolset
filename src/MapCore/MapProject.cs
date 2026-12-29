@@ -31,6 +31,45 @@ public sealed class MapProject
         return Model.Terrain;
     }
     public SceneValidation Validate(long expectedRevision) => Load(expectedRevision).Scene.Validation;
+    public ImmutableArray<HistoryEntry> ReadHistory(long? expectedRevision = null, long? revision = null, int limit = 200)
+    {
+        var state = Load(expectedRevision);
+        var head = state.Scene.Revision;
+        long target = revision ?? head;
+        if (target < 0 || target > head) throw new StaleRevisionException(target, head);
+        var kindById = state.Scene.Objects.ToDictionary(o => o.Id, o => o.Kind);
+        var positionById = state.Scene.Objects.ToDictionary(o => o.Id, o => o.Position);
+        var result = new List<HistoryEntry>();
+        var sourceMoves = new Dictionary<long, List<HistoryMove>>();
+        foreach (var entry in state.Journal.Entries)
+        {
+            if (entry.Revision > target) break;
+            List<HistoryMove> moves;
+            if (entry.UndoOf is long undoTarget)
+            {
+                moves = new List<HistoryMove>();
+                foreach (var move in sourceMoves[undoTarget])
+                {
+                    moves.Add(new HistoryMove(move.ObjectId, move.Kind, move.After, move.Before));
+                    positionById[move.ObjectId] = move.Before;
+                }
+            }
+            else
+            {
+                moves = new List<HistoryMove>();
+                foreach (var move in entry.Moves)
+                {
+                    var before = positionById[move.ObjectId];
+                    moves.Add(new HistoryMove(move.ObjectId, kindById[move.ObjectId].ToString(), before, move.Position));
+                    positionById[move.ObjectId] = move.Position;
+                }
+            }
+            sourceMoves[entry.Revision] = moves;
+            result.Add(new HistoryEntry(entry.Revision, entry.BeforeHash, entry.AfterHash, entry.UndoOf, moves.ToImmutableArray()));
+            if (result.Count >= limit) break;
+        }
+        return result.ToImmutableArray();
+    }
     public byte[] Serialize(long expectedRevision) => Model.Serialize(Load(expectedRevision).Scene);
 
     public SceneTransaction Begin(long expectedRevision) =>

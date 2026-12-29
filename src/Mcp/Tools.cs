@@ -15,6 +15,8 @@ internal static class Tools
              "name", "id_prefix", "entry_no", "menu_entry_no"]),
         new("read_delta", "Read current-state object upserts folded from commits after a revision.",
             ["since_revision"], ["limit", "offset", "expected_revision"]),
+        new("history", "Read a bounded, revision-aware change list per journal entry with moved stable IDs and before/after positions.",
+            [], ["expected_revision", "revision", "limit"]),
         new("terrain", "Read a bounded, revision-keyed page of SCO terrain elevation and surface layers.",
             [], ["expected_revision", "limit", "offset"]),
         new("resources", "Resolve bounded object IDs to read-only module BRF meshes and diagnostics.",
@@ -61,6 +63,7 @@ internal static class Tools
     private static object Schema(string tool, string key) => key switch
     {
         "expected_revision" or "since_revision" => new { type = "integer", minimum = 0 },
+        "revision" => new { type = "integer", minimum = 0 },
         "code" => new { type = "string" },
         "x" or "y" => new { type = "number" },
         "surface" => new { type = "string", @enum = new[] { "ground", "water", "nav", "model" } },
