@@ -682,6 +682,54 @@ def command_commit_move(options, project, source):
         }
 
 
+def command_preview_move(options, project, source):
+    """Validate an absolute prop move as a real MapCore preview without committing.
+
+    Opens one MCP session, calls the bounded preview tool, and returns the candidate
+    snapshot identity; the preview is discarded when the session closes, so this is a
+    read-only preview check. The commit path (commit-move) previews and commits atomically.
+    """
+    if not all(math.isfinite(value) for value in (options.x, options.y, options.z)):
+        raise BackendError("invalid_position", "The preview position must be finite.")
+    try:
+        object_id = str(uuid.UUID(options.object_id))
+    except (ValueError, AttributeError):
+        raise BackendError("invalid_object_id", "The selected object ID is not a valid UUID.")
+    if object_id == str(uuid.UUID(int=0)):
+        raise BackendError("invalid_object_id", "The selected object ID is empty.")
+    with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
+        session.initialize()
+        scene = session.call_tool("read")
+        revision = scene["revision"]
+        owner = scene["session_id"]
+        lookup = session.call_tool("read_objects", {
+            "object_ids": [object_id], "limit": 1, "expected_revision": revision,
+        })
+        if not lookup["objects"]:
+            raise BackendError("unknown_object", "The selected object does not exist in this project.")
+        selected = lookup["objects"][0]
+        if selected["kind"] != "Prop":
+            raise BackendError("invalid_operation", "Only Prop objects can be moved.")
+        requested = {"x": options.x, "y": options.y, "z": options.z}
+        if not all(math.isfinite(value) for value in requested.values()):
+            raise BackendError("invalid_position", "The preview position is not finite.")
+        preview = session.call_tool("preview", {
+            "session_id": owner, "expected_revision": revision, "object_id": object_id,
+            "position": requested,
+        })
+    return {
+        "object_id": object_id,
+        "kind": selected["kind"],
+        "position_before": selected["position"],
+        "position_requested": requested,
+        "preview_id": preview["preview_id"],
+        "preview_revision": preview["revision"],
+        "preview_hash": preview["content_hash"],
+        "preview_validation": preview["validation"],
+        "flow": "preview-only check; discard on session close; commit via commit-move",
+    }
+
+
 def command_undo(options, project, source):
     with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
         session.initialize()
@@ -782,6 +830,11 @@ def build_parser():
     move.add_argument("--dx", type=float, default=0.0, help="Native X offset (default 0)")
     move.add_argument("--dy", type=float, default=0.0, help="Native Y offset (default 0)")
     move.add_argument("--dz", type=float, default=0.0, help="Native Z offset (default 0)")
+    preview_move = commands.add_parser("preview-move", help="Validate an absolute Prop move as a real MapCore preview without committing")
+    preview_move.add_argument("--object-id", required=True, help="Stable object UUID from the snapshot")
+    preview_move.add_argument("--x", type=float, required=True, help="Native X target")
+    preview_move.add_argument("--y", type=float, required=True, help="Native Y target")
+    preview_move.add_argument("--z", type=float, required=True, help="Native Z target")
     commands.add_parser("undo", help="Undo the latest remaining commit through MCP")
     commands.add_parser("export", help="Export and validate the staged SCO through MCP")
     return parser
@@ -795,6 +848,7 @@ def main():
         "init": command_init,
         "snapshot": command_snapshot,
         "commit-move": command_commit_move,
+        "preview-move": command_preview_move,
         "undo": command_undo,
         "export": command_export,
     }

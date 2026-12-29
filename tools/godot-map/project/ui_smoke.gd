@@ -249,5 +249,28 @@ func _run() -> void:
 		_fail("Y -5 quick callback did not restore the initial hash at revision 4")
 		return
 
+	# Ground-plane Prop drag: preview-only ghost, cancel keeps state, commit advances once.
+	main._select_object(prop_id)
+	var hash_before_drag: String = main.content_hash
+	main._begin_drag()
+	checks["drag_ghost_visible"] = main.drag_ghost.visible
+	main._update_drag_to(Vector2(main.subviewport.size.x * 0.6, main.subviewport.size.y * 0.6))
+	checks["drag_preview_only"] = main.revision == 4 and main.content_hash == hash_before_drag
+	if not checks["drag_preview_only"] or not checks["drag_ghost_visible"]:
+		_fail("drag preview mutated state or did not show the ghost")
+		return
+	main._cancel_pending_drag()
+	checks["drag_cancel_no_mutation"] = main.revision == 4 and main.content_hash == hash_before_drag \
+		and not main.drag_ghost.visible
+	main._begin_drag()
+	main._update_drag_to(Vector2(main.subviewport.size.x * 0.75, main.subviewport.size.y * 0.75))
+	main._commit_pending_drag()
+	await _wait(2)
+	checks["drag_commit_revision"] = main.revision
+	checks["drag_commit_changed_hash"] = main.content_hash != hash_before_drag
+	if main.revision != 5 or not checks["drag_commit_changed_hash"]:
+		_fail("drag commit did not advance revision 5 with a new hash")
+		return
+
 	print("UI_SMOKE_PASS=" + JSON.stringify(checks))
 	quit(0)

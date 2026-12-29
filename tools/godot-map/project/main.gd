@@ -188,6 +188,17 @@ var preflight_findings: ItemList
 var preflight_summary: Label
 var change_list: ItemList
 var change_summary: Label
+var snap_select: OptionButton
+var pending_drag_label: Label
+var drag_root: Node3D
+var drag_ghost: MeshInstance3D
+var drag_arrow: MeshInstance3D
+var dragging := false
+var drag_start_native := Vector2.ZERO
+var drag_pending_native := Vector2.ZERO
+var pending_preview_hash := ""
+var pending_preview_valid := false
+var pending_preview_checked := false
 var status_label: Label
 var export_label: Label
 var spin_x: SpinBox
@@ -958,6 +969,23 @@ func _build_edit_section(parent: VBoxContainer) -> void:
 	spin_y = _offset_cell(offsets, "dY (native Y)")
 	spin_z = _offset_cell(offsets, "dZ (native Z height)")
 
+	var drag_row := HBoxContainer.new()
+	drag_row.add_theme_constant_override("separation", 8)
+	parent.add_child(drag_row)
+	var drag_caption := _label("Drag snap:", 11, C_MUTED)
+	drag_caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	drag_row.add_child(drag_caption)
+	snap_select = OptionButton.new()
+	for snap_value in [0.5, 1.0, 5.0, 0.0]:
+		snap_select.add_item("%.1f" % snap_value if snap_value > 0.0 else "off")
+	snap_select.selected = 2
+	snap_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	drag_row.add_child(snap_select)
+	var pending_label := _label("no pending drag", 11, C_MUTED)
+	pending_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	drag_row.add_child(pending_label)
+	pending_drag_label = pending_label
+
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 8)
 	parent.add_child(actions)
@@ -1091,6 +1119,12 @@ func _apply_snapshot(snap: Dictionary, reset_view: bool) -> void:
 	_rebuild_objects()
 	_apply_layer_visibility()
 	_update_highlight()
+	if drag_ghost != null and not dragging:
+		drag_ghost.visible = false
+	if drag_arrow != null and not dragging:
+		drag_arrow.visible = false
+	if pending_drag_label != null and not dragging:
+		pending_drag_label.text = "no pending drag"
 	_refresh_project_info()
 	_refresh_selection_panel()
 	if search_input != null:
@@ -1429,6 +1463,25 @@ func _build_world_scene() -> void:
 
 	axes_root = Node3D.new()
 	world_root.add_child(axes_root)
+
+	drag_root = Node3D.new()
+	world_root.add_child(drag_root)
+	drag_ghost = MeshInstance3D.new()
+	var ghost_box := BoxMesh.new()
+	ghost_box.size = Vector3(0.7, 1.1, 0.7)
+	drag_ghost.mesh = ghost_box
+	drag_ghost.material_override = _unshaded_material(Color(0.95, 0.85, 0.3, 0.28))
+	drag_ghost.visible = false
+	drag_root.add_child(drag_ghost)
+	drag_arrow = MeshInstance3D.new()
+	var arrow_mesh := CylinderMesh.new()
+	arrow_mesh.top_radius = 0.07
+	arrow_mesh.bottom_radius = 0.07
+	arrow_mesh.height = 1.0
+	drag_arrow.mesh = arrow_mesh
+	drag_arrow.material_override = _unshaded_material(Color("#ffd24d"))
+	drag_arrow.visible = false
+	drag_root.add_child(drag_arrow)
 
 	camera.position = overview_center + Vector3(12, 14, 12)
 	camera.look_at(overview_center, Vector3.UP)
@@ -2596,6 +2649,12 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 		elif button.button_index == MOUSE_BUTTON_LEFT and button.pressed:
 			viewport_wrap.grab_focus()
 			_pick_at(button.position)
+			if selected_id != "" and str(selected_object.get("kind", "")) == "Prop":
+				_begin_drag()
+			viewport_wrap.accept_event()
+		elif button.button_index == MOUSE_BUTTON_LEFT and not button.pressed:
+			if dragging:
+				_end_drag()
 			viewport_wrap.accept_event()
 	elif event is InputEventMouseMotion and orbiting:
 		var motion := event as InputEventMouseMotion
@@ -2604,6 +2663,9 @@ func _on_viewport_gui_input(event: InputEvent) -> void:
 		orbit_yaw -= delta.x * 0.007
 		orbit_pitch = clampf(orbit_pitch + delta.y * 0.006, 0.12, 1.45)
 		_update_camera()
+		viewport_wrap.accept_event()
+	elif event is InputEventMouseMotion and dragging:
+		_update_drag_to((event as InputEventMouseMotion).position)
 		viewport_wrap.accept_event()
 
 
@@ -2624,6 +2686,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			elif key.keycode == KEY_HOME:
 				_overview()
 				get_viewport().set_input_as_handled()
+			elif key.keycode == KEY_ESCAPE:
+				if dragging or (pending_drag_label != null and pending_drag_label.text.begins_with("pending")):
+					_cancel_pending_drag()
+					_set_status("Drag preview canceled. No canonical mutation (revision %d, hash %s)." % [revision, _short_hash()], C_MUTED)
+					get_viewport().set_input_as_handled()
 
 
 func _on_focus_pressed() -> void:
@@ -2632,6 +2699,138 @@ func _on_focus_pressed() -> void:
 
 func _on_overview_pressed() -> void:
 	_overview()
+
+
+# ---------------------------------------------------------------------------
+# Ground-plane Prop drag with snapping and a preview-only pending state
+
+func _snap_step() -> float:
+	if snap_select == null:
+		return 1.0
+	var index := snap_select.selected
+	return [0.5, 1.0, 5.0, 0.0][index]
+
+
+func _snap_native(value: float, step: float) -> float:
+	if step <= 0.0:
+		return value
+	return roundf(value / step) * step
+
+
+func _begin_drag() -> void:
+	if selected_object.is_empty():
+		return
+	var pos: Dictionary = selected_object.get("position", {})
+	drag_start_native = Vector2(float(pos.get("x", 0.0)), float(pos.get("y", 0.0)))
+	drag_pending_native = drag_start_native
+	dragging = true
+	pending_preview_checked = false
+	pending_preview_hash = ""
+	_update_drag_visuals()
+
+
+func _ray_ground_native(mouse: Vector2) -> Vector2:
+	var dir: Vector3 = _orbit_dir(orbit_yaw, orbit_pitch)
+	var right: Vector3 = dir.cross(Vector3.UP).normalized()
+	var up: Vector3 = right.cross(dir).normalized()
+	var tan_h := tan(deg_to_rad(camera.fov) * 0.5) * _camera_aspect()
+	var tan_v := tan(deg_to_rad(camera.fov) * 0.5)
+	var vp := subviewport.size
+	var ndc_x := (mouse.x / vp.x) * 2.0 - 1.0
+	var ndc_y := 1.0 - (mouse.y / vp.y) * 2.0
+	var ray_dir: Vector3 = (dir + right * (ndc_x * tan_h) + up * (ndc_y * tan_v)).normalized()
+	var origin: Vector3 = camera.position
+	if absf(ray_dir.y) < 1e-6:
+		return Vector2(origin.x / NATIVE_SCALE, origin.z / NATIVE_SCALE)
+	var t: float = (ground_y - origin.y) / ray_dir.y
+	if t < 0.0:
+		return Vector2(origin.x / NATIVE_SCALE, origin.z / NATIVE_SCALE)
+	var hit: Vector3 = origin + ray_dir * t
+	return Vector2(hit.x / NATIVE_SCALE, hit.z / NATIVE_SCALE)
+
+
+func _update_drag_to(mouse: Vector2) -> void:
+	var target := _ray_ground_native(mouse)
+	var step := _snap_step()
+	drag_pending_native = Vector2(
+		_snap_native(target.x, step), _snap_native(target.y, step))
+	_update_drag_visuals()
+
+
+func _update_drag_visuals() -> void:
+	if selected_object.is_empty():
+		return
+	var base := _obj_base(selected_object)
+	var start_world := Vector3(drag_start_native.x * NATIVE_SCALE, base.y, drag_start_native.y * NATIVE_SCALE)
+	var end_world := Vector3(drag_pending_native.x * NATIVE_SCALE, base.y, drag_pending_native.y * NATIVE_SCALE)
+	drag_ghost.visible = true
+	drag_ghost.position = start_world
+	var dx := drag_pending_native.x - drag_start_native.x
+	var dy := drag_pending_native.y - drag_start_native.y
+	var dz := 0.0
+	if drag_arrow != null:
+		var length := maxf(end_world.distance_to(start_world), 0.001)
+		drag_arrow.visible = length > 0.02
+		drag_arrow.position = (start_world + end_world) * 0.5
+		drag_arrow.scale = Vector3(1.0, length, 1.0)
+		var direction := (end_world - start_world).normalized()
+		drag_arrow.rotation = look_at_direction(direction)
+	if pending_drag_label != null:
+		pending_drag_label.text = "pending: (%+.2f, %+.2f) | snap %.1f" % [
+			dx, dy, _snap_step()]
+	spin_x.value = dx
+	spin_y.value = dy
+	spin_z.value = dz
+
+
+func look_at_direction(direction: Vector3) -> Vector3:
+	# Cylinder height is along its local +Y; orient so +Y points along `direction`.
+	var up := Vector3.UP
+	if absf(direction.dot(up)) > 0.999:
+		return Vector3(0.0, 0.0, 0.0) if direction.y > 0.0 else Vector3(180.0, 0.0, 0.0)
+	var x_axis: Vector3 = up.cross(direction).normalized()
+	var y_axis: Vector3 = direction
+	var z_axis: Vector3 = direction.cross(x_axis).normalized()
+	return Basis(x_axis, y_axis, z_axis).get_euler() * (180.0 / PI)
+
+
+func _end_drag() -> void:
+	dragging = false
+	if pending_drag_label != null:
+		if drag_pending_native == drag_start_native:
+			pending_drag_label.text = "no pending drag"
+			_cancel_pending_drag()
+		else:
+			pending_drag_label.text = "pending ready | Commit Move or Esc to cancel"
+
+
+func _cancel_pending_drag() -> void:
+	dragging = false
+	drag_pending_native = drag_start_native
+	pending_preview_checked = false
+	pending_preview_hash = ""
+	if drag_ghost != null:
+		drag_ghost.visible = false
+	if drag_arrow != null:
+		drag_arrow.visible = false
+	spin_x.value = 0.0
+	spin_y.value = 0.0
+	spin_z.value = 0.0
+	if pending_drag_label != null:
+		pending_drag_label.text = "no pending drag"
+
+
+func _commit_pending_drag() -> void:
+	if selected_object.is_empty() or str(selected_object.get("kind", "")) != "Prop":
+		_set_status("ERROR [no_selection] Select a Prop to drag.", C_RED)
+		return
+	if drag_pending_native == drag_start_native:
+		_set_status("ERROR [no_change] The drag did not move the object.", C_RED)
+		return
+	var dx := drag_pending_native.x - drag_start_native.x
+	var dy := drag_pending_native.y - drag_start_native.y
+	_commit_move(dx, dy, 0.0)
+	_cancel_pending_drag()
 
 
 # ---------------------------------------------------------------------------
