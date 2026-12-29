@@ -1,6 +1,7 @@
 """Capture or replay an isolated launch of the no-steam Warband build."""
 
 import argparse
+import ctypes
 import json
 import math
 import os
@@ -25,6 +26,20 @@ RUNTIME = STEAM_ROOT / "steamapps/common/SteamLinuxRuntime_sniper"
 PROTON = STEAM_ROOT / "steamapps/common/Proton 8.0"
 PREFIX = STEAM_ROOT / "steamapps/compatdata/48700"
 SCENE = Path("Modules/Native/SceneObj/scn_multi_scene_1.sco")
+WSE2_RGL_CONFIG = (
+    PREFIX / "pfx/drive_c/users/steamuser/Documents/Mount&Blade Warband WSE2/rgl_config.ini"
+)
+WSE2_PRIVATE_CONFIG_OVERRIDES = {
+    "bThreadedRenderer": "false",
+    "bThreadedNetwork": "false",
+    "bThreadedPhysics": "false",
+    "bThreadedSkeletalAnimation": "false",
+    "bThreadedLogger": "false",
+    "bThreadedIndexBufferWrites": "false",
+    "bThreadedVertexBufferWrites": "false",
+    "iNumTaskThreads": "1",
+    "bUseWSE2Effect": "false",
+}
 COMMANDS = {
     "wse2": ["wse2", "--module", "Native", "--no-intro"],
     "native": ["warband", "--module", "Native", "--no-intro"],
@@ -43,8 +58,7 @@ CONFIG_FILES = {
     "game_warband_compatibility_ini": GAME_DIR / "warband_compatibility.ini",
     "proton_version": PROTON / "version",
     "runtime_versions": RUNTIME / "VERSIONS.txt",
-    "prefix_wse2_rgl_config": PREFIX
-    / "pfx/drive_c/users/steamuser/Documents/Mount&Blade Warband WSE2/rgl_config.ini",
+    "prefix_wse2_rgl_config": WSE2_RGL_CONFIG,
     "prefix_wse2_module_config": PREFIX
     / "pfx/drive_c/users/steamuser/Documents/Mount&Blade Warband WSE2/Native/module_config.ini",
     "prefix_rgl_config": PREFIX
@@ -192,6 +206,59 @@ def click_pointer(x, y, repeat=1):
             time.sleep(0.15)
 
 
+def apply_wse2_private_config(path=WSE2_RGL_CONFIG):
+    """Disable WSE2 renderer/net threads in the sandbox's private prefix copy.
+
+    The config is written only after bwrap has bound the private compatdata
+    copy, so the host prefix and the read-only game directory stay untouched.
+    WSE2's threaded renderer drops synthetic X11 clicks under Xvfb.
+    """
+    if not path.is_file():
+        return False
+    lines = path.read_text(errors="replace").splitlines()
+    seen = set()
+    out = []
+    for line in lines:
+        key = line.split("=", 1)[0].strip() if "=" in line else ""
+        if key in WSE2_PRIVATE_CONFIG_OVERRIDES:
+            out.append(f"{key}={WSE2_PRIVATE_CONFIG_OVERRIDES[key]}")
+            seen.add(key)
+        else:
+            out.append(line)
+    for key, value in WSE2_PRIVATE_CONFIG_OVERRIDES.items():
+        if key not in seen:
+            out.append(f"{key}={value}")
+    path.write_text("\n".join(out) + "\n")
+    return True
+
+
+def look_relative(dx, dy):
+    if type(dx) is not int or type(dy) is not int:
+        raise ValueError("look requires two integers")
+    if abs(dx) > 2048 or abs(dy) > 2048:
+        raise ValueError("look out of range")
+    x11 = ctypes.CDLL("libX11.so.6")
+    xtst = ctypes.CDLL("libXtst.so.6")
+    x11.XOpenDisplay.restype = ctypes.c_void_p
+    x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
+    display = x11.XOpenDisplay(None)
+    if not display:
+        raise RuntimeError("cannot open X display for XTest relative motion")
+    try:
+        xtst.XTestFakeRelativeMotionEvent.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_ulong,
+        ]
+        x11.XFlush.argtypes = [ctypes.c_void_p]
+        xtst.XTestFakeRelativeMotionEvent(display, dx, dy, 0)
+        x11.XFlush(display)
+    finally:
+        x11.XCloseDisplay.argtypes = [ctypes.c_void_p]
+        x11.XCloseDisplay(display)
+
+
 def summarize_probe(profile, processes, udp, engine, windows):
     lines = engine.splitlines()
     map_lines = [line for line in lines if "Starting map " in line]
@@ -268,6 +335,9 @@ def capture(
 ):
     out = Path("/evidence")
     work = Path("/work")
+    private_config = (
+        apply_wse2_private_config() if profile == "wse2" else False
+    )
     executable = EXECUTABLES[profile]
     command = [str(WRAPPER), *COMMANDS[profile]]
     interfaces = [name for _, name in socket.if_nameindex()]
@@ -317,6 +387,11 @@ def capture(
         "scene_revision": scene_revision,
         "scene_sha256": digest(GAME_DIR / SCENE),
         "config": config,
+        "private_config": {
+            "wse2_rgl_overrides": sorted(WSE2_PRIVATE_CONFIG_OVERRIDES)
+            if private_config
+            else []
+        },
         "proton_version_sha256": proton_version,
         "runtime_versions_sha256": runtime_versions,
         "processes": [],
@@ -435,6 +510,10 @@ def capture(
                     repeat = int(step.get("repeat", 1))
                     click_pointer(x, y, repeat)
                     result = f"clicked-x{repeat}" if repeat > 1 else "clicked"
+                elif "look" in step:
+                    dx, dy = step["look"]
+                    look_relative(dx, dy)
+                    result = "looked"
                 elif "key" in step:
                     run_xdotool(["key", str(step["key"])])
                     result = "key-sent"

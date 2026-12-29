@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-29",
+  "ticket": 9,
+  "gate": "G3_battle_and_both_teams",
+  "result": "NOT VERIFIED",
+  "kind": "diagnostic_live_attempt",
+  "export": {
+    "run_id": "797f6f61-7c9d-4919-aaee-b6440944e199",
+    "project_sha256": "bcb2f560e194026d994b5cb66b50f8d9b1f2d9425584843efe6dbda283c87893",
+    "source_sha256": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f",
+    "revision": 1,
+    "staged_sha256": "44198e4a269d12e4369eea27bc4d24f47c7883a3fa709d3ae52d9ef4d7e2081e",
+    "g1": "PASS",
+    "validation": {
+      "ai_mesh_stale": true,
+      "unknown_bytes_at_risk": false,
+      "can_export": true
+    }
+  },
+  "run": {
+    "profile": "wse2",
+    "capture_kind": "live",
+    "run_id": "22a56bed-1325-4545-b741-be392087e85b",
+    "manifest_sha256": "6c5d343dacc6ee81938f27d67a167c410530d2d0423a0d1042e85441195f6c74",
+    "actions_sha256": "915539accb937f1a3737785095b3897782dd1bb6cc71bba257c5a06320f5c8d0",
+    "engine_sha256": "cd272cac82b3a5b674130a985ec70ce272a04fd494d26823b66b228cfd213bd9",
+    "scene_revision": 1,
+    "scene_sha256": "44198e4a269d12e4369eea27bc4d24f47c7883a3fa709d3ae52d9ef4d7e2081e",
+    "map_lines": [
+      "19:50:16 - Starting map multi_scene_1 in mode multiplayer_bt"
+    ],
+    "process_observed": true,
+    "window_observed": true,
+    "udp_7240": [
+      "00000000:1C48"
+    ],
+    "spawn_lines": []
+  },
+  "observer_diagnostic": {
+    "valid_review": false,
+    "team_1": {
+      "actor": "player",
+      "faction": "Swadia",
+      "shot": "shot_spawn.png",
+      "sha256": "4f049ba56684fd1b56a7ca14e563012eae0111833d6d264da00242037d62ed17",
+      "observation": "Human observer reviewed the candidate contact sheets and identified the player in Swadia; troop clothing and equipment distinguish the faction."
+    },
+    "team_2": {
+      "observed": false,
+      "reason": "Enemy bots were too far away to see in the captured world frames; no player or bot for team 2 was identified."
+    },
+    "reviewed_spawns_recorded": false,
+    "note": "No spawn review JSON was written and strict replay was not run for G3. A single-team observation cannot satisfy G3."
+  },
+  "runtime": {
+    "wine": "wine-8.0",
+    "private_config": {
+      "wse2_rgl_overrides": [
+        "bThreadedIndexBufferWrites",
+        "bThreadedLogger",
+        "bThreadedNetwork",
+        "bThreadedPhysics",
+        "bThreadedRenderer",
+        "bThreadedSkeletalAnimation",
+        "bThreadedVertexBufferWrites",
+        "bUseWSE2Effect",
+        "iNumTaskThreads"
+      ]
+    },
+    "isolation": {
+      "network": "loopback-only",
+      "game_dir": "read-only-bind",
+      "compatdata": "private-copy",
+      "host_prefix_config_unchanged": true
+    }
+  },
+  "gates": {
+    "G1_reparse_exported_files": "PASS",
+    "G2_warband_map_load": "NOT VERIFIED",
+    "G3_battle_and_both_teams": "NOT VERIFIED",
+    "G4_dedicated_server": "NOT VERIFIED",
+    "G5_native_or_wse2_battle": "NOT VERIFIED"
+  },
+  "boundary": "Live diagnostic run for one staged no-steam WSE2 export. The WSE2 input fix and Battle entry are verified; G3 is not satisfied because team 2 was not observed in the world. Evidence PNGs and the private run remain in the operator cache; only hashes are recorded here. This record grants no gate credit beyond the G1 field copied from the export validation.",
+  "superseded_by": "docs/evidence/g3-battle-and-both-teams.json",
+  "superseded_note": "The earlier partial diagnostic was completed after the human observer identified a team 2 bot on the distant hillside in shot_advance4.png; strict replay passed and the positive G3 record is in the superseding evidence file."
+}

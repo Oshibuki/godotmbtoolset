@@ -53,7 +53,8 @@ Multiplayer, Host a Game, Battle, and Start Map.
 - Engine log reached `Starting map multi_scene_1 in mode multiplayer_bt`.
 - UDP 7240 bound: `00000000:1C48`.
 - No leftover processes after cleanup.
-- No spawn lines were observed; G3 both-team spawn is still unverified.
+- No spawn lines were observed in the stock probe; G3 spawn evidence comes from
+  the separate staged-export observer review below.
 
 The structured summary is in
 [`docs/evidence/wine-no-steam-probe.json`](../evidence/wine-no-steam-probe.json).
@@ -81,22 +82,42 @@ Battle launch path to complete.
 The 1024×768 WSE2 action file assumes the original host defaults. It disables
 public listing, selects Ruins and Battle, and sets 32 slots with 15 Swadian
 bots and 16 Vaegir bots. Check the host screenshot before interpreting a run.
-The script attempts Swadia, the first troop, and default equipment. It captures
-the field and holds Tab for the roster.
+It selects Swadia, enters Battle through the class and equipment screens, and
+collects `spawn_candidate` frames at spawn, during a forward walk and during a
+look sweep.
+
+WSE2's threaded renderer drops synthetic X11 clicks under Xvfb. The capture
+driver disables those threads only in the sandbox's private `compatdata` copy,
+after `bwrap` has bound it; the overridden keys are recorded in the manifest
+under `private_config.wse2_rgl_overrides`. The host prefix and read-only game
+directory stay unchanged.
 
 ```bash
 bash tools/compatibility/wine_no_steam.sh wse2 \
-  --timeout 240 --shot-interval 0 --wined3d --software \
+  --timeout 260 --shot-interval 0 --wined3d --software \
   --actions tools/compatibility/battle_spawn.json
 ```
 
-Four diagnostic runs ended without proof of either spawn. The last run
-confirmed the slot and bot settings, Battle start, UDP 7240, and the faction
-menu. After KWin started inside Xvfb, the game had focus but the captures
-were black. The engine recorded no spawn lines. The action file omits KWin.
-The troop and equipment clicks remain unverified. The last diagnostic
-manifest has SHA-256
+Earlier stock-scene diagnostic runs confirmed host settings, Battle start,
+UDP 7240 and the faction menu, but synthetic clicks did not leave the menu.
+They produced no spawn proof. Their last diagnostic manifest has SHA-256
 `7e5c8e96d4b52a0adb5240687c7df1ee00eaab99aaafa1416d554607783f70c4`.
+
+For the 2026-12-29 staged-export live run
+`22a56bed-1325-4545-b741-be392087e85b`, the private thread overrides made the
+planned clicks work and the run entered `Starting map multi_scene_1 in mode
+multiplayer_bt` on export run `797f6f61-7c9d-4919-aaee-b6440944e199`,
+revision 1. The human observer identified the team 1 player as Swadia from the
+troop's distinctive clothing and equipment in `shot_spawn.png`, and a team 2
+bot on the distant hillside in `shot_advance4.png`; friendly team bots carried
+overhead faction flag markers while the enemy bot did not. Strict replay
+accepted the review JSON and reported `probe.reviewed_spawns` for both teams.
+The probe replay still keeps all gate fields `NOT VERIFIED` by design; the
+separate [G3 evidence record](../evidence/g3-battle-and-both-teams.json) marks
+G3 PASS for this staged export, with G1 PASS, G2 NOT VERIFIED for this export,
+and G4/G5 NOT VERIFIED. The earlier partial
+[diagnostic record](../evidence/g3-battle-spawn-diagnostic.json) is historical
+and marked superseded.
 
 ### Replay a reviewed capture
 
@@ -114,6 +135,13 @@ outside the immutable evidence directory. Use a JSON object with these fields.
 - `teams` maps keys `"1"` and `"2"` to separate observations. Each contains
   `actor` (`player` or `bot`), `observation` (visual details), `shot` (PNG
   basename), and `sha256` (PNG digest).
+
+Build labeled candidate contact sheets, `candidate-shots.json` and a
+`review.template.json` from a capture before filling the review:
+
+```bash
+python3 -B tools/compatibility/spawn_contact_sheet.py "$run" --out-dir "$review_dir"
+```
 
 ```bash
 python3 -B tools/compatibility/wine_no_steam.py "$run" wse2 \

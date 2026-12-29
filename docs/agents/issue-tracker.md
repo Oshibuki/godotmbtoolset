@@ -13,6 +13,8 @@ embedded credentials out of logs. If access fails, report the failure.
 - Read the title, body, labels, and comments before triage.
 - Apply the [canonical triage labels](triage-labels.md).
 - Post the resolution before closing an issue.
+- Pass multi-line issue bodies or comments through a file (`gh issue comment --body-file`,
+  or `gh api --input`) instead of an inline shell string so quoting cannot truncate them.
 - Use GitHub issue dependencies where available. Otherwise record `Blocked by`
   in the issue body.
 

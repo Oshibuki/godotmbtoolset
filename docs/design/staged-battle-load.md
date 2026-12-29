@@ -45,9 +45,10 @@ read-only flag, preserves input hashes, and rejects a wrong project, revision,
 run ID, changed staged bytes and stock-file replacement. The fixture edit is
 not a visually selected live acceptance prop. No game is launched.
 
-Offline checks leave G2 through G5 NOT VERIFIED. G2 still needs one authorized
-run with the pre-launch mount check, matching Battle log and an in-game view
-showing the chosen edited prop at its expected position.
+Offline checks alone leave G2 through G5 NOT VERIFIED. G2 requires an
+authorized run with the pre-launch mount check, matching Battle log and an
+in-game view showing the chosen edited prop at its expected position. The
+[live G2 result](#live-g2-result) below records that separate run.
 
 ## Load evidence replay
 
@@ -63,7 +64,7 @@ and candidate image provenance after the successful Battle log wait. A view
 from another run is invalid. The export report must retain G1 PASS, and
 executed action times must not go backwards. Missing observations produce `INCOMPLETE`.
 The capture kind must be `live` or `synthetic`; missing or unknown kinds are rejected.
-Complete records produce `READY FOR REVIEW`, with G2 still `NOT VERIFIED`.
+Complete records produce `READY FOR REVIEW`; replay itself leaves G2 `NOT VERIFIED`.
 An observer must inspect the view for the chosen prop and expected position;
 the presence of a post-start image does not establish its visual contents.
 
@@ -93,5 +94,8 @@ showed the single tall ruin pillar shifted to the right, consistent with the
 +6 m Y move. The
 [G2 evidence record](../evidence/g2-staged-battle-load.json) ties the export
 identity, scene revision, staged and mounted hashes, runtime identities, and
-view digest to that run. G2 is PASS for this export; G3, G4 and G5 remain
+view digest to that run. G2 is PASS for this export; G3 is recorded separately
+for a later staged export, and G4 and G5 remain
 NOT VERIFIED.
+
+> AI生成

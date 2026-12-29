@@ -95,11 +95,29 @@ current G1 evidence to that milestone at G4.
 
 ## Existing evidence
 
-- The [headless MCP server](design/mcp-export.md) exposes six scene tools.
+- The [headless MCP server](design/mcp-export.md) exposes eleven scene/resource tools:
+  a bounded summary, filtered object pages, revision-keyed deltas, preview,
+  commit, undo, validation, and export.
   The [staged Native export](evidence/mcp-export.json) passed G1 at revision 1
   after a prop move. The server reparsed the file and checked its structure
-  and hash against the committed scene. The AI mesh is stale. G2 through G5
-  remain unverified for this export.
+  and hash against the committed scene. The AI mesh is stale.
+- The [Godot map GUI prototype](design/godot-map-gui.md) renders the real
+  Native scene from bounded MCP pages and drives select, preview-to-commit,
+  undo and validated export through MapCore. Its
+  [screenshot and replay](evidence/godot-map-gui.json) cover 624 objects, the
+  bounded SCO terrain heightfield, 69 resolved BRF model groups with real DDS
+  diffuse textures, explicit diagnostic placeholders for 122 unresolved
+  objects, and revisions 0 to 2. Terrain and BRF presentation remains prototype
+  projection; normal maps/shader effects/animation and engine-verified
+  coordinate/rotation mapping are not included, and it does not replace the
+  production Godot adapter.
+- An edited revision 1 Native export ([run `a73e04d4…`](evidence/g2-staged-battle-load.json))
+  passed G1 and loaded in an isolated no-steam WSE2 client for G2. The launcher
+  mounted the verified staged bytes read-only before launch and recorded the
+  expected Battle map-start line and a post-load view. The AI mesh stayed
+  stale. The MCP export report itself leaves G2 through G5 NOT VERIFIED;
+  separate live records establish G2 and, for one staged export, G3, while
+  G4 and G5 remain unverified.
 - The [headless C# map core](design/map-core.md) imports a scene, previews
   and commits prop moves, resumes saved edits, and persists LIFO undo.
   The [Native sample replay](evidence/map-core.json) restored the original
@@ -115,7 +133,8 @@ current G1 evidence to that milestone at G4.
   probe reached `Starting map multi_scene_1 in mode multiplayer_bt` and bound
   UDP 7240 under wined3d software rendering. This probe used a stock map
   and satisfies no acceptance gate. Native client, dedicated server, and
-  both-team spawn evidence are still open.
+  G4/G5 evidence are still open; G3 is separately recorded for one staged
+  no-steam WSE2 export with both-team observer review.
 - The [standard Wine replay](evidence/wine-acceptance-replay.json) passed
   offline checks on synthetic captures for all four profiles. A real
   positive record in the standard format remains pending. The stock WSE2
@@ -133,6 +152,14 @@ accepted as Godot engine facts until verified.
 
 - MCP transport uses stdio and JSON-RPC 2.0 for the agent-facing server.
 - Reads have no scene side effects.
+- Read-only MCP tools return bounded results. The scene `read` contains counts
+  rather than an object dump. `read_objects` caps each page at 200 records,
+  preserves source order, and supports expected-revision, kind, inclusive
+  native-region, and stable-ID filters.
+- Clients synchronize incrementally: after the first bounded summary and object
+  pages, `read_delta` folds journal-touched stable IDs into current-state
+  upserts keyed by scene revision. It does not emit previews or infer deletion
+  from unknown IDs.
 - Mutations use transactions, expected scene revisions, savepoints, durable
   journals, and LIFO undo.
 - Layout plans are deterministic JSON artifacts. Export is a separate step.
@@ -208,3 +235,5 @@ See [ADR 0003](adr/0003-wine-acceptance-environment.md) for the Wine acceptance
 environment. Environment probes do not satisfy a gate. See the
 [Linux fixture results](design/community-godot-mcp-adapter.md#linux-compatibility-run-on-2026-12-28)
 for the limits of the current evidence.
+
+> AI生成

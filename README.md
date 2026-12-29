@@ -7,10 +7,19 @@ Godot. Multiplayer Battle is the first end-to-end target.
 
 ## Project status
 
-The headless workflow edits and exports a Native Battle scene. The staged
-revision 1 export passed G1. Warband has yet to load that export for G2.
-See the [roadmap](docs/roadmap.md) for the work needed to reach G2 and the
+The headless workflow edits and exports a Native Battle scene. A staged
+revision 1 export passed G1 and then loaded in an isolated no-steam WSE2
+client for [G2](docs/design/staged-battle-load.md#live-g2-result).
+G3 is verified for one staged no-steam WSE2 Battle export by separate human observer review
+([G3 evidence](docs/evidence/g3-battle-and-both-teams.json)); G4 and G5 remain
+unverified. See the [roadmap](docs/roadmap.md) for the work needed to reach the
 first playable milestone at G4.
+A [Godot map GUI prototype](docs/design/godot-map-gui.md) now projects the
+actual Native scene objects, SCO terrain heightfield and resolved real BRF
+meshes with their DDS diffuse textures, and commits, undoes and exports edits
+through MapCore over MCP. It is a derived projection prototype, not the
+production Godot adapter; unresolved resources use diagnostic placeholders
+and the coordinate/rotation mapping is still prototype-derived.
 
 The [Linux compatibility fixture](docs/design/community-godot-mcp-adapter.md#reproduce-the-linux-run)
 checks three community MCP bridges, including recovery after an unsaved
@@ -78,14 +87,93 @@ and the Native sample. The test compares its output with the
 Run `bash tests/Mcp/run.sh --stdio` with the same prerequisites to open a
 disposable headless session. Follow the [JSON-RPC example](docs/design/mcp-export.md#start-a-session)
 to initialize the connection. Use `read` to get the session ID, revision, and
-object IDs. Preview a prop move, commit it, then export the committed revision.
+bounded scene counts. Use `read_objects` to page or filter stable object IDs,
+and `read_delta` to synchronize committed changes by revision. Preview a prop
+move, commit it, then export the committed revision.
 Pass the returned run ID to `validate` to recheck the files on disk.
 The disposable session discards its project and exports at EOF.
 
 Run `bash tests/Mcp/run.sh` for the end-to-end replay. The
 [Native export at revision 1](docs/evidence/mcp-export.json) passed G1.
 The server reparsed the staged SCO and checked its structure and hash.
-The edit marked the AI mesh stale. G2 through G5 remain unverified.
+The edit marked the AI mesh stale. The MCP export report leaves G2 through G5
+NOT VERIFIED; the separate live G2 result is recorded under
+[staged Battle load](docs/design/staged-battle-load.md#live-g2-result). A
+separate staged-export live run with an observer-reviewed both-team spawn
+record established [G3](docs/evidence/g3-battle-and-both-teams.json); G4 and
+G5 remain unverified.
+
+## Open the map in the Godot GUI prototype
+
+![Godot map GUI prototype showing the real Native scene](docs/evidence/godot-map-gui.png)
+
+Run the visible Godot map interface on a fresh private project:
+
+```bash
+bash tools/godot-map/run.sh
+```
+
+`--source /path/to/scene.sco` selects another SCO; `--sdk` and `--godot`
+override the cached toolchains. The prototype loads all 624 real Native
+objects through bounded MCP pages, colors Props, Plants and Entries, and
+supports left-click selection, right-drag orbit, wheel zoom, `F` focus,
+`Home` overview, offset moves with preview-to-commit, undo and validated
+staged export. The 3D view also renders the SCO terrain heightfield through
+bounded, revision-aware MCP terrain pages, and shows an explicit diagnostic
+when a scene has no compatible terrain section. Prop and Plant objects resolve
+read-only module BRF meshes and DDS diffuse textures through bounded MCP
+`resources`/`mesh` reads; unresolved objects render magenta diagnostic
+placeholders instead of fabricated model geometry. See the
+[GUI design record](docs/design/godot-map-gui.md) and
+[JSON evidence](docs/evidence/godot-map-gui.json) (including the
+[missing-resource placeholder capture](docs/evidence/godot-map-gui-missing-resource.png)).
+The terrain cell mapping and BRF rotation convention are documented prototype
+derivations, normal maps/shader effects/animation are not yet projected, and
+the GUI grants no G3-G5 credit.
+
+```bash
+bash tools/godot-map/run.sh --accept --source /path/to/scn_multi_scene_1.sco
+```
+
+For a guided human acceptance, run the wizard:
+
+```bash
+bash tools/godot-map/manual-test-wizard.sh
+```
+
+It opens a fresh Godot window and walks through the visual overview, Prop
+selection and camera controls, a real `Y +5` preview-to-commit, Undo, validated
+staged Export and the rejected Plant move error path. At each stage it confirms
+what you see and independently reads MapCore state through a fresh MCP session.
+The final report is written to `.temp/godot-map/manual-acceptance-<timestamp>.json`.
+
+## THROWAWAY headless MVP prototype
+
+With Python 3, Bubblewrap, the cached .NET 8.0.428 SDK, and an existing SCO,
+start the line-oriented CLI with:
+
+```bash
+bash tools/mvp-prototype/run.sh --source /path/to/scn_multi_scene_1.sco
+```
+
+Use `--sdk /path/to/sdk` to select the pinned SDK explicitly; otherwise the
+usual cache is used. `GMBT_SCENE` can supply the normal-mode source default.
+Commands are `summary`, `props [limit]`, `next`, `offset N`,
+`move PAGE_NUMBER DX DY DZ`, `commit`, `undo`, `export`, `help`, and `quit`.
+A move previews an absolute candidate derived from the relative offset; only
+`commit` publishes it. Export validates the committed revision immediately.
+
+Each run creates a new random project under `.temp/mvp-prototype/projects/`.
+The source is read-only and staged SCOs plus `validation.json` stay there for
+inspection. The CLI cannot select a game or MOD destination. For noninteractive
+acceptance with explicit inputs, run:
+
+```bash
+bash tools/mvp-prototype/run.sh --accept --sdk /path/to/sdk --source /path/to/scn_multi_scene_1.sco
+```
+
+This is a **THROWAWAY MVP**, headless only, not production UI or an installer.
+It launches neither Godot nor Warband. G2 and G3 are **NOT VERIFIED**.
 
 ## Check Battle spawn reviews offline
 
@@ -96,7 +184,9 @@ captures and needs no game installation.
 python3 -B -m unittest discover -s tools/compatibility -p test_wine_no_steam.py -v
 ```
 
-For an existing capture, follow the [observer review instructions](docs/design/wine-no-steam-probe.md#replay-a-reviewed-capture).
+For an existing capture, generate labeled review aids with
+`python3 -B tools/compatibility/spawn_contact_sheet.py "$run"` and follow the
+[observer review instructions](docs/design/wine-no-steam-probe.md#replay-a-reviewed-capture).
 Ordinary replay omits `reviewed_spawns`. Strict replay requires the expected
 game process, no recorded launch error, and two independent observations.
 It checks the recorded actions against the captured plan through the last
@@ -107,6 +197,18 @@ If either observation fails, the command exits with an error and writes no
 partial report. The observer still has to identify both teams in the world.
 Synthetic replay leaves G1 through G5 unverified.
 
+## Repository checks
+
+Run the fast local gate before committing (also wired as the repository
+pre-commit hook via `git config core.hooksPath .githooks`):
+
+```bash
+bash tools/check.sh --fast
+```
+
+Use `--native` to add MapCore/MCP replays and `--godot` to add the full Godot
+GUI acceptance. The GitHub Actions workflow runs the fast gate.
+
 ## Engineering setup
 
 Matt Pocock's engineering skill conventions are configured in
@@ -114,3 +216,5 @@ Matt Pocock's engineering skill conventions are configured in
 single domain context.
 
 Created in [T3 Code](https://t3.codes).
+
+> AI生成

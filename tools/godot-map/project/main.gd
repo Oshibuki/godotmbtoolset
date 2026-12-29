@@ -1,0 +1,2188 @@
+extends Control
+
+# Projection prototype for the real MapCore Native scene. MapCore (reached through the
+# MCP stdio server) is the only canonical state; this UI is a derived, disposable view.
+# Native X,Y -> Godot X,Z (ground); Native Z / SCO elevation -> Godot Y (height).
+# The SCO terrain heightfield and BRF models/textures are loaded through bounded MCP
+# terrain/resources/mesh contracts; no SCO or BRF bytes are parsed here.
+
+const NATIVE_SCALE := 0.1
+# Prototype terrain cell-to-native mapping derived from scn_multi_scene_1:
+# terrain-code step 3, active 79x78 bbox, and AI/object height correlation.
+# It is documented evidence, not an engine-verified production mapping.
+const TERRAIN_CELL_NATIVE_STEP := 3.0
+const TERRAIN_BASE_COLOR := Color("#5d6b55")
+const TERRAIN_FALLBACK_COLOR := Color("#9a8f7a")
+const TERRAIN_PALETTE := {
+	"gray_stone": Color("#8d9499"),
+	"brown_stone": Color("#8a6a4f"),
+	"turf": Color("#4f8a4a"),
+	"steppe": Color("#b2a46a"),
+	"snow": Color("#e6edf5"),
+	"earth": Color("#7a5c3e"),
+	"desert": Color("#cbb37e"),
+	"forest": Color("#2f6136"),
+	"pebbles": Color("#9c9388"),
+	"village": Color("#9a7b5a"),
+	"path": Color("#c9b089"),
+}
+const PROP_BOX := Vector3(0.56, 1.05, 0.56)
+const PLANT_BOX := Vector3(0.42, 0.36, 0.42)
+const ENTRY_HEIGHT := 1.65
+const PROP_COLOR := Color("#f2994a")
+const PLANT_COLOR := Color("#55c97a")
+const ENTRY_COLOR := Color("#37d7e6")
+const PLACEHOLDER_COLOR := Color("#d95bff")
+const C_BG := Color("#09111a")
+const C_PANEL := Color("#101b29")
+const C_PANEL_2 := Color("#0b1521")
+const C_BORDER := Color("#22364b")
+const C_TEXT := Color("#e8eef5")
+const C_MUTED := Color("#8fa4bb")
+const C_ACCENT := Color("#4da3ff")
+const C_ORANGE := Color("#ffb366")
+const C_GREEN := Color("#5fd68a")
+const C_RED := Color("#ff7b72")
+const C_CYAN := Color("#37d7e6")
+
+var project_path := ""
+var mcp_dll := ""
+var sdk_path := ""
+var backend_path := ""
+var python_bin := "python3"
+var snapshot_path := ""
+var source_path := ""
+var capture_path := ""
+var auto_select_kind := ""
+var auto_select_diagnostic := ""
+
+var snapshot: Dictionary = {}
+var objects: Array = []
+var object_nodes: Dictionary = {}
+var object_kinds: Dictionary = {}
+var selected_id := ""
+var selected_object: Dictionary = {}
+var last_export: Dictionary = {}
+
+var revision := 0
+var content_hash := ""
+var object_count := 0
+var kind_counts: Dictionary = {}
+var validation: Dictionary = {}
+var source_name := ""
+var source_sha := ""
+
+var terrain_data: Dictionary = {}
+var terrain_available := false
+var terrain_status := "unknown"
+var terrain_diagnostic := ""
+var terrain_width := 0
+var terrain_height := 0
+var terrain_layers: Array = []
+var terrain_elevation: Dictionary = {}
+var terrain_cells: Array = []
+var terrain_material_layers: Array = []
+var terrain_painted_materials: Array = []
+var terrain_palette: Dictionary = {}
+var terrain_vertex_count := 0
+var terrain_triangle_count := 0
+var terrain_min_elevation := 0.0
+var terrain_max_elevation := 0.0
+var terrain_mesh_bounds_min := Vector3.ZERO
+var terrain_mesh_bounds_max := Vector3.ZERO
+
+var viewport_wrap: SubViewportContainer
+var subviewport: SubViewport
+var world_root: Node3D
+var terrain_root: Node3D
+var terrain_mesh_instance: MeshInstance3D
+var terrain_mesh_present := false
+var object_root: Node3D
+var ground_node: MeshInstance3D
+var grid_node: MeshInstance3D
+var axes_root: Node3D
+var camera: Camera3D
+var selection_ring: MeshInstance3D
+
+var overview_min := Vector3(-5, -0.5, -5)
+var overview_max := Vector3(5, 3, 5)
+var overview_center := Vector3.ZERO
+var ground_y := -1.0
+var orbit_center := Vector3.ZERO
+var orbit_yaw := 0.72
+var orbit_pitch := 0.62
+var orbit_distance := 24.0
+var orbiting := false
+var last_mouse := Vector2.ZERO
+
+var kind_meshes: Dictionary = {}
+var kind_materials: Dictionary = {}
+var placeholder_material: StandardMaterial3D
+var highlight_material: StandardMaterial3D
+
+var models: Dictionary = {}
+var model_group_meshes: Dictionary = {}
+var model_submesh_count := 0
+var model_triangle_count := 0
+var model_texture_count := 0
+var texture_applied_surface_count := 0
+var texture_load_failures := 0
+var texture_material_cache: Dictionary = {}
+var resource_module_status := "unknown"
+var resource_module_diagnostic_code := ""
+var resource_module_diagnostic := ""
+var resource_module_files_scanned := 0
+var resource_module_files_skipped := 0
+var resource_mesh_group_count := 0
+var resource_material_count := 0
+var resource_resolved_count := 0
+var resource_unresolved_count := 0
+var resource_placeholder_count := 0
+var resource_real_node_count := 0
+var resource_diagnostics: Dictionary = {}
+var resource_resolved_kinds: Dictionary = {}
+var resource_placeholder_kinds: Dictionary = {}
+var resource_sample_unresolved: Array = []
+var resource_sample_resolved: Array = []
+var object_base_transforms: Dictionary = {}
+
+var rev_chip: Label
+var objects_chip: Label
+var ai_chip: Label
+var source_label: Label
+var objects_label: Label
+var terrain_label: Label
+var terrain_legend_label: Label
+var resource_label: Label
+var revision_label: Label
+var hash_label: Label
+var validation_label: Label
+var sel_title: Label
+var sel_id_label: Label
+var sel_resource_label: Label
+var sel_x_value: Label
+var sel_y_value: Label
+var sel_z_value: Label
+var status_label: Label
+var export_label: Label
+var spin_x: SpinBox
+var spin_y: SpinBox
+var spin_z: SpinBox
+
+
+func _ready() -> void:
+	_parse_args()
+	get_window().title = "Native Warband Map - Godot Projection Prototype"
+	_build_ui()
+	_build_world_scene()
+
+	var loaded := _load_snapshot_file()
+	if loaded:
+		_apply_snapshot(snapshot, true)
+	else:
+		_set_status("ERROR [snapshot_unavailable]: Could not load a real backend snapshot.", C_RED)
+
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	if loaded:
+		_overview()
+		if auto_select_kind != "":
+			_auto_select_kind(auto_select_kind)
+		if auto_select_diagnostic != "":
+			_auto_select_diagnostic(auto_select_diagnostic)
+
+	if capture_path != "":
+		if not loaded:
+			print("GODOT_CAPTURE_FAILED=snapshot_unavailable")
+			get_tree().quit(1)
+			return
+		await _capture_and_quit(capture_path)
+		return
+
+	if loaded:
+		viewport_wrap.grab_focus()
+
+
+func _parse_args() -> void:
+	var args := OS.get_cmdline_user_args()
+	var i := 0
+	while i < args.size():
+		var key := str(args[i])
+		if key.begins_with("--") and i + 1 < args.size():
+			var value := str(args[i + 1])
+			match key:
+				"--project":
+					project_path = value
+				"--mcp-dll":
+					mcp_dll = value
+				"--sdk":
+					sdk_path = value
+				"--backend":
+					backend_path = value
+				"--python":
+					python_bin = value
+				"--snapshot":
+					snapshot_path = value
+				"--source":
+					source_path = value
+				"--capture":
+					capture_path = value
+				"--auto-select-kind":
+					auto_select_kind = value
+				"--auto-select-diagnostic":
+					auto_select_diagnostic = value
+			i += 2
+		else:
+			i += 1
+	if backend_path == "":
+		backend_path = ProjectSettings.globalize_path("res://").path_join("../backend.py").simplify_path()
+	if python_bin == "":
+		python_bin = "python3"
+
+
+# ---------------------------------------------------------------------------
+# UI styling helpers
+
+func _style(bg: Color, border: Color, radius: int = 8, margin: int = 12) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = bg
+	box.border_color = border
+	box.border_width_left = 1
+	box.border_width_right = 1
+	box.border_width_top = 1
+	box.border_width_bottom = 1
+	box.corner_radius_top_left = radius
+	box.corner_radius_top_right = radius
+	box.corner_radius_bottom_left = radius
+	box.corner_radius_bottom_right = radius
+	box.content_margin_left = margin
+	box.content_margin_right = margin
+	box.content_margin_top = margin
+	box.content_margin_bottom = margin
+	return box
+
+
+func _panel(bg: Color = C_PANEL, border: Color = C_BORDER, radius: int = 8, margin: int = 12) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _style(bg, border, radius, margin))
+	return panel
+
+
+func _label(text: String, font_size: int = 13, color: Color = C_TEXT) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	return label
+
+
+func _wrap_label(text: String, font_size: int = 12, color: Color = C_TEXT, arbitrary: bool = false) -> Label:
+	var label := _label(text, font_size, color)
+	label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY if arbitrary else TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return label
+
+
+func _button(text: String, bg: Color, hover: Color, fg: Color = C_TEXT, border: Color = C_BORDER) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(0, 32)
+	button.add_theme_font_size_override("font_size", 13)
+	button.add_theme_stylebox_override("normal", _style(bg, border, 6, 8))
+	button.add_theme_stylebox_override("hover", _style(hover, border.lightened(0.15), 6, 8))
+	button.add_theme_stylebox_override("pressed", _style(bg.darkened(0.2), border, 6, 8))
+	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	button.add_theme_color_override("font_color", fg)
+	button.add_theme_color_override("font_hover_color", fg)
+	button.add_theme_color_override("font_pressed_color", fg)
+	button.add_theme_color_override("font_focus_color", fg)
+	return button
+
+
+func _add_chip(parent: Control, text: String, color: Color) -> Label:
+	var chip := _panel(C_PANEL_2, color.darkened(0.45), 6, 8)
+	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var label := _label(text, 11, color)
+	chip.add_child(label)
+	parent.add_child(chip)
+	return label
+
+
+func _section_header(text: String, accent: Color = C_ACCENT) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 7)
+	var bar := ColorRect.new()
+	bar.color = accent
+	bar.custom_minimum_size = Vector2(3, 13)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(bar)
+	row.add_child(_label(text, 11, C_MUTED))
+	return row
+
+
+func _ignore_mouse_recursive(node: Node) -> void:
+	if node is Control:
+		(node as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for child in node.get_children():
+		_ignore_mouse_recursive(child)
+
+
+func _bool_text(value: Variant) -> String:
+	return "true" if bool(value) else "false"
+
+
+func _kind_color(kind: String) -> Color:
+	match kind:
+		"Prop":
+			return PROP_COLOR
+		"Plant":
+			return PLANT_COLOR
+		"Entry":
+			return ENTRY_COLOR
+	return C_TEXT
+
+
+func _short_hash() -> String:
+	if content_hash.length() <= 16:
+		return content_hash
+	return content_hash.substr(0, 16) + "..."
+
+
+# ---------------------------------------------------------------------------
+# UI construction
+
+func _build_ui() -> void:
+	var background := ColorRect.new()
+	background.color = C_BG
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(background)
+
+	var outer := MarginContainer.new()
+	outer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	outer.add_theme_constant_override("margin_left", 10)
+	outer.add_theme_constant_override("margin_right", 10)
+	outer.add_theme_constant_override("margin_top", 10)
+	outer.add_theme_constant_override("margin_bottom", 10)
+	add_child(outer)
+
+	var root_col := VBoxContainer.new()
+	root_col.add_theme_constant_override("separation", 10)
+	outer.add_child(root_col)
+
+	_build_top_bar(root_col)
+
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 12)
+	root_col.add_child(body)
+
+	_build_viewport(body)
+	_build_side_panel(body)
+
+
+func _build_top_bar(parent: VBoxContainer) -> void:
+	var top := _panel(C_PANEL, C_BORDER, 10, 12)
+	top.custom_minimum_size = Vector2(0, 80)
+	parent.add_child(top)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	top.add_child(row)
+
+	var titles := VBoxContainer.new()
+	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	titles.alignment = BoxContainer.ALIGNMENT_CENTER
+	titles.add_theme_constant_override("separation", 3)
+	row.add_child(titles)
+	titles.add_child(_label("NATIVE WARBAND SCENE  |  GODOT MAP PROTOTYPE", 22, C_TEXT))
+	titles.add_child(_label("Projection prototype  |  MapCore via MCP  |  G2 PASS (separate) / G3-G5 NOT VERIFIED", 12, C_ORANGE))
+
+	var chips := HBoxContainer.new()
+	chips.alignment = BoxContainer.ALIGNMENT_CENTER
+	chips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	chips.add_theme_constant_override("separation", 8)
+	row.add_child(chips)
+	rev_chip = _add_chip(chips, "REV 0", C_ACCENT)
+	objects_chip = _add_chip(chips, "0 OBJECTS", C_TEXT)
+	ai_chip = _add_chip(chips, "AI FRESH", C_GREEN)
+
+
+func _build_viewport(body: HBoxContainer) -> void:
+	var view_panel := _panel(Color("#09111a"), C_BORDER, 10, 2)
+	view_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	view_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(view_panel)
+
+	var stack := Control.new()
+	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stack.clip_contents = true
+	view_panel.add_child(stack)
+
+	viewport_wrap = SubViewportContainer.new()
+	viewport_wrap.stretch = true
+	viewport_wrap.focus_mode = Control.FOCUS_ALL
+	viewport_wrap.mouse_filter = Control.MOUSE_FILTER_STOP
+	stack.add_child(viewport_wrap)
+	viewport_wrap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	viewport_wrap.gui_input.connect(_on_viewport_gui_input)
+
+	subviewport = SubViewport.new()
+	subviewport.own_world_3d = true
+	subviewport.transparent_bg = false
+	subviewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	viewport_wrap.add_child(subviewport)
+
+	# Bottom-left legend/help is a mouse-transparent overlay; 2D UI never forwards its
+	# clicks to the SubViewportContainer beneath it.
+	var overlay := VBoxContainer.new()
+	stack.add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.offset_left = 12
+	overlay.offset_right = -12
+	overlay.offset_top = 12
+	overlay.offset_bottom = -12
+	overlay.alignment = BoxContainer.ALIGNMENT_END
+
+	var legend := _panel(Color(0.035, 0.06, 0.09, 0.86), Color(0.30, 0.43, 0.57, 0.8), 8, 10)
+	legend.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	overlay.add_child(legend)
+
+	var legend_col := VBoxContainer.new()
+	legend_col.add_theme_constant_override("separation", 5)
+	legend.add_child(legend_col)
+
+	var kind_row := HBoxContainer.new()
+	kind_row.add_theme_constant_override("separation", 16)
+	legend_col.add_child(kind_row)
+	_add_legend_item(kind_row, PROP_COLOR, "BRF models (real meshes/textures)")
+	_add_legend_item(kind_row, PLACEHOLDER_COLOR, "Unresolved placeholder")
+	_add_legend_item(kind_row, ENTRY_COLOR, "Entry beacon (no mesh)")
+
+	legend_col.add_child(_label(
+		"Native X,Y -> ground axes  |  Native Z -> height (0.1 world units per native unit)  |  SCO terrain + BRF model projection",
+		11, C_MUTED))
+	terrain_legend_label = _wrap_label("Terrain: waiting for bounded MCP terrain read...", 11, C_MUTED)
+	legend_col.add_child(terrain_legend_label)
+	legend_col.add_child(_label(
+		"Left-click select  |  Right-drag orbit  |  Wheel zoom  |  F focus selected  |  Home overview",
+		11, C_TEXT))
+	_ignore_mouse_recursive(overlay)
+
+
+func _add_legend_item(parent: HBoxContainer, color: Color, text: String) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var swatch := ColorRect.new()
+	swatch.color = color
+	swatch.custom_minimum_size = Vector2(11, 11)
+	swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(swatch)
+	row.add_child(_label(text, 11, C_TEXT))
+	parent.add_child(row)
+
+
+func _build_side_panel(body: HBoxContainer) -> void:
+	var side := _panel(C_PANEL, C_BORDER, 10, 0)
+	side.custom_minimum_size = Vector2(408, 0)
+	side.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(side)
+
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	side.add_child(scroll)
+
+	var margin := MarginContainer.new()
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	scroll.add_child(margin)
+
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 9)
+	margin.add_child(col)
+
+	_build_banner(col)
+	_build_scene_section(col)
+	_build_selection_section(col)
+	_build_edit_section(col)
+	_build_status_section(col)
+
+
+func _build_banner(parent: VBoxContainer) -> void:
+	var banner := _panel(Color("#22180f"), Color("#8a5a2b"), 7, 9)
+	banner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(banner)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 3)
+	banner.add_child(col)
+
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	col.add_child(head)
+	head.add_child(_label("PROJECTION PROTOTYPE", 11, C_ORANGE))
+	head.add_child(_label("|  not a production adapter", 11, Color("#c9a27d")))
+	col.add_child(_wrap_label(
+		"Native X,Y = ground axes; Z = height. SCO terrain heightfield and real BRF meshes/textures are projected from bounded MCP reads; unresolved resources use explicit diagnostic placeholders.",
+		11, Color("#ddcfc0")))
+
+
+func _build_scene_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("SCENE STATE  (MapCore via MCP)", C_ACCENT))
+	var grid := VBoxContainer.new()
+	grid.add_theme_constant_override("separation", 2)
+	parent.add_child(grid)
+
+	source_label = _info_row(grid, "SOURCE", "--")
+	objects_label = _info_row(grid, "OBJECTS", "--")
+	terrain_label = _info_row(grid, "TERRAIN", "--")
+	resource_label = _info_row(grid, "RESOURCES", "--")
+	revision_label = _info_row(grid, "REVISION", "--")
+	hash_label = _info_row(grid, "CONTENT HASH", "--")
+	validation_label = _info_row(grid, "VALIDATION", "--")
+
+
+func _info_row(parent: VBoxContainer, caption: String, value: String) -> Label:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	parent.add_child(row)
+	var key := _label(caption, 11, C_MUTED)
+	key.custom_minimum_size = Vector2(86, 0)
+	row.add_child(key)
+	var val := _wrap_label(value, 12, C_TEXT)
+	val.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(val)
+	return val
+
+
+func _build_selection_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("SELECTION", C_CYAN))
+	var card := _panel(C_PANEL_2, Color("#2a425a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 5)
+	card.add_child(col)
+
+	sel_title = _label("No object selected", 13, C_MUTED)
+	col.add_child(sel_title)
+	sel_id_label = _wrap_label("Left-click a marker in the 3D view.", 11, C_MUTED, true)
+	col.add_child(sel_id_label)
+	sel_resource_label = _wrap_label("Resource: --", 11, C_MUTED, true)
+	col.add_child(sel_resource_label)
+
+	var xyz := HBoxContainer.new()
+	xyz.add_theme_constant_override("separation", 8)
+	col.add_child(xyz)
+	sel_x_value = _coord_cell(xyz, "Native X")
+	sel_y_value = _coord_cell(xyz, "Native Y")
+	sel_z_value = _coord_cell(xyz, "Native Z")
+
+	var hint := HBoxContainer.new()
+	hint.add_theme_constant_override("separation", 8)
+	parent.add_child(hint)
+	var help := _wrap_label("LMB pick | RMB orbit | wheel zoom | F focus | Home overview", 11, C_MUTED)
+	help.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hint.add_child(help)
+
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 8)
+	parent.add_child(buttons)
+	var focus_button := _button("Focus Selected (F)", Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
+	focus_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	focus_button.pressed.connect(_on_focus_pressed)
+	buttons.add_child(focus_button)
+	var overview_button := _button("Overview (Home)", Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
+	overview_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	overview_button.pressed.connect(_on_overview_pressed)
+	buttons.add_child(overview_button)
+
+
+func _coord_cell(parent: HBoxContainer, caption: String) -> Label:
+	var cell := VBoxContainer.new()
+	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cell.add_theme_constant_override("separation", 1)
+	parent.add_child(cell)
+	cell.add_child(_label(caption, 10, C_MUTED))
+	var value := _label("--", 13, C_TEXT)
+	cell.add_child(value)
+	return value
+
+
+func _build_edit_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("EDIT  (real preview -> commit via MCP)", C_ORANGE))
+
+	var offsets := HBoxContainer.new()
+	offsets.add_theme_constant_override("separation", 8)
+	parent.add_child(offsets)
+	spin_x = _offset_cell(offsets, "dX (native X)")
+	spin_y = _offset_cell(offsets, "dY (native Y)")
+	spin_z = _offset_cell(offsets, "dZ (native Z height)")
+
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 8)
+	parent.add_child(actions)
+	var commit_button := _button("Commit Move", Color("#1769aa"), Color("#227fd0"), Color.WHITE, Color("#3b91d8"))
+	commit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	commit_button.pressed.connect(_on_commit_pressed)
+	actions.add_child(commit_button)
+	var undo_button := _button("Undo", Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
+	undo_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	undo_button.pressed.connect(_on_undo_pressed)
+	actions.add_child(undo_button)
+	var export_button := _button("Export", Color("#1f6b45"), Color("#288c59"), Color.WHITE, Color("#3aa870"))
+	export_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	export_button.pressed.connect(_on_export_pressed)
+	actions.add_child(export_button)
+
+	var quick := HBoxContainer.new()
+	quick.add_theme_constant_override("separation", 8)
+	parent.add_child(quick)
+	var quick_caption := _label("Quick Y move:", 11, C_MUTED)
+	quick_caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	quick.add_child(quick_caption)
+	var plus_y := _button("Y +5", Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
+	plus_y.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	plus_y.pressed.connect(_on_plus_y_pressed)
+	quick.add_child(plus_y)
+	var minus_y := _button("Y -5", Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
+	minus_y.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	minus_y.pressed.connect(_on_minus_y_pressed)
+	quick.add_child(minus_y)
+
+
+func _offset_cell(parent: HBoxContainer, caption: String) -> SpinBox:
+	var cell := VBoxContainer.new()
+	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cell.add_theme_constant_override("separation", 2)
+	parent.add_child(cell)
+	cell.add_child(_label(caption, 10, C_MUTED))
+	var spin := SpinBox.new()
+	spin.min_value = -10000.0
+	spin.max_value = 10000.0
+	spin.step = 0.5
+	spin.value = 0.0
+	spin.allow_greater = true
+	spin.allow_lesser = true
+	spin.custom_minimum_size = Vector2(0, 32)
+	spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var line := spin.get_line_edit()
+	line.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	line.add_theme_font_size_override("font_size", 13)
+	line.add_theme_stylebox_override("normal", _style(Color("#0a131e"), Color("#2b425a"), 6, 8))
+	line.add_theme_stylebox_override("focus", _style(Color("#0a131e"), C_ACCENT, 6, 8))
+	line.add_theme_color_override("font_color", C_TEXT)
+	line.add_theme_color_override("font_selected_color", Color.WHITE)
+	cell.add_child(spin)
+	return spin
+
+
+func _build_status_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("BACKEND STATUS  /  STAGED EXPORT", C_GREEN))
+	var card := _panel(Color("#0b1622"), Color("#28443a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	status_label = _wrap_label("Connecting to backend...", 12, C_MUTED, true)
+	card.add_child(status_label)
+
+	export_label = _wrap_label(
+		"No staged export yet. Export validates and stages only inside the private project directory.",
+		11, C_MUTED, true)
+	parent.add_child(export_label)
+
+
+# ---------------------------------------------------------------------------
+# Snapshot ingestion
+
+func _load_snapshot_file() -> bool:
+	if snapshot_path == "":
+		return false
+	var text := FileAccess.get_file_as_string(snapshot_path)
+	if text.strip_edges() == "":
+		return false
+	var parsed: Variant = JSON.parse_string(text)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return false
+	var data: Dictionary = parsed
+	if data.get("ok", true) == false:
+		return false
+	if data.has("snapshot") and typeof(data["snapshot"]) == TYPE_DICTIONARY:
+		data = data["snapshot"]
+	if not data.has("objects") or not data.has("revision"):
+		return false
+	snapshot = data
+	if project_path == "":
+		project_path = str(data.get("project", ""))
+	return true
+
+
+func _find_object(object_id: String) -> Dictionary:
+	for item in objects:
+		if str(item.get("id", "")) == object_id:
+			return item
+	return {}
+
+
+func _apply_snapshot(snap: Dictionary, reset_view: bool) -> void:
+	snapshot = snap
+	objects = snap.get("objects", [])
+	revision = int(snap.get("revision", 0))
+	content_hash = str(snap.get("content_hash", ""))
+	object_count = int(snap.get("object_count", objects.size()))
+	kind_counts = snap.get("kind_counts", {})
+	validation = snap.get("validation", {})
+	var source: Variant = snap.get("source", {})
+	if typeof(source) == TYPE_DICTIONARY:
+		var source_dict: Dictionary = source
+		source_name = str(source_dict.get("name", ""))
+		source_sha = str(source_dict.get("sha256", ""))
+
+	if selected_id != "":
+		selected_object = _find_object(selected_id)
+		if selected_object.is_empty():
+			selected_id = ""
+	else:
+		selected_object = {}
+
+	_apply_terrain(snap)
+	_refresh_terrain()
+	_apply_resources(snap)
+	_refresh_static_geometry()
+	_rebuild_objects()
+	_update_highlight()
+	_refresh_project_info()
+	_refresh_selection_panel()
+	_refresh_export_label()
+
+	if reset_view:
+		orbit_yaw = 0.72
+		orbit_pitch = 0.62
+		orbit_center = overview_center
+		orbit_distance = _fit_distance(orbit_center, orbit_yaw, orbit_pitch)
+		_update_camera()
+
+	var terrain_note := terrain_status
+	if terrain_available:
+		terrain_note = "terrain %dx%d (%d vertices, %d pages)" % [
+			terrain_width, terrain_height, terrain_vertex_count, _terrain_page_count()]
+	else:
+		terrain_note = "terrain %s: %s" % [terrain_status, terrain_diagnostic]
+	var resource_note := "BRF unresolved (module_status=%s)" % resource_module_status
+	if resource_module_status == "available":
+		resource_note = "BRF %d resolved / %d placeholders (%d texture load failures)" % [
+			resource_resolved_count, resource_placeholder_count, texture_load_failures]
+	_set_status(
+		"Ready | loaded %d objects via MCP in %d bounded pages | %s | %s." % [
+			object_count, _page_count(), terrain_note, resource_note],
+		C_GREEN if terrain_available and resource_module_status == "available" and texture_load_failures == 0 and resource_unresolved_count == 0 else C_ORANGE)
+
+
+func _page_count() -> int:
+	var paging: Variant = snapshot.get("pagination", {})
+	if typeof(paging) == TYPE_DICTIONARY:
+		var pages: Variant = paging.get("pages", [])
+		if typeof(pages) == TYPE_ARRAY:
+			return pages.size()
+	return 0
+
+
+func _refresh_project_info() -> void:
+	var props := int(kind_counts.get("Prop", 0))
+	var plants := int(kind_counts.get("Plant", 0))
+	var entries := int(kind_counts.get("Entry", 0))
+	source_label.text = source_name if source_name != "" else "unknown"
+	objects_label.text = "%d  (Prop %d / Plant %d / Entry %d)" % [object_count, props, plants, entries]
+	revision_label.text = "%d  |  stable IDs: %d" % [revision, objects.size()]
+	hash_label.text = _short_hash()
+	hash_label.tooltip_text = content_hash
+	var can_export := bool(validation.get("can_export", false))
+	var stale := bool(validation.get("ai_mesh_stale", false))
+	var unknown := bool(validation.get("unknown_bytes_at_risk", false))
+	validation_label.text = "can_export=%s | ai_mesh_stale=%s" % [_bool_text(can_export), _bool_text(stale)]
+	validation_label.tooltip_text = "unknown_bytes_at_risk=%s" % _bool_text(unknown)
+	var color := C_GREEN
+	if not can_export:
+		color = C_RED
+	elif stale:
+		color = C_ORANGE
+	validation_label.add_theme_color_override("font_color", color)
+
+	_refresh_resource_label()
+	rev_chip.text = "REV %d" % revision
+	objects_chip.text = "%d OBJECTS" % object_count
+	ai_chip.text = "AI STALE" if stale else "AI FRESH"
+	ai_chip.add_theme_color_override("font_color", C_ORANGE if stale else C_GREEN)
+
+
+func _refresh_selection_panel() -> void:
+	if selected_object.is_empty():
+		sel_title.text = "No object selected"
+		sel_title.add_theme_color_override("font_color", C_MUTED)
+		sel_id_label.text = "Left-click a marker in the 3D view."
+		sel_id_label.add_theme_color_override("font_color", C_MUTED)
+		sel_resource_label.text = "Resource: --"
+		sel_resource_label.add_theme_color_override("font_color", C_MUTED)
+		sel_x_value.text = "--"
+		sel_y_value.text = "--"
+		sel_z_value.text = "--"
+		return
+	var object_id := str(selected_object.get("id", ""))
+	var kind := str(selected_object.get("kind", ""))
+	var position: Dictionary = selected_object.get("position", {})
+	sel_title.text = "Kind: %s  |  Short ID: %s" % [kind, object_id.substr(0, 8)]
+	sel_title.add_theme_color_override("font_color", _kind_color(kind))
+	sel_id_label.text = "Full ID: %s" % object_id
+	sel_id_label.add_theme_color_override("font_color", C_MUTED)
+	var res: Variant = selected_object.get("resource", {})
+	if typeof(res) == TYPE_DICTIONARY and str((res as Dictionary).get("status", "")) == "resolved":
+		sel_resource_label.text = "BRF group: %s (%d submeshes)" % [
+			str((res as Dictionary).get("mesh_group", "")),
+			int((res as Dictionary).get("submesh_count", 0))]
+		sel_resource_label.add_theme_color_override("font_color", C_GREEN)
+	else:
+		var code := "unresolved"
+		var message := "No BRF mesh resolved."
+		if typeof(res) == TYPE_DICTIONARY:
+			code = str((res as Dictionary).get("diagnostic_code", "unresolved"))
+			message = str((res as Dictionary).get("diagnostic", "No BRF mesh resolved."))
+		sel_resource_label.text = "PLACEHOLDER [%s]: %s" % [code, message]
+		sel_resource_label.add_theme_color_override("font_color", C_ORANGE)
+	sel_x_value.text = "%.4f" % float(position.get("x", 0.0))
+	sel_y_value.text = "%.4f" % float(position.get("y", 0.0))
+	sel_z_value.text = "%.4f" % float(position.get("z", 0.0))
+
+
+func _refresh_export_label() -> void:
+	if last_export.is_empty():
+		export_label.text = "No staged export yet. Export validates and stages only inside the private project directory."
+		export_label.add_theme_color_override("font_color", C_MUTED)
+		return
+	var export_rev := int(last_export.get("revision", -1))
+	var staged_path := str(last_export.get("staged_path", ""))
+	var validated := bool(last_export.get("validated", false))
+	if export_rev == revision:
+		export_label.text = "STAGED SCO (revision %d, validated=%s):\n%s\nG1 PASS (fixed Native sample) | G2-G5 NOT VERIFIED" % [
+			export_rev, _bool_text(validated), staged_path]
+		export_label.add_theme_color_override("font_color", C_GREEN)
+	else:
+		export_label.text = "STAGED SCO (revision %d) is STALE for current revision %d:\n%s\nValidated=%s for revision %d | G1 PASS (fixed Native sample) | G2-G5 NOT VERIFIED" % [
+			export_rev, revision, staged_path, _bool_text(validated), export_rev]
+		export_label.add_theme_color_override("font_color", C_ORANGE)
+
+
+func _set_status(text: String, color: Color) -> void:
+	status_label.text = text
+	status_label.add_theme_color_override("font_color", color)
+
+
+# ---------------------------------------------------------------------------
+# 3D projection
+
+func _build_world_scene() -> void:
+	world_root = Node3D.new()
+	subviewport.add_child(world_root)
+
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color("#081019")
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("#9db4cc")
+	environment.ambient_light_energy = 0.72
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.tonemap_exposure = 1.05
+	var world_environment := WorldEnvironment.new()
+	world_environment.environment = environment
+	world_root.add_child(world_environment)
+
+	var key_light := DirectionalLight3D.new()
+	key_light.rotation_degrees = Vector3(-50, -35, 0)
+	key_light.light_color = Color("#fff2df")
+	key_light.light_energy = 1.15
+	key_light.shadow_enabled = false
+	world_root.add_child(key_light)
+
+	var fill_light := DirectionalLight3D.new()
+	fill_light.rotation_degrees = Vector3(-25, 140, 0)
+	fill_light.light_color = Color("#7fb5ff")
+	fill_light.light_energy = 0.35
+	fill_light.shadow_enabled = false
+	world_root.add_child(fill_light)
+
+	camera = Camera3D.new()
+	camera.fov = 42.0
+	camera.near = 0.1
+	camera.far = 500.0
+	camera.current = true
+	world_root.add_child(camera)
+
+	_setup_object_resources()
+	_build_ground_and_grid()
+	_build_selection_ring()
+
+	terrain_root = Node3D.new()
+	world_root.add_child(terrain_root)
+
+	object_root = Node3D.new()
+	world_root.add_child(object_root)
+
+	axes_root = Node3D.new()
+	world_root.add_child(axes_root)
+
+	camera.position = overview_center + Vector3(12, 14, 12)
+	camera.look_at(overview_center, Vector3.UP)
+
+
+func _setup_object_resources() -> void:
+	var prop_mesh := BoxMesh.new()
+	prop_mesh.size = PROP_BOX
+	var plant_mesh := BoxMesh.new()
+	plant_mesh.size = PLANT_BOX
+	var entry_mesh := CylinderMesh.new()
+	entry_mesh.top_radius = 0.13
+	entry_mesh.bottom_radius = 0.23
+	entry_mesh.height = ENTRY_HEIGHT
+	entry_mesh.radial_segments = 8
+	entry_mesh.rings = 1
+	kind_meshes = {"Prop": prop_mesh, "Plant": plant_mesh, "Entry": entry_mesh}
+	kind_materials = {
+		"Prop": _kind_material(PROP_COLOR, 0.24),
+		"Plant": _kind_material(PLANT_COLOR, 0.18),
+		"Entry": _kind_material(ENTRY_COLOR, 0.95),
+	}
+
+	placeholder_material = _kind_material(PLACEHOLDER_COLOR, 0.6)
+
+	highlight_material = StandardMaterial3D.new()
+	highlight_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	highlight_material.albedo_color = Color("#ffe66d")
+	highlight_material.emission_enabled = true
+	highlight_material.emission = Color("#ffcc33")
+	highlight_material.emission_energy_multiplier = 1.5
+
+
+func _kind_material(color: Color, glow: float) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.55
+	mat.metallic = 0.0
+	mat.emission_enabled = true
+	mat.emission = color.lightened(0.1)
+	mat.emission_energy_multiplier = glow
+	return mat
+
+
+func _unshaded_material(color: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = color
+	return mat
+
+
+func _build_ground_and_grid() -> void:
+	ground_node = MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(100, 100)
+	ground_node.mesh = plane
+	ground_node.material_override = _unshaded_material(Color("#111e2b"))
+	world_root.add_child(ground_node)
+
+	grid_node = MeshInstance3D.new()
+	var grid_mat := StandardMaterial3D.new()
+	grid_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	grid_mat.vertex_color_use_as_albedo = true
+	grid_mat.albedo_color = Color.WHITE
+	grid_node.material_override = grid_mat
+	world_root.add_child(grid_node)
+
+
+func _build_selection_ring() -> void:
+	selection_ring = MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.55
+	torus.outer_radius = 0.69
+	torus.rings = 40
+	torus.ring_segments = 8
+	selection_ring.mesh = torus
+	selection_ring.material_override = _unshaded_material(Color("#ffe66d"))
+	selection_ring.visible = false
+	world_root.add_child(selection_ring)
+
+
+func _obj_base(data: Dictionary) -> Vector3:
+	var pos: Dictionary = data.get("position", {})
+	return Vector3(
+		float(pos.get("x", 0.0)) * NATIVE_SCALE,
+		float(pos.get("z", 0.0)) * NATIVE_SCALE,
+		float(pos.get("y", 0.0)) * NATIVE_SCALE)
+
+
+func _marker_height(kind: String) -> float:
+	match kind:
+		"Prop":
+			return PROP_BOX.y
+		"Plant":
+			return PLANT_BOX.y
+		"Entry":
+			return ENTRY_HEIGHT
+	return 0.5
+
+
+func _marker_center(data: Dictionary) -> Vector3:
+	var kind := str(data.get("kind", ""))
+	return _obj_base(data) + Vector3(0.0, _marker_height(kind) * 0.5, 0.0)
+
+
+
+func _apply_resources(snap: Dictionary) -> void:
+	var models_value: Variant = snap.get("models", {})
+	models = models_value if typeof(models_value) == TYPE_DICTIONARY else {}
+	var info_value: Variant = snap.get("resources", {})
+	if typeof(info_value) == TYPE_DICTIONARY:
+		var info: Dictionary = info_value
+		resource_module_status = str(info.get("module_status", "unknown"))
+		var code_value: Variant = info.get("module_diagnostic_code", null)
+		resource_module_diagnostic_code = str(code_value) if code_value != null else ""
+		var diag_value: Variant = info.get("module_diagnostic", null)
+		resource_module_diagnostic = str(diag_value) if diag_value != null else ""
+		resource_module_files_scanned = int(info.get("module_files_scanned", 0))
+		resource_module_files_skipped = int(info.get("module_files_skipped", 0))
+		resource_mesh_group_count = int(info.get("mesh_group_count", 0))
+		resource_material_count = int(info.get("material_count", 0))
+	else:
+		resource_module_status = "unavailable"
+		resource_module_diagnostic_code = "module_unavailable"
+		resource_module_diagnostic = "Snapshot has no bounded resource metadata."
+		resource_module_files_scanned = 0
+		resource_module_files_skipped = 0
+		resource_mesh_group_count = 0
+		resource_material_count = 0
+	_rebuild_model_cache()
+
+
+func _refresh_resource_label() -> void:
+	if resource_label == null:
+		return
+	if resource_module_status == "available":
+		resource_label.text = "%d resolved / %d placeholders | %d group meshes | %d triangles | %d textures" % [
+			resource_resolved_count, resource_placeholder_count,
+			model_group_meshes.size(), model_triangle_count, model_texture_count]
+		resource_label.add_theme_color_override("font_color",
+			C_GREEN if resource_unresolved_count == 0 and texture_load_failures == 0 else C_ORANGE)
+	else:
+		var diag := resource_module_diagnostic if resource_module_diagnostic != "" else "resource lookup unavailable"
+		resource_label.text = "%s: %s" % [resource_module_status, diag]
+		resource_label.add_theme_color_override("font_color", C_RED)
+
+
+func _rebuild_model_cache() -> void:
+	model_group_meshes.clear()
+	model_submesh_count = 0
+	model_triangle_count = 0
+	model_texture_count = 0
+	texture_applied_surface_count = 0
+	texture_load_failures = 0
+	var seen_textures := {}
+	for group_key in models.keys():
+		var group_value: Variant = models[group_key]
+		if typeof(group_value) != TYPE_DICTIONARY:
+			continue
+		var group_data: Dictionary = group_value
+		var submeshes_value: Variant = group_data.get("submeshes", [])
+		if typeof(submeshes_value) != TYPE_ARRAY:
+			continue
+		var array_mesh := ArrayMesh.new()
+		var surface_index := 0
+		for sub_value in submeshes_value:
+			if typeof(sub_value) != TYPE_DICTIONARY:
+				continue
+			var sub: Dictionary = sub_value
+			var arrays := _submesh_arrays(sub)
+			if arrays.is_empty():
+				continue
+			var texture_value: Variant = sub.get("texture", null)
+			if typeof(texture_value) == TYPE_DICTIONARY and str((texture_value as Dictionary).get("status", "")) == "resolved":
+				seen_textures[str((texture_value as Dictionary).get("png_path", ""))] = true
+			array_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			var material := _material_for_submesh(sub)
+			if material != null:
+				array_mesh.surface_set_material(surface_index, material)
+				if material.albedo_texture != null:
+					texture_applied_surface_count += 1
+			surface_index += 1
+			model_submesh_count += 1
+			model_triangle_count += int(sub.get("triangle_count", 0))
+		if surface_index > 0:
+			model_group_meshes[str(group_key)] = array_mesh
+	model_texture_count = seen_textures.size()
+
+
+func _submesh_arrays(sub: Dictionary) -> Array:
+	var positions_value: Variant = sub.get("positions", [])
+	var pidx_value: Variant = sub.get("vertex_position_indices", [])
+	var normals_value: Variant = sub.get("normals", [])
+	var uvs_value: Variant = sub.get("uvs", [])
+	var triangles_value: Variant = sub.get("triangles", [])
+	if typeof(positions_value) != TYPE_ARRAY or typeof(pidx_value) != TYPE_ARRAY or 			typeof(normals_value) != TYPE_ARRAY or typeof(uvs_value) != TYPE_ARRAY or 			typeof(triangles_value) != TYPE_ARRAY:
+		return []
+	var positions: Array = positions_value
+	var pidx: Array = pidx_value
+	var normals: Array = normals_value
+	var uvs: Array = uvs_value
+	var triangles: Array = triangles_value
+	var vertex_count := int(sub.get("vertex_count", 0))
+	if vertex_count <= 0 or pidx.size() < vertex_count or normals.size() < vertex_count * 3 			or uvs.size() < vertex_count * 2 or triangles.size() % 3 != 0:
+		return []
+	var vertices := PackedVector3Array()
+	vertices.resize(vertex_count)
+	var normals_out := PackedVector3Array()
+	normals_out.resize(vertex_count)
+	var uvs_out := PackedVector2Array()
+	uvs_out.resize(vertex_count)
+	for i in range(vertex_count):
+		var pi := int(pidx[i]) * 3
+		if pi < 0 or pi + 2 >= positions.size():
+			return []
+		vertices[i] = Vector3(float(positions[pi]), float(positions[pi + 2]), float(positions[pi + 1])) * NATIVE_SCALE
+		var normal := Vector3(float(normals[i * 3]), float(normals[i * 3 + 2]), float(normals[i * 3 + 1]))
+		normals_out[i] = normal.normalized() if normal.length_squared() > 1e-12 else Vector3.UP
+		uvs_out[i] = Vector2(float(uvs[i * 2]), float(uvs[i * 2 + 1]))
+	var indices := PackedInt32Array()
+	indices.resize(triangles.size())
+	for i in range(triangles.size()):
+		indices[i] = int(triangles[i])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals_out
+	arrays[Mesh.ARRAY_TEX_UV] = uvs_out
+	arrays[Mesh.ARRAY_INDEX] = indices
+	return arrays
+
+
+func _material_for_submesh(sub: Dictionary) -> StandardMaterial3D:
+	var texture_value: Variant = sub.get("texture", null)
+	if typeof(texture_value) == TYPE_DICTIONARY:
+		var texture: Dictionary = texture_value
+		if str(texture.get("status", "")) == "resolved":
+			var png_path := str(texture.get("png_path", ""))
+			if texture_material_cache.has(png_path):
+				var cached: Variant = texture_material_cache[png_path]
+				return cached if cached != null else null
+			var image := Image.new()
+			var load_error := image.load(png_path)
+			if load_error != OK:
+				texture_load_failures += 1
+				return null
+			var material := StandardMaterial3D.new()
+			material.albedo_texture = ImageTexture.create_from_image(image)
+			material.albedo_color = Color.WHITE
+			material.vertex_color_use_as_albedo = false
+			material.roughness = 0.85
+			material.metallic = 0.0
+			material.cull_mode = BaseMaterial3D.CULL_DISABLED
+			material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			material.alpha_scissor_threshold = 0.35
+			texture_material_cache[png_path] = material
+			return material
+	var fallback_key := "__fallback__" + str(sub.get("material", ""))
+	if texture_material_cache.has(fallback_key):
+		var fallback_cached: Variant = texture_material_cache[fallback_key]
+		return fallback_cached if fallback_cached != null else null
+	var fallback := StandardMaterial3D.new()
+	fallback.albedo_color = Color("#9a8f7a")
+	fallback.roughness = 0.9
+	fallback.cull_mode = BaseMaterial3D.CULL_DISABLED
+	texture_material_cache[fallback_key] = fallback
+	return fallback
+
+
+func _instance_transform(item: Dictionary) -> Transform3D:
+	var m := [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+	var rotation_value: Variant = item.get("rotation", [])
+	if typeof(rotation_value) == TYPE_ARRAY and (rotation_value as Array).size() == 9:
+		var rotation: Array = rotation_value
+		for i in range(9):
+			m[i] = float(rotation[i])
+	var sx := 1.0
+	var sy := 1.0
+	var sz := 1.0
+	var scale_value: Variant = item.get("scale", [])
+	if typeof(scale_value) == TYPE_ARRAY and (scale_value as Array).size() == 3:
+		var scale: Array = scale_value
+		sx = float(scale[0])
+		sy = float(scale[1])
+		sz = float(scale[2])
+	var basis := Basis.IDENTITY
+	basis.x = Vector3(m[0] * sx, m[6] * sx, m[3] * sx)
+	basis.y = Vector3(m[2] * sz, m[8] * sz, m[5] * sz)
+	basis.z = Vector3(m[1] * sy, m[7] * sy, m[4] * sy)
+	return Transform3D(basis, _obj_base(item))
+
+
+func _selected_resource_meta() -> Variant:
+	if selected_object.is_empty():
+		return null
+	var res_value: Variant = selected_object.get("resource", {})
+	var res: Dictionary = res_value if typeof(res_value) == TYPE_DICTIONARY else {}
+	var code_value: Variant = res.get("diagnostic_code", null)
+	var diag_value: Variant = res.get("diagnostic", null)
+	var group_value: Variant = res.get("mesh_group", null)
+	var result := {
+		"object_id": str(selected_object.get("id", "")),
+		"kind": str(selected_object.get("kind", "")),
+		"name": str(selected_object.get("name", "")),
+		"status": str(res.get("status", "unresolved")),
+		"mesh_group": str(group_value) if group_value != null else "",
+		"submesh_count": int(res.get("submesh_count", 0)),
+		"diagnostic_code": str(code_value) if code_value != null else "",
+		"diagnostic": str(diag_value) if diag_value != null else "",
+		"native_position": selected_object.get("position", {}),
+		"rotation": selected_object.get("rotation", []),
+		"scale": selected_object.get("scale", []),
+	}
+	if object_nodes.has(selected_id):
+		var node: MeshInstance3D = object_nodes[selected_id]
+		result["instance_position"] = [node.position.x, node.position.y, node.position.z]
+		result["instance_basis"] = [
+			[node.basis.x.x, node.basis.x.y, node.basis.x.z],
+			[node.basis.y.x, node.basis.y.y, node.basis.y.z],
+			[node.basis.z.x, node.basis.z.y, node.basis.z.z],
+		]
+		result["rendered_as"] = str(node.get_meta("resource_kind", "placeholder"))
+	return result
+
+
+func _apply_terrain(snap: Dictionary) -> void:
+	var raw: Variant = snap.get("terrain_data", {})
+	if typeof(raw) != TYPE_DICTIONARY or (raw as Dictionary).is_empty():
+		terrain_data = {}
+		terrain_available = false
+		terrain_status = "unavailable"
+		terrain_diagnostic = "Snapshot has no bounded terrain data."
+		terrain_width = 0
+		terrain_height = 0
+		terrain_layers = []
+		terrain_elevation = {}
+		terrain_cells = []
+		return
+	var data: Dictionary = raw
+	terrain_data = data
+	terrain_available = bool(data.get("available", false))
+	terrain_status = str(data.get("status", "available" if terrain_available else "unknown"))
+	var diag_value: Variant = data.get("diagnostic", null)
+	terrain_diagnostic = str(diag_value) if diag_value != null else ""
+	var width_value: Variant = data.get("width", null)
+	var height_value: Variant = data.get("height", null)
+	terrain_width = int(width_value) if width_value != null else 0
+	terrain_height = int(height_value) if height_value != null else 0
+	var layers_value: Variant = data.get("layers", [])
+	terrain_layers = layers_value if typeof(layers_value) == TYPE_ARRAY else []
+	var elevation_value: Variant = data.get("elevation", null)
+	terrain_elevation = elevation_value if typeof(elevation_value) == TYPE_DICTIONARY else {}
+	var cells_value: Variant = data.get("cells", [])
+	terrain_cells = cells_value if typeof(cells_value) == TYPE_ARRAY else []
+	if terrain_available:
+		var valid := terrain_width >= 2 and terrain_height >= 2
+		if valid and terrain_cells.size() != terrain_width * terrain_height:
+			valid = false
+		if valid and terrain_elevation.is_empty():
+			valid = false
+		if valid and typeof(cells_value) != TYPE_ARRAY:
+			valid = false
+		if not valid:
+			terrain_available = false
+			terrain_status = "incompatible"
+			if terrain_diagnostic == "":
+				terrain_diagnostic = "Terrain payload is incomplete or its dimensions are incompatible."
+	elif terrain_status == "":
+		terrain_status = "unavailable"
+		terrain_diagnostic = "Terrain is unavailable."
+
+
+func _terrain_page_count() -> int:
+	var paging: Variant = terrain_data.get("pagination", {})
+	if typeof(paging) == TYPE_DICTIONARY:
+		var pages: Variant = paging.get("pages", [])
+		if typeof(pages) == TYPE_ARRAY:
+			return pages.size()
+	return 0
+
+
+func _update_terrain_ui() -> void:
+	if terrain_label == null or terrain_legend_label == null:
+		return
+	if terrain_available:
+		terrain_label.text = "%dx%d | elevation %.2f..%.2f | %d enabled material layers" % [
+			terrain_width, terrain_height, terrain_min_elevation, terrain_max_elevation,
+			terrain_material_layers.size()]
+		terrain_label.add_theme_color_override("font_color", C_GREEN)
+		terrain_legend_label.text = "Terrain: SCO heightfield %dx%d (%d vertices, %d triangles) from %d bounded MCP pages | %d enabled material layers" % [
+			terrain_width, terrain_height, terrain_vertex_count, terrain_triangle_count,
+			_terrain_page_count(), terrain_material_layers.size()]
+		terrain_legend_label.add_theme_color_override("font_color", C_TEXT)
+	else:
+		var diag := terrain_diagnostic if terrain_diagnostic != "" else "no diagnostic detail"
+		terrain_label.text = "%s: %s" % [terrain_status, diag]
+		terrain_label.add_theme_color_override("font_color", C_RED)
+		terrain_legend_label.text = "TERRAIN %s: %s — no terrain mesh rendered." % [
+			terrain_status.to_upper(), diag]
+		terrain_legend_label.add_theme_color_override("font_color", C_RED)
+
+
+func _refresh_terrain() -> void:
+	for child in terrain_root.get_children():
+		terrain_root.remove_child(child)
+		child.queue_free()
+	terrain_mesh_instance = null
+	terrain_mesh_present = false
+	terrain_vertex_count = 0
+	terrain_triangle_count = 0
+	terrain_min_elevation = 0.0
+	terrain_max_elevation = 0.0
+	terrain_material_layers = []
+	terrain_painted_materials = []
+	terrain_palette = {}
+	terrain_mesh_bounds_min = Vector3.ZERO
+	terrain_mesh_bounds_max = Vector3.ZERO
+	if terrain_available:
+		_rebuild_terrain_mesh()
+	_update_terrain_ui()
+
+
+func _rebuild_terrain_mesh() -> void:
+	var width := terrain_width
+	var height := terrain_height
+	var count := width * height
+	var layer_names := {}
+	var material_colors := {}
+	for layer_value in terrain_layers:
+		if typeof(layer_value) != TYPE_DICTIONARY:
+			continue
+		var layer: Dictionary = layer_value
+		var layer_index := int(layer.get("index", 0))
+		var layer_name := str(layer.get("name", ""))
+		layer_names[layer_index] = layer_name
+		var layer_enabled := bool(layer.get("enabled", false))
+		var layer_kind := str(layer.get("kind", "material"))
+		if layer_enabled and layer_kind == "material":
+			terrain_material_layers.append(layer_name)
+			var palette_color: Color = TERRAIN_PALETTE.get(layer_name, TERRAIN_FALLBACK_COLOR)
+			material_colors[layer_index] = palette_color
+			terrain_palette[layer_name] = palette_color.to_html(false)
+
+	var painted := {}
+	var elevations := PackedFloat32Array()
+	elevations.resize(count)
+	var colors := PackedColorArray()
+	colors.resize(count)
+	var vertices := PackedVector3Array()
+	vertices.resize(count)
+	var normals := PackedVector3Array()
+	normals.resize(count)
+	var min_elevation := INF
+	var max_elevation := -INF
+	var index := 0
+	for row in range(height):
+		for col in range(width):
+			var cell_value: Variant = terrain_cells[index]
+			if typeof(cell_value) != TYPE_DICTIONARY:
+				terrain_available = false
+				terrain_status = "incompatible"
+				terrain_diagnostic = "Terrain cell payload is not an object."
+				return
+			var cell: Dictionary = cell_value
+			var elevation := float(cell.get("elevation", 0.0))
+			if not is_finite(elevation):
+				terrain_available = false
+				terrain_status = "incompatible"
+				terrain_diagnostic = "Terrain cell elevation is not finite."
+				return
+			var leveling := int(cell.get("leveling", 0))
+			var materials_value: Variant = cell.get("materials", [])
+			var accum := Color(0.0, 0.0, 0.0, 1.0)
+			var total_weight := 0.0
+			if typeof(materials_value) == TYPE_ARRAY:
+				for material_value in materials_value:
+					if typeof(material_value) != TYPE_DICTIONARY:
+						continue
+					var material: Dictionary = material_value
+					var material_index := int(material.get("index", 0))
+					var weight := int(material.get("weight", 0))
+					if weight <= 0:
+						continue
+					var layer_color: Color = material_colors.get(material_index, TERRAIN_FALLBACK_COLOR)
+					accum.r += layer_color.r * float(weight)
+					accum.g += layer_color.g * float(weight)
+					accum.b += layer_color.b * float(weight)
+					total_weight += float(weight)
+					painted[str(layer_names.get(material_index, "unknown_%d" % material_index))] = true
+			var color := TERRAIN_BASE_COLOR
+			if total_weight > 0.0:
+				color = Color(accum.r / total_weight, accum.g / total_weight, accum.b / total_weight, 1.0)
+			if leveling != 0:
+				var tint_r := float((leveling >> 16) & 0xFF) / 255.0
+				var tint_g := float((leveling >> 8) & 0xFF) / 255.0
+				var tint_b := float(leveling & 0xFF) / 255.0
+				if tint_r > 0.0 or tint_g > 0.0 or tint_b > 0.0:
+					color = Color(color.r * tint_r, color.g * tint_g, color.b * tint_b, 1.0)
+			elevations[index] = elevation
+			colors[index] = color
+			vertices[index] = Vector3(
+				float(col) * TERRAIN_CELL_NATIVE_STEP * NATIVE_SCALE,
+				elevation * NATIVE_SCALE,
+				float(row) * TERRAIN_CELL_NATIVE_STEP * NATIVE_SCALE)
+			min_elevation = minf(min_elevation, elevation)
+			max_elevation = maxf(max_elevation, elevation)
+			index += 1
+
+	var cell_world := TERRAIN_CELL_NATIVE_STEP * NATIVE_SCALE
+	for row in range(height):
+		for col in range(width):
+			index = row * width + col
+			var left_col := maxi(col - 1, 0)
+			var right_col := mini(col + 1, width - 1)
+			var up_row := maxi(row - 1, 0)
+			var down_row := mini(row + 1, height - 1)
+			var dx := cell_world * float(right_col - left_col)
+			var dz := cell_world * float(down_row - up_row)
+			var slope_x := 0.0
+			var slope_z := 0.0
+			if dx > 0.0:
+				slope_x = (elevations[row * width + right_col] - elevations[row * width + left_col]) * NATIVE_SCALE / dx
+			if dz > 0.0:
+				slope_z = (elevations[down_row * width + col] - elevations[up_row * width + col]) * NATIVE_SCALE / dz
+			normals[index] = Vector3(-slope_x, 1.0, -slope_z).normalized()
+
+	var indices := PackedInt32Array()
+	indices.resize((width - 1) * (height - 1) * 6)
+	var cursor := 0
+	for row in range(height - 1):
+		for col in range(width - 1):
+			var a := row * width + col
+			var b := a + 1
+			var c := a + width
+			var d := c + 1
+			indices[cursor] = a
+			indices[cursor + 1] = c
+			indices[cursor + 2] = b
+			cursor += 3
+			indices[cursor] = b
+			indices[cursor + 1] = c
+			indices[cursor + 2] = d
+			cursor += 3
+
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.albedo_color = Color.WHITE
+	material.roughness = 0.9
+	material.metallic = 0.0
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	terrain_mesh_instance = MeshInstance3D.new()
+	terrain_mesh_instance.name = "Terrain"
+	terrain_mesh_instance.mesh = mesh
+	terrain_mesh_instance.material_override = material
+	terrain_root.add_child(terrain_mesh_instance)
+	terrain_mesh_present = true
+	terrain_vertex_count = count
+	terrain_triangle_count = (width - 1) * (height - 1) * 2
+	terrain_min_elevation = min_elevation
+	terrain_max_elevation = max_elevation
+	for layer_name in terrain_material_layers:
+		if painted.has(str(layer_name)):
+			terrain_painted_materials.append(str(layer_name))
+	terrain_mesh_bounds_min = Vector3(0.0, min_elevation * NATIVE_SCALE, 0.0)
+	terrain_mesh_bounds_max = Vector3(
+		float(width - 1) * TERRAIN_CELL_NATIVE_STEP * NATIVE_SCALE,
+		max_elevation * NATIVE_SCALE,
+		float(height - 1) * TERRAIN_CELL_NATIVE_STEP * NATIVE_SCALE)
+
+
+func _refresh_static_geometry() -> void:
+	if objects.is_empty() and not terrain_available:
+		overview_min = Vector3(-5, -0.5, -5)
+		overview_max = Vector3(5, 3, 5)
+	else:
+		var min_x := INF
+		var max_x := -INF
+		var min_y := INF
+		var max_y := -INF
+		var min_z := INF
+		var max_z := -INF
+		for item in objects:
+			var base := _obj_base(item)
+			var height := _marker_height(str(item.get("kind", "")))
+			min_x = minf(min_x, base.x - 1.8)
+			max_x = maxf(max_x, base.x + 1.8)
+			min_z = minf(min_z, base.z - 1.8)
+			max_z = maxf(max_z, base.z + 1.8)
+			min_y = minf(min_y, base.y - 0.25)
+			max_y = maxf(max_y, base.y + maxf(height, 2.0) + 0.25)
+		if terrain_available:
+			min_x = minf(min_x, terrain_mesh_bounds_min.x - 0.35)
+			max_x = maxf(max_x, terrain_mesh_bounds_max.x + 0.35)
+			min_z = minf(min_z, terrain_mesh_bounds_min.z - 0.35)
+			max_z = maxf(max_z, terrain_mesh_bounds_max.z + 0.35)
+			min_y = minf(min_y, terrain_mesh_bounds_min.y - 0.08)
+			max_y = maxf(max_y, terrain_mesh_bounds_max.y + 0.18)
+		overview_min = Vector3(min_x, min_y, min_z)
+		overview_max = Vector3(max_x, max_y, max_z)
+
+	overview_center = (overview_min + overview_max) * 0.5
+	ground_y = overview_min.y - 0.42
+	ground_node.position = Vector3(overview_center.x, ground_y - 0.04, overview_center.z)
+	ground_node.visible = false
+	grid_node.visible = false
+	_rebuild_grid()
+	_rebuild_axes()
+
+
+func _rebuild_grid() -> void:
+	var min_x := floorf((overview_min.x - 6.0) / 2.0) * 2.0
+	var max_x := ceilf((overview_max.x + 2.5) / 2.0) * 2.0
+	var min_z := floorf((overview_min.z - 6.0) / 2.0) * 2.0
+	var max_z := ceilf((overview_max.z + 2.5) / 2.0) * 2.0
+	var base_y := ground_y + 0.012
+	var minor := Color("#34516d")
+	var major := Color("#527b9f")
+	var vertices := PackedVector3Array()
+	var colors := PackedColorArray()
+
+	var x := min_x
+	while x <= max_x + 0.001:
+		var color := major if absf(roundf(x / 10.0) * 10.0 - x) < 0.01 else minor
+		vertices.append(Vector3(x, base_y, min_z))
+		vertices.append(Vector3(x, base_y, max_z))
+		colors.append(color)
+		colors.append(color)
+		x += 2.0
+
+	var z := min_z
+	while z <= max_z + 0.001:
+		var color := major if absf(roundf(z / 10.0) * 10.0 - z) < 0.01 else minor
+		vertices.append(Vector3(min_x, base_y, z))
+		vertices.append(Vector3(max_x, base_y, z))
+		colors.append(color)
+		colors.append(color)
+		z += 2.0
+
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var grid_mesh := ArrayMesh.new()
+	grid_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, arrays)
+	grid_node.mesh = grid_mesh
+
+
+func _rebuild_axes() -> void:
+	for child in axes_root.get_children():
+		axes_root.remove_child(child)
+		child.queue_free()
+
+	# Keep the axis triad in its own clear top-left ground margin, outside object bounds.
+	var origin := Vector3(overview_min.x - 5.2, ground_y + 0.05, overview_min.z - 5.2)
+	_add_axis_bar(origin + Vector3(1.25, 0.03, 0.0), Vector3(2.5, 0.085, 0.085), Color("#ff6b6b"))
+	_add_axis_bar(origin + Vector3(0.0, 0.03, 1.25), Vector3(0.085, 0.085, 2.5), Color("#5fd68a"))
+	_add_axis_bar(origin + Vector3(0.0, 1.25, 0.03), Vector3(0.085, 2.5, 0.085), Color("#4da3ff"))
+	_add_axis_bar(origin, Vector3(0.2, 0.2, 0.2), Color("#e8eef5"))
+
+	_add_axis_label("X", origin + Vector3(2.95, 0.18, 0.0), Color("#ff9696"))
+	_add_axis_label("Y", origin + Vector3(0.0, 0.18, 2.95), Color("#8ff0b0"))
+	_add_axis_label("Z height", origin + Vector3(0.0, 2.95, 0.0), Color("#8bcaff"))
+
+
+func _add_axis_bar(center: Vector3, size: Vector3, color: Color) -> void:
+	var instance := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	instance.mesh = box
+	instance.material_override = _unshaded_material(color)
+	instance.position = center
+	axes_root.add_child(instance)
+
+
+func _add_axis_label(text: String, at: Vector3, color: Color) -> void:
+	var label := Label3D.new()
+	label.text = text
+	label.font_size = 42
+	label.pixel_size = 0.02
+	label.modulate = color
+	label.outline_size = 12
+	label.outline_modulate = Color(0.02, 0.04, 0.07, 0.95)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.fixed_size = false
+	label.position = at
+	axes_root.add_child(label)
+
+
+func _rebuild_objects() -> void:
+	for child in object_root.get_children():
+		object_root.remove_child(child)
+		child.queue_free()
+	object_nodes.clear()
+	object_kinds.clear()
+	object_base_transforms.clear()
+	resource_resolved_count = 0
+	resource_unresolved_count = 0
+	resource_placeholder_count = 0
+	resource_real_node_count = 0
+	resource_diagnostics.clear()
+	resource_resolved_kinds = {"Prop": 0, "Plant": 0, "Entry": 0}
+	resource_placeholder_kinds = {"Prop": 0, "Plant": 0, "Entry": 0}
+	resource_sample_unresolved = []
+	resource_sample_resolved = []
+	for item in objects:
+		var kind := str(item.get("kind", ""))
+		if not kind_meshes.has(kind):
+			continue
+		var object_id := str(item.get("id", ""))
+		var res_value: Variant = item.get("resource", {})
+		var res: Dictionary = res_value if typeof(res_value) == TYPE_DICTIONARY else {}
+		var status := str(res.get("status", "unresolved"))
+		var group_value: Variant = res.get("mesh_group", null)
+		var group := str(group_value) if group_value != null else ""
+		var node := MeshInstance3D.new()
+		var uses_real_mesh := status == "resolved" and group != "" and model_group_meshes.has(group)
+		if uses_real_mesh:
+			node.mesh = model_group_meshes[group]
+			node.material_override = null
+			node.transform = _instance_transform(item)
+			node.set_meta("resource_kind", "brf")
+			node.set_meta("mesh_group", group)
+			resource_resolved_count += 1
+			resource_real_node_count += 1
+			resource_resolved_kinds[kind] = int(resource_resolved_kinds.get(kind, 0)) + 1
+			if resource_sample_resolved.size() < 8:
+				resource_sample_resolved.append({
+					"id": object_id, "kind": kind, "name": str(item.get("name", "")),
+					"mesh_group": group, "submesh_count": int(res.get("submesh_count", 0)),
+				})
+		else:
+			node.mesh = kind_meshes[kind]
+			if kind == "Prop" or kind == "Plant":
+				node.material_override = placeholder_material
+			else:
+				node.material_override = kind_materials.get(kind, highlight_material)
+			node.position = _marker_center(item)
+			node.scale = Vector3.ONE
+			node.set_meta("resource_kind", "placeholder")
+			resource_placeholder_count += 1
+			resource_unresolved_count += 1
+			resource_placeholder_kinds[kind] = int(resource_placeholder_kinds.get(kind, 0)) + 1
+			var diag_code := "mesh_data_missing" if status == "resolved" else str(res.get("diagnostic_code", "unresolved"))
+			var diag_message := "Resolved mesh data is missing from the snapshot." if status == "resolved" else str(res.get("diagnostic", "No BRF resource resolved."))
+			resource_diagnostics[diag_code] = int(resource_diagnostics.get(diag_code, 0)) + 1
+			if resource_sample_unresolved.size() < 12:
+				resource_sample_unresolved.append({
+					"id": object_id, "kind": kind, "name": str(item.get("name", "")),
+					"mesh_group": group, "diagnostic_code": diag_code, "diagnostic": diag_message,
+				})
+		node.set_meta("object_id", object_id)
+		object_root.add_child(node)
+		object_nodes[object_id] = node
+		object_kinds[object_id] = kind
+		object_base_transforms[object_id] = node.transform
+
+
+func _update_highlight() -> void:
+	for object_id in object_nodes.keys():
+		var node: MeshInstance3D = object_nodes[object_id]
+		var kind := str(object_kinds.get(object_id, ""))
+		var base_transform: Variant = object_base_transforms.get(object_id)
+		if base_transform != null:
+			node.transform = base_transform
+		if str(node.get_meta("resource_kind", "placeholder")) == "placeholder":
+			if kind == "Prop" or kind == "Plant":
+				node.material_override = placeholder_material
+			else:
+				node.material_override = kind_materials.get(kind, highlight_material)
+		else:
+			node.material_override = null
+
+	if selected_id != "" and object_nodes.has(selected_id) and not selected_object.is_empty():
+		var selected_node: MeshInstance3D = object_nodes[selected_id]
+		if str(selected_node.get_meta("resource_kind", "placeholder")) == "placeholder":
+			selected_node.scale = Vector3.ONE * 1.65
+		selection_ring.visible = true
+		selection_ring.position = _obj_base(selected_object) + Vector3(0.0, 0.05, 0.0)
+		var ring_scale := 1.2
+		if str(selected_object.get("kind", "")) == "Prop":
+			ring_scale = 1.35
+		selection_ring.scale = Vector3(ring_scale, 1.0, ring_scale)
+	else:
+		selection_ring.visible = false
+
+
+# ---------------------------------------------------------------------------
+# Camera and selection
+
+func _orbit_dir(yaw: float, pitch: float) -> Vector3:
+	var cp := cos(pitch)
+	return Vector3(sin(yaw) * cp, sin(pitch), cos(yaw) * cp).normalized()
+
+
+func _camera_aspect() -> float:
+	if subviewport.size.x <= 10 or subviewport.size.y <= 10:
+		return 1.25
+	return float(subviewport.size.x) / float(subviewport.size.y)
+
+
+func _fit_distance(center: Vector3, yaw: float, pitch: float) -> float:
+	var direction := _orbit_dir(yaw, pitch)
+	var forward := -direction
+	var right := forward.cross(Vector3.UP).normalized()
+	var up := right.cross(forward).normalized()
+	var tan_v := tan(deg_to_rad(camera.fov) * 0.5)
+	var tan_h := tan_v * _camera_aspect()
+	var fit_min := overview_min - Vector3(6.0, 0.2, 6.0)
+	var fit_max := overview_max + Vector3(2.5, 0.2, 2.5)
+	var needed := 8.0
+	for ix in [fit_min.x, fit_max.x]:
+		for iy in [fit_min.y, fit_max.y]:
+			for iz in [fit_min.z, fit_max.z]:
+				var rel: Vector3 = Vector3(ix, iy, iz) - center
+				var horizontal := absf(rel.dot(right)) / tan_h
+				var vertical := absf(rel.dot(up)) / tan_v
+				needed = maxf(needed, rel.dot(direction) + maxf(horizontal, vertical))
+	return needed * 1.04
+
+
+func _update_camera() -> void:
+	var direction := _orbit_dir(orbit_yaw, orbit_pitch)
+	camera.position = orbit_center + direction * orbit_distance
+	camera.look_at(orbit_center, Vector3.UP)
+
+
+func _overview() -> void:
+	orbit_center = overview_center
+	orbit_yaw = 0.72
+	orbit_pitch = 0.62
+	orbit_distance = _fit_distance(orbit_center, orbit_yaw, orbit_pitch)
+	_update_camera()
+
+
+func _focus_selected() -> void:
+	if selected_object.is_empty():
+		_set_status("No target to focus. Select an object marker in the 3D view first.", C_ORANGE)
+		return
+	orbit_center = _marker_center(selected_object)
+	orbit_distance = 7.5
+	_update_camera()
+
+
+func _zoom(factor: float) -> void:
+	orbit_distance = clampf(orbit_distance * factor, 2.5, 140.0)
+	_update_camera()
+
+
+func _subviewport_point(local_position: Vector2) -> Vector2:
+	if viewport_wrap.size.x <= 1.0 or viewport_wrap.size.y <= 1.0 or subviewport.size.x <= 0:
+		return local_position
+	return local_position * Vector2(
+		float(subviewport.size.x) / float(viewport_wrap.size.x),
+		float(subviewport.size.y) / float(viewport_wrap.size.y))
+
+
+func _pick_at(local_position: Vector2) -> void:
+	var point := _subviewport_point(local_position)
+	var best_id := ""
+	var best_distance := 1e9
+	var width := float(subviewport.size.x)
+	var height := float(subviewport.size.y)
+	for item in objects:
+		var center := _marker_center(item)
+		if camera.is_position_behind(center):
+			continue
+		var projected := camera.unproject_position(center)
+		if projected.x < -12.0 or projected.y < -12.0 or projected.x > width + 12.0 or projected.y > height + 12.0:
+			continue
+		var distance := projected.distance_to(point)
+		if distance < best_distance and distance <= 28.0:
+			best_distance = distance
+			best_id = str(item.get("id", ""))
+	_select_object(best_id)
+
+
+func _select_object(object_id: String) -> void:
+	selected_id = object_id
+	selected_object = _find_object(object_id) if selected_id != "" else {}
+	_update_highlight()
+	_refresh_selection_panel()
+
+
+func _auto_select_kind(kind: String) -> void:
+	# Programmatic, honest capture helper: choose the first object of `kind` whose
+	# projected marker is inside the viewport; no click event is simulated.
+	var fallback := ""
+	var width := float(subviewport.size.x)
+	var height := float(subviewport.size.y)
+	for item in objects:
+		if str(item.get("kind", "")) != kind:
+			continue
+		var object_id := str(item.get("id", ""))
+		if fallback == "":
+			fallback = object_id
+		var center := _marker_center(item)
+		if camera.is_position_behind(center) or not camera.is_position_in_frustum(center):
+			continue
+		var projected := camera.unproject_position(center)
+		if projected.x > 28.0 and projected.y > 28.0 and projected.x < width - 28.0 and projected.y < height - 28.0:
+			_select_object(object_id)
+			return
+	if fallback != "":
+		_select_object(fallback)
+
+
+func _auto_select_diagnostic(code: String) -> void:
+	for item in objects:
+		var res_value: Variant = item.get("resource", {})
+		if typeof(res_value) == TYPE_DICTIONARY and str((res_value as Dictionary).get("diagnostic_code", "")) == code:
+			_select_object(str(item.get("id", "")))
+			_focus_selected()
+			orbit_distance = 6.0
+			_update_camera()
+			return
+	if not objects.is_empty():
+		_select_object(str(objects[0].get("id", "")))
+
+
+func _resource_transform_samples() -> Array:
+	var result := []
+	var seen := {}
+	var rotated_count := 0
+	var scaled_count := 0
+	for item in objects:
+		if rotated_count >= 4 and scaled_count >= 4:
+			break
+		var res_value: Variant = item.get("resource", {})
+		if typeof(res_value) != TYPE_DICTIONARY or str((res_value as Dictionary).get("status", "")) != "resolved":
+			continue
+		var object_id := str(item.get("id", ""))
+		if seen.has(object_id) or not object_nodes.has(object_id):
+			continue
+		var node: MeshInstance3D = object_nodes[object_id]
+		if str(node.get_meta("resource_kind", "")) != "brf":
+			continue
+		var scale_value: Variant = item.get("scale", [])
+		var non_unit := false
+		if typeof(scale_value) == TYPE_ARRAY and (scale_value as Array).size() == 3:
+			var sc: Array = scale_value
+			non_unit = absf(float(sc[0]) - 1.0) > 1e-6 or absf(float(sc[1]) - 1.0) > 1e-6 or absf(float(sc[2]) - 1.0) > 1e-6
+		var rot_value: Variant = item.get("rotation", [])
+		var rotated := false
+		if typeof(rot_value) == TYPE_ARRAY and (rot_value as Array).size() == 9:
+			var rr: Array = rot_value
+			rotated = absf(float(rr[0]) - 1.0) > 1e-6 or absf(float(rr[4]) - 1.0) > 1e-6 				or absf(float(rr[8]) - 1.0) > 1e-6 or absf(float(rr[1])) > 1e-6 or absf(float(rr[3])) > 1e-6
+		if not non_unit and not rotated:
+			continue
+		if rotated and rotated_count >= 4 and not non_unit:
+			continue
+		if non_unit and scaled_count >= 4 and not rotated:
+			continue
+		seen[object_id] = true
+		if rotated:
+			rotated_count += 1
+		if non_unit:
+			scaled_count += 1
+		result.append({
+			"object_id": object_id, "kind": str(item.get("kind", "")), "name": str(item.get("name", "")),
+			"native_position": item.get("position", {}),
+			"rotation": item.get("rotation", []), "scale": item.get("scale", []),
+			"instance_position": [node.position.x, node.position.y, node.position.z],
+			"instance_basis": [
+				[node.basis.x.x, node.basis.x.y, node.basis.x.z],
+				[node.basis.y.x, node.basis.y.y, node.basis.y.z],
+				[node.basis.z.x, node.basis.z.y, node.basis.z.z],
+			],
+			"mesh_group": str((res_value as Dictionary).get("mesh_group", "")),
+		})
+	return result
+
+
+func _on_viewport_gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var button := event as InputEventMouseButton
+		if button.button_index == MOUSE_BUTTON_RIGHT:
+			orbiting = button.pressed
+			last_mouse = button.position
+			viewport_wrap.grab_focus()
+			viewport_wrap.accept_event()
+		elif button.button_index == MOUSE_BUTTON_WHEEL_UP and button.pressed:
+			_zoom(0.88)
+			viewport_wrap.accept_event()
+		elif button.button_index == MOUSE_BUTTON_WHEEL_DOWN and button.pressed:
+			_zoom(1.14)
+			viewport_wrap.accept_event()
+		elif button.button_index == MOUSE_BUTTON_LEFT and button.pressed:
+			viewport_wrap.grab_focus()
+			_pick_at(button.position)
+			viewport_wrap.accept_event()
+	elif event is InputEventMouseMotion and orbiting:
+		var motion := event as InputEventMouseMotion
+		var delta := motion.position - last_mouse
+		last_mouse = motion.position
+		orbit_yaw -= delta.x * 0.007
+		orbit_pitch = clampf(orbit_pitch + delta.y * 0.006, 0.12, 1.45)
+		_update_camera()
+		viewport_wrap.accept_event()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var button := event as InputEventMouseButton
+		if button.button_index == MOUSE_BUTTON_RIGHT and not button.pressed:
+			orbiting = false
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var key := event as InputEventKey
+		if key.pressed and not key.echo:
+			if key.keycode == KEY_F:
+				_focus_selected()
+				get_viewport().set_input_as_handled()
+			elif key.keycode == KEY_HOME:
+				_overview()
+				get_viewport().set_input_as_handled()
+
+
+func _on_focus_pressed() -> void:
+	_focus_selected()
+
+
+func _on_overview_pressed() -> void:
+	_overview()
+
+
+# ---------------------------------------------------------------------------
+# Backend operations (all real MapCore state changes)
+
+func _run_backend(arguments: Array) -> Dictionary:
+	var full: Array = [
+		backend_path, "--project", project_path, "--mcp-dll", mcp_dll, "--sdk", sdk_path,
+	]
+	if source_path != "":
+		full += ["--source", source_path]
+	full += arguments
+	var packed := PackedStringArray()
+	for item in full:
+		packed.append(str(item))
+	var output: Array = []
+	var exit_code: int = OS.execute(python_bin, packed, output, false)
+	var raw := ""
+	if output.size() > 0:
+		raw = str(output[0])
+	if raw.strip_edges() == "":
+		return {"ok": false, "error": {
+			"code": "backend_empty",
+			"message": "Backend returned no JSON output (exit code %d)." % exit_code,
+		}}
+	var parsed: Variant = JSON.parse_string(raw)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return {"ok": false, "error": {
+			"code": "backend_json",
+			"message": "Backend returned unreadable JSON (exit code %d)." % exit_code,
+		}}
+	return parsed
+
+
+func _friendly_error(response: Dictionary) -> String:
+	var error: Variant = response.get("error", {})
+	if typeof(error) != TYPE_DICTIONARY:
+		return "ERROR [unknown]: The backend reported an unknown failure."
+	var details: Dictionary = error
+	var code := str(details.get("code", "error"))
+	var message := str(details.get("message", "The backend reported an unknown failure."))
+	return "ERROR [%s] %s" % [code, message]
+
+
+func _after_backend_response(response: Dictionary, action: String) -> void:
+	if response.get("ok", false) != true:
+		_set_status(_friendly_error(response), C_RED)
+		return
+	var new_snapshot: Variant = response.get("snapshot", {})
+	if typeof(new_snapshot) == TYPE_DICTIONARY and not (new_snapshot as Dictionary).is_empty():
+		_apply_snapshot(new_snapshot, false)
+	var result: Variant = response.get("result", {})
+	var result_dict: Dictionary = result if typeof(result) == TYPE_DICTIONARY else {}
+
+	if action == "commit":
+		var object_id := str(result_dict.get("object_id", selected_id))
+		if object_id != "" and object_id != selected_id and object_nodes.has(object_id):
+			_select_object(object_id)
+		spin_x.value = 0.0
+		spin_y.value = 0.0
+		spin_z.value = 0.0
+		var stale_now := bool(validation.get("ai_mesh_stale", false))
+		_set_status(
+			"Committed move at revision %d.\nai_mesh_stale=%s | can_export=%s | flow: preview -> commit in one MCP session" % [
+				revision, _bool_text(stale_now), _bool_text(validation.get("can_export", false))],
+			C_GREEN)
+	elif action == "undo":
+		_set_status(
+			"Undo committed. Revision %d | restored content hash %s." % [revision, _short_hash()],
+			C_GREEN)
+	elif action == "export":
+		last_export = result_dict
+		_refresh_export_label()
+		_set_status(
+			"Export validated at revision %d.\nStaged SCO matches validation.json | G1 PASS (fixed Native sample) | G2-G5 NOT VERIFIED" % revision,
+			C_GREEN)
+	_refresh_export_label()
+
+
+func _commit_move(dx: float, dy: float, dz: float) -> void:
+	if selected_object.is_empty():
+		_set_status("ERROR [no_selection] Select an object in the 3D view first.", C_RED)
+		return
+	if not is_finite(dx) or not is_finite(dy) or not is_finite(dz):
+		_set_status("ERROR [invalid_position] Offsets must be finite numbers.", C_RED)
+		return
+	if dx == 0.0 and dy == 0.0 and dz == 0.0:
+		_set_status("ERROR [no_change] X, Y and Z offsets are all zero.", C_RED)
+		return
+	_set_status("Commit Move: preview -> commit via MCP...", C_MUTED)
+	var response := _run_backend([
+		"commit-move", "--object-id", selected_id,
+		"--dx", "%.6f" % dx, "--dy", "%.6f" % dy, "--dz", "%.6f" % dz,
+	])
+	_after_backend_response(response, "commit")
+
+
+func _on_commit_pressed() -> void:
+	_commit_move(spin_x.value, spin_y.value, spin_z.value)
+
+
+func _on_plus_y_pressed() -> void:
+	_commit_move(0.0, 5.0, 0.0)
+
+
+func _on_minus_y_pressed() -> void:
+	_commit_move(0.0, -5.0, 0.0)
+
+
+func _on_undo_pressed() -> void:
+	_set_status("Undo: requesting MapCore undo via MCP...", C_MUTED)
+	var response := _run_backend(["undo"])
+	_after_backend_response(response, "undo")
+
+
+func _on_export_pressed() -> void:
+	_set_status("Export: validating and staging via MCP...", C_MUTED)
+	var response := _run_backend(["export"])
+	_after_backend_response(response, "export")
+
+
+# ---------------------------------------------------------------------------
+# Real-viewport capture (used by --capture and --accept)
+
+func _capture_and_quit(path: String) -> void:
+	for _i in range(5):
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var image := get_viewport().get_texture().get_image()
+	if image == null:
+		print("GODOT_CAPTURE_FAILED=no_image")
+		get_tree().quit(1)
+		return
+	var save_error := image.save_png(path)
+	if save_error != OK:
+		print("GODOT_CAPTURE_FAILED=save_error_%d" % save_error)
+		get_tree().quit(1)
+		return
+	var selected_screen: Variant = null
+	if not selected_object.is_empty():
+		var center := _marker_center(selected_object)
+		if not camera.is_position_behind(center):
+			var projected := camera.unproject_position(center)
+			selected_screen = [projected.x, projected.y]
+	var info := {
+		"capture_path": path,
+		"width": image.get_width(),
+		"height": image.get_height(),
+		"sha256": FileAccess.get_sha256(path),
+		"object_count": object_count,
+		"revision": revision,
+		"content_hash": content_hash,
+		"kind_counts": kind_counts,
+		"validation": validation,
+		"terrain_status": terrain_status,
+		"terrain_available": terrain_available,
+		"terrain_diagnostic": terrain_diagnostic,
+		"terrain_dimensions": [terrain_width, terrain_height],
+		"terrain_mesh_present": terrain_mesh_present,
+		"terrain_vertex_count": terrain_vertex_count,
+		"terrain_triangle_count": terrain_triangle_count,
+		"terrain_page_count": _terrain_page_count(),
+		"terrain_elevation": {
+			"min": terrain_min_elevation,
+			"max": terrain_max_elevation,
+			"nonzero_count": int(terrain_elevation.get("non_zero_count", 0)),
+		},
+		"terrain_material_layers": terrain_material_layers,
+		"terrain_painted_materials": terrain_painted_materials,
+		"terrain_palette": terrain_palette,
+		"terrain_mapping": {
+			"cell_step_native": TERRAIN_CELL_NATIVE_STEP,
+			"world_scale_per_native_unit": NATIVE_SCALE,
+			"axes": "native X,Y -> Godot X,Z; elevation -> Godot Y",
+			"derivation": "Native terrain-code step=3 with active 79x78 bbox and AI/object height fit; production engine mapping not verified",
+		},
+		"selected_id": selected_id,
+		"selected_kind": str(selected_object.get("kind", "")),
+		"selected_native_position": selected_object.get("position", {}),
+		"selected_screen_position": selected_screen,
+		"selected_resource": _selected_resource_meta(),
+		"resources": {
+			"module_status": resource_module_status,
+			"module_diagnostic_code": resource_module_diagnostic_code,
+			"module_diagnostic": resource_module_diagnostic,
+			"module_files_scanned": resource_module_files_scanned,
+			"module_files_skipped": resource_module_files_skipped,
+			"mesh_group_count": resource_mesh_group_count,
+			"material_count": resource_material_count,
+			"model_group_count": model_group_meshes.size(),
+			"submesh_count": model_submesh_count,
+			"triangle_count": model_triangle_count,
+			"texture_count": model_texture_count,
+			"texture_applied_surface_count": texture_applied_surface_count,
+			"texture_load_failures": texture_load_failures,
+			"resolved_object_count": resource_resolved_count,
+			"unresolved_object_count": resource_unresolved_count,
+			"placeholder_node_count": resource_placeholder_count,
+			"real_model_node_count": resource_real_node_count,
+			"diagnostics": resource_diagnostics,
+			"resolved_kinds": resource_resolved_kinds,
+			"placeholder_kinds": resource_placeholder_kinds,
+			"sample_unresolved": resource_sample_unresolved,
+			"sample_resolved": resource_sample_resolved,
+			"transform_samples": _resource_transform_samples(),
+			"coordinate_mapping": "native X,Y -> Godot X,Z; native Z -> Godot Y; row-major rotation acts on scaled native local column vector; 0.1 world units per native unit; prototype convention, not engine-verified",
+		},
+		"viewport_size": [subviewport.size.x, subviewport.size.y],
+		"window_size": [get_window().size.x, get_window().size.y],
+		"auto_select_kind": auto_select_kind,
+		"ui_language": "English",
+	}
+	print("GODOT_CAPTURE_JSON=" + JSON.stringify(info))
+	get_tree().quit(0)

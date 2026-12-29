@@ -1,0 +1,30 @@
+; Engine configuration file.
+; Projection prototype for reading real MapCore state (via MCP) in a 3D view.
+
+config_version=5
+
+[application]
+
+config/name="Native Warband Map - Godot Projection Prototype"
+config/description="Throwaway Godot GUI projection of a real Native MAP scene through MapCore MCP. Not a production adapter."
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.5", "GL Compatibility")
+boot_splash/bg_color=Color(0.035, 0.067, 0.102, 1)
+boot_splash/show_image=false
+
+[display]
+
+window/size/viewport_width=1360
+window/size/viewport_height=840
+window/size/window_width_override=1360
+window/size/window_height_override=840
+window/size/resizable=true
+window/stretch/mode="disabled"
+window/stretch/aspect="ignore"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.031, 0.059, 0.09, 1)
+textures/default_filters/use_nearest_mipmap_filter=false

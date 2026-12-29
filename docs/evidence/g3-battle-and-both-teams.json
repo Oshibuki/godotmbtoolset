@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-29",
+  "ticket": 9,
+  "gate": "G3_battle_and_both_teams",
+  "result": "PASS",
+  "kind": "staged_export_live_spawn_review",
+  "export": {
+    "run_id": "797f6f61-7c9d-4919-aaee-b6440944e199",
+    "project_sha256": "bcb2f560e194026d994b5cb66b50f8d9b1f2d9425584843efe6dbda283c87893",
+    "source_sha256": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f",
+    "revision": 1,
+    "staged_sha256": "44198e4a269d12e4369eea27bc4d24f47c7883a3fa709d3ae52d9ef4d7e2081e",
+    "g1": "PASS",
+    "validation": {
+      "ai_mesh_stale": true,
+      "unknown_bytes_at_risk": false,
+      "can_export": true
+    }
+  },
+  "run": {
+    "profile": "wse2",
+    "capture_kind": "live",
+    "run_id": "22a56bed-1325-4545-b741-be392087e85b",
+    "manifest_sha256": "6c5d343dacc6ee81938f27d67a167c410530d2d0423a0d1042e85441195f6c74",
+    "actions_sha256": "915539accb937f1a3737785095b3897782dd1bb6cc71bba257c5a06320f5c8d0",
+    "engine_sha256": "cd272cac82b3a5b674130a985ec70ce272a04fd494d26823b66b228cfd213bd9",
+    "scene_revision": 1,
+    "scene_sha256": "44198e4a269d12e4369eea27bc4d24f47c7883a3fa709d3ae52d9ef4d7e2081e",
+    "map_lines": [
+      "19:50:16 - Starting map multi_scene_1 in mode multiplayer_bt"
+    ],
+    "process_observed": true,
+    "window_observed": true,
+    "udp_7240": [
+      "00000000:1C48"
+    ],
+    "spawn_lines": []
+  },
+  "observer_review": {
+    "manifest_sha256": "6c5d343dacc6ee81938f27d67a167c410530d2d0423a0d1042e85441195f6c74",
+    "scene_revision": 1,
+    "scene_sha256": "44198e4a269d12e4369eea27bc4d24f47c7883a3fa709d3ae52d9ef4d7e2081e",
+    "teams": {
+      "1": {
+        "actor": "player",
+        "observation": "Human observer identifies the player in the world as Swadia from that faction's distinctive troop clothing and equipment; this is the player's own faction.",
+        "shot": "shot_spawn.png",
+        "sha256": "4f049ba56684fd1b56a7ca14e563012eae0111833d6d264da00242037d62ed17"
+      },
+      "2": {
+        "actor": "bot",
+        "observation": "Human observer sees a team 2 bot on the distant hillside; it has no overhead faction flag marker, unlike the friendly team bots which carry overhead flag markers, identifying it as an opposing-team bot.",
+        "shot": "shot_advance4.png",
+        "sha256": "9be310088103c4727658791e6a68f47920cd74965a3321d7c82c2bf5a0b1fec0"
+      }
+    },
+    "review_file": "docs/evidence/g3-battle-spawn-review.json",
+    "review_sha256": "ed8d48483c5ba993e341e587f4ec3e7737025d6ba23853743f9a5427d776d677",
+    "valid_review": true,
+    "observer_mode": "human visual review supplied by the user",
+    "note": "Review JSON binds both in-world observations to marked spawn_candidate shots after Battle start and to the exact run manifest and scene identity."
+  },
+  "strict_replay": {
+    "command": "python3 -B tools/compatibility/wine_no_steam.py \"$run\" wse2 --require-spawns 1 --spawn-review docs/evidence/g3-battle-spawn-review.json",
+    "exit_code": 0,
+    "reviewed_spawns_present": true,
+    "reviewed_team_keys": [
+      "1",
+      "2"
+    ],
+    "probe_gates_after_replay": {
+      "G1_reparse_exported_files": "NOT VERIFIED",
+      "G2_warband_map_load": "NOT VERIFIED",
+      "G3_battle_and_both_teams": "NOT VERIFIED",
+      "G4_dedicated_server": "NOT VERIFIED",
+      "G5_native_or_wse2_battle": "NOT VERIFIED"
+    },
+    "probe_staged_load": {
+      "status": "INCOMPLETE",
+      "g2": "NOT VERIFIED"
+    },
+    "note": "The probe replay intentionally keeps all gate fields NOT VERIFIED; this separate evidence record owns the G3 gate result."
+  },
+  "runtime": {
+    "wine": "wine-8.0",
+    "private_config": {
+      "wse2_rgl_overrides": [
+        "bThreadedIndexBufferWrites",
+        "bThreadedLogger",
+        "bThreadedNetwork",
+        "bThreadedPhysics",
+        "bThreadedRenderer",
+        "bThreadedSkeletalAnimation",
+        "bThreadedVertexBufferWrites",
+        "bUseWSE2Effect",
+        "iNumTaskThreads"
+      ]
+    },
+    "isolation": {
+      "network": "loopback-only",
+      "game_dir": "read-only-bind",
+      "compatdata": "private-copy",
+      "host_prefix_config_unchanged": true
+    }
+  },
+  "gates": {
+    "G1_reparse_exported_files": "PASS",
+    "G2_warband_map_load": "NOT VERIFIED",
+    "G3_battle_and_both_teams": "PASS",
+    "G4_dedicated_server": "NOT VERIFIED",
+    "G5_native_or_wse2_battle": "NOT VERIFIED"
+  },
+  "scope": "G3 PASS for one staged no-steam WSE2 export (export run 797f6f61-7c9d-4919-aaee-b6440944e199, revision 1, staged SHA-256 44198e4a269d12e4369eea27bc4d24f47c7883a3fa709d3ae52d9ef4d7e2081e) in live run 22a56bed-1325-4545-b741-be392087e85b. Team 1: player, Swadia, shot_spawn.png. Team 2: bot on the distant hillside with no overhead faction flag marker (friendly team bots carry overhead flag markers), shot_advance4.png.",
+  "boundary": "Live staged-export no-steam WSE2 capture under wined3d software rendering. The source SCO and module are read-only; the WSE2 thread overrides apply only to the private prefix copy. G3 relies on the named human observer's interpretation of the two candidate frames; replay verifies frame membership, hashes, timing, scene identity, process and probe integrity, not pixel semantics. G2 remains NOT VERIFIED for this specific export (the earlier separate G2 PASS is for another export), and G4/G5 remain unverified. Evidence PNGs and the review JSON remain in the operator cache; this record provides G3 gate credit for this run only."
+}

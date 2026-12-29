@@ -1,0 +1,19 @@
+{
+  "manifest_sha256": "6c5d343dacc6ee81938f27d67a167c410530d2d0423a0d1042e85441195f6c74",
+  "scene_revision": 1,
+  "scene_sha256": "44198e4a269d12e4369eea27bc4d24f47c7883a3fa709d3ae52d9ef4d7e2081e",
+  "teams": {
+    "1": {
+      "actor": "player",
+      "observation": "Human observer identifies the player in the world as Swadia from that faction's distinctive troop clothing and equipment; this is the player's own faction.",
+      "shot": "shot_spawn.png",
+      "sha256": "4f049ba56684fd1b56a7ca14e563012eae0111833d6d264da00242037d62ed17"
+    },
+    "2": {
+      "actor": "bot",
+      "observation": "Human observer sees a team 2 bot on the distant hillside; it has no overhead faction flag marker, unlike the friendly team bots which carry overhead flag markers, identifying it as an opposing-team bot.",
+      "shot": "shot_advance4.png",
+      "sha256": "9be310088103c4727658791e6a68f47920cd74965a3321d7c82c2bf5a0b1fec0"
+    }
+  }
+}
