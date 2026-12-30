@@ -14,9 +14,7 @@ from PIL import Image
 import wine_acceptance as probe
 
 
-SERVER_ARGS = [
-    "--config-path", "Z:\\work\\server.ini", "-r", "Z:\\work\\Native.txt", "--module", "Native",
-]
+SERVER_ARGS = ["--config-path", "server.ini", "-r", "Native.txt", "--module", "Native"]
 CASES = {
     "native": ("mb_warband.exe", ["-m", "Native"]),
     "wse2": ("mb_warband_wse2.exe", ["--module", "Native", "--no-intro"]),
@@ -105,7 +103,7 @@ class WineProfilesTest(unittest.TestCase):
         server = args == SERVER_ARGS
         cwd = self.work if server else self.game
         run = self.capture(profile)
-        argv = [str(self.wine), str(self.game / exe), *args]
+        argv = [str(self.wine), str(self.game / exe), *probe.PROFILES[profile].launch_args]
         self.assertEqual(self.external.Popen.call_args.args[0], argv)
         self.assertEqual(Path(self.external.Popen.call_args.kwargs["cwd"]), cwd)
         self.assertEqual(run["profile"], profile)

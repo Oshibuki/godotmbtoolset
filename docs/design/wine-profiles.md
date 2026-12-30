@@ -24,13 +24,16 @@ working directory, and the configs the driver generates before launch:
 - `native`: `mb_warband.exe -m Native`, runs from `/game`.
 - `wse2`: `mb_warband_wse2.exe --module Native --no-intro`, runs from
   `/game`.
-- `dedicated` and `dedicated_x64`: `--config-path Z:\work\server.ini -r
-  Z:\work\Native.txt --module Native`, run from `/work`. The dedicated
-  server resolves relative config paths against its executable directory
-  (`/game`, read-only), so relative names yield `Specified file does not
-  exist` and drop to an interactive `Input:` prompt while the engine log
-  stops at `Initializing lua...`. The Windows-absolute `Z:` paths point
-  back to `/work`, where the driver owns the generated files.
+- `dedicated` and `dedicated_x64`: `command` keeps the portable relative
+  contract `--config-path server.ini -r Native.txt --module Native`, run from
+  `/work`. At launch the Wine runtime adapter resolves the two config names to
+  Windows-absolute `Z:\work\server.ini` and `Z:\work\Native.txt` in `argv`.
+  The dedicated server resolves relative config paths against its executable
+  directory (`/game`, read-only), so relative names yield `Specified file does
+  not exist` and drop to an interactive `Input:` prompt while the engine log
+  stops at `Initializing lua...`. Keeping the drive-letter mapping in the
+  runtime adapter (not in `PROFILES`) leaves the profile table portable for a
+  future Windows runner, which would pass native paths instead.
 
 The driver creates `server.ini` and `Native.txt` in `/work` with exclusive
 opens, so a stale file from an earlier run aborts the capture instead of
@@ -57,8 +60,9 @@ after a brief process no longer erases the observation.
 `capture` writes `evidence/manifest.json` with these top-level keys:
 
 - `runner`, `schema_version` (`"wine_acceptance"`, `1`).
-- `profile`, `command` (from `PROFILES`), `argv` (with the wine loader and
-  the game-mount executable path), `cwd`.
+- `profile`, `command` (logical profile table with relative config names),
+  `argv` (with the wine loader, game-mount executable path, and Wine-adapter
+  translated guest config paths), `cwd`.
 - `wine_sha256`, `wine` (`wine --version` output).
 - `prefix`: `source: fresh-wineboot`, `path`, `arch`, `command`.
 - `interfaces`, `isolation` (`network`, `game_dir`, `logs`,

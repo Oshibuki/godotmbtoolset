@@ -234,6 +234,11 @@ class ReplayTest(unittest.TestCase):
                 root = case.root
                 # The capture fixture substitutes temporary paths for the namespace mounts.
                 run["argv"][1] = "/game/" + run["executable"]
+                config_names = {name for name, _ in probe.PROFILES[profile].configs}
+                run["argv"] = [run["argv"][0], "/game/" + run["executable"], *(
+                    "Z:\\work\\" + arg if arg in config_names else arg
+                    for arg in probe.PROFILES[profile].args
+                )]
                 run["cwd"] = "/work" if run["config"] else "/game"
                 run["prefix"]["path"] = "/probe-home/prefix"
                 for name, entry in run["config"].items():
