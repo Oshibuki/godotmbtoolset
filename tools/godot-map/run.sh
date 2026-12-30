@@ -6,11 +6,20 @@ work="$repo/.temp/godot-map"
 project_dir="$repo/tools/godot-map/project"
 backend_py="$repo/tools/godot-map/backend.py"
 accept_py="$repo/tools/godot-map/accept.py"
+plugin_accept_py="$repo/tools/godot-map/plugin_accept.py"
 
 sdk=${GMBT_DOTNET_SDK:-"$HOME/.cache/godotmbtoolset/spike-451/sdk"}
 godot=${GMBT_GODOT:-"$HOME/.cache/godotmbtoolset/spike-451/engine/Godot_v4.5.1-stable_mono_linux_x86_64/Godot_v4.5.1-stable_mono_linux.x86_64"}
 source_sco=${GMBT_SCENE:-"$HOME/.steam/steam/steamapps/common/MountBlade Warband/Modules/Native/SceneObj/scn_multi_scene_1.sco"}
+source_explicit=0
+project_target=""
+fork_from=""
+brief=""
+brief_set=0
+prepare_only=0
 accept=0
+no_write=""
+plugin_accept=0
 capture=""
 auto_kind=""
 
@@ -18,11 +27,20 @@ usage() {
   cat <<'EOF'
 Usage: bash tools/godot-map/run.sh [options]
 
-Starts the real Godot GUI map prototype on a fresh private MapCore project imported
-from the read-only Native SCO. Mcp.dll is built offline in bubblewrap with the pinned
+Create, continue or fork a private Warband map prototype. Without --project,
+starts a disposable demo from the read-only Native SCO. Mcp.dll is built offline in bubblewrap with the pinned
 .NET SDK, and every edit goes through MapCore's stdio MCP tools.
 
+Examples:
+  bash tools/godot-map/run.sh --project "$PWD/maps/arena-v1" --source "/game/Modules/MyMod/SceneObj/scn_arena.sco" --brief "Open arena"
+  bash tools/godot-map/run.sh --project "$PWD/maps/arena-v1"
+  bash tools/godot-map/run.sh --project "$PWD/maps/arena-v2" --fork-from "$PWD/maps/arena-v1" --brief "Replace the central fight"
+
 Options:
+  --project DIR         Create or reopen this persistent MapCore project (never overwritten)
+  --fork-from DIR       Copy committed geometry/history into a new --project; questions are reset
+  --brief TEXT          Requirements for a fresh or forked prototype; not inherited from parent
+  --prepare-only        Create/open the project and agent.mcp.json, print JSON, do not launch GUI
   --source SCO          Source SCO (default: $GMBT_SCENE or the local Native scn_multi_scene_1.sco)
   --sdk SDK             .NET SDK root containing dotnet 8.0.428 (default: cached spike SDK)
   --godot BIN           Godot 4.5 executable (default: cached Godot mono build)
@@ -34,6 +52,12 @@ Options:
                         godot-map-gui-missing-resource.png, and exit 0 only when all
                         checks pass. The missing-terrain fixture defaults to the sibling
                         Native interior scn_castle_10_prison.sco (override with GMBT_MISSING_SCENE)
+  --no-write            With --accept: keep captures under .temp/godot-map/accept-evidence
+                        and leave tracked docs/evidence untouched (used by tools/check.sh --godot)
+  --plugin-accept       Run the production EditorPlugin end-to-end acceptance in
+                        tools/godot-map/plugin_accept.py against the real Godot editor
+                        (xvfb + software GL), write docs/evidence/m1-plugin-acceptance.json
+                        and exit 0 only when all checks and negatives pass
   --capture PATH        Render one frame of the real GUI to PATH and exit (requires display)
   --help                Show this help and exit 0
 
@@ -58,7 +82,18 @@ while (( $# > 0 )); do
   case "$1" in
     --source)
       (( $# >= 2 )) || die_usage "--source requires a path"
-      source_sco=$2; shift 2 ;;
+      source_sco=$2; source_explicit=1; shift 2 ;;
+    --project)
+      (( $# >= 2 )) || die_usage "--project requires a directory"
+      project_target=$2; shift 2 ;;
+    --fork-from)
+      (( $# >= 2 )) || die_usage "--fork-from requires a project directory"
+      fork_from=$2; shift 2 ;;
+    --brief)
+      (( $# >= 2 )) || die_usage "--brief requires text"
+      brief=$2; brief_set=1; shift 2 ;;
+    --prepare-only)
+      prepare_only=1; shift ;;
     --sdk)
       (( $# >= 2 )) || die_usage "--sdk requires a directory"
       sdk=$2; shift 2 ;;
@@ -70,6 +105,10 @@ while (( $# > 0 )); do
       auto_kind=$2; shift 2 ;;
     --accept)
       accept=1; shift ;;
+    --no-write)
+      no_write=1; shift ;;
+    --plugin-accept)
+      plugin_accept=1; shift ;;
     --capture)
       (( $# >= 2 )) || die_usage "--capture requires a path"
       capture=$2; shift 2 ;;
@@ -81,8 +120,20 @@ while (( $# > 0 )); do
   esac
 done
 
-if (( accept )) && [[ -n "$capture" ]]; then
-  die_usage "--accept writes its own evidence capture; do not combine it with --capture"
+if [[ -n "$fork_from" && -z "$project_target" ]]; then
+  die_usage "--fork-from requires a new --project"
+fi
+if [[ -n "$fork_from" && $source_explicit -eq 1 ]]; then
+  die_usage "choose --source for a fresh prototype or --fork-from to keep geometry"
+fi
+if (( accept || plugin_accept )) && { [[ -n "$project_target$fork_from" ]] || (( brief_set || prepare_only )); }; then
+  die_usage "project/brief/prepare options are for normal use, not acceptance"
+fi
+if [[ -n "$no_write" && $accept -eq 0 ]]; then
+  die_usage "--no-write is only valid with --accept"
+fi
+if (( accept || plugin_accept )) && [[ -n "$capture" ]]; then
+  die_usage "--accept/--plugin-accept write their own evidence capture; do not combine them with --capture"
 fi
 case "$auto_kind" in
   ""|Prop|Plant|Entry) ;;
@@ -94,24 +145,28 @@ python_bin=$(command -v python3 || true)
 command -v bwrap >/dev/null 2>&1 || die_usage "bwrap is required for the offline MCP build"
 abspath() { "$python_bin" -c 'import os, sys; print(os.path.abspath(sys.argv[1]))' "$1"; }
 
-[[ -f "$source_sco" && -r "$source_sco" ]] || die_usage "source SCO missing or unreadable: $source_sco"
+if [[ -z "$project_target" ]] || (( source_explicit )); then
+  [[ -f "$source_sco" && -r "$source_sco" ]] || die_usage "source SCO missing or unreadable: $source_sco"
+fi
 [[ -d "$sdk" && -x "$sdk/dotnet" ]] || die_usage ".NET SDK missing dotnet executable: $sdk"
-if [[ "$godot" != */* ]]; then
+if (( ! prepare_only )) && [[ "$godot" != */* ]]; then
   resolved=$(command -v "$godot" || true)
   [[ -n "$resolved" ]] || die_usage "Godot executable not found on PATH: $godot"
   godot=$resolved
 fi
-[[ -x "$godot" ]] || die_usage "Godot executable missing or not executable: $godot"
+if (( ! prepare_only )); then
+  [[ -x "$godot" ]] || die_usage "Godot executable missing or not executable: $godot"
+fi
 [[ -f "$repo/src/Mcp/Mcp.csproj" ]] || die_usage "Mcp project not found under $repo/src/Mcp"
 
 source_sco=$(abspath "$source_sco")
 sdk=$(abspath "$sdk")
 godot=$(abspath "$godot")
 
-if (( accept )); then
-  command -v xvfb-run >/dev/null 2>&1 || die_usage "--accept requires xvfb-run for hidden real-window rendering"
-else
-  [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] || die_usage "no display available (set DISPLAY or WAYLAND_DISPLAY)"
+if (( accept || plugin_accept )); then
+  command -v xvfb-run >/dev/null 2>&1 || die_usage "--accept/--plugin-accept require xvfb-run for hidden real-window rendering"
+elif (( ! prepare_only )); then
+  [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] || die_usage "no display available (set DISPLAY or WAYLAND_DISPLAY; use --prepare-only for headless setup)"
 fi
 
 mkdir -p "$work"
@@ -171,36 +226,52 @@ rm -rf -- "$build_tmp"
 build_tmp=""
 
 if (( accept )); then
-  exec "$python_bin" -B "$accept_py" \
-    --repo "$repo" --source "$source_sco" --sdk "$sdk" --godot "$godot" --mcp-dll "$mcp_dll"
+  accept_args=("--repo" "$repo" "--source" "$source_sco" "--sdk" "$sdk" --godot "$godot" "--mcp-dll" "$mcp_dll")
+  [[ -n "$no_write" ]] && accept_args+=(--no-write)
+  exec "$python_bin" -B "$accept_py" "${accept_args[@]}"
+fi
+
+if (( plugin_accept )); then
+  exec "$python_bin" -B "$plugin_accept_py" \
+    --source "$source_sco" --sdk "$sdk" --godot "$godot" --mcp-dll "$mcp_dll" \
+    --backend "$backend_py" --work-dir "$work"
 fi
 
 mkdir -p "$work/projects" "$work/runs"
 run_id=$("$python_bin" -c 'import secrets; print(secrets.token_hex(4))')
-project="$work/projects/project.$run_id"
-while [[ -e "$project" ]]; do
-  run_id=$("$python_bin" -c 'import secrets; print(secrets.token_hex(4))')
+if [[ -n "$project_target" ]]; then
+  project=$(abspath "$project_target")
+else
   project="$work/projects/project.$run_id"
-done
+  while [[ -e "$project" ]]; do
+    run_id=$("$python_bin" -c 'import secrets; print(secrets.token_hex(4))')
+    project="$work/projects/project.$run_id"
+  done
+  echo "godot-map: temporary demo; use --project DIR for your own persistent prototype" >&2
+fi
 snapshot_file="$work/runs/snapshot.$run_id.json"
+prepare_args=(--project "$project" --mcp-dll "$mcp_dll" --sdk "$sdk")
+if [[ -z "$project_target" ]] || (( source_explicit )); then
+  prepare_args+=(--source "$source_sco")
+fi
+prepare_args+=(prepare)
+[[ -n "$fork_from" ]] && prepare_args+=(--fork-from "$(abspath "$fork_from")")
+(( brief_set )) && prepare_args+=(--brief "$brief")
 
-if ! "$python_bin" -B "$backend_py" --project "$project" --mcp-dll "$mcp_dll" --sdk "$sdk" \
-    --source "$source_sco" init >"$snapshot_file.tmp"; then
-  echo "godot-map: failed to initialize a fresh MapCore project" >&2
-  if [[ -s "$snapshot_file.tmp" ]]; then
-    "$python_bin" - "$snapshot_file.tmp" <<'PY' >&2 || cat "$snapshot_file.tmp" >&2
-import json, sys
-try:
-    error = json.load(open(sys.argv[1], encoding="utf-8"))["error"]
-    print(f"{error['code']}: {error['message']}")
-except Exception:
-    raise SystemExit(1)
-PY
-  fi
+if ! "$python_bin" -B "$backend_py" "${prepare_args[@]}" >"$snapshot_file.tmp"; then
+  echo "godot-map: could not prepare project" >&2
+  cat "$snapshot_file.tmp" >&2
   rm -f -- "$snapshot_file.tmp"
   exit 1
 fi
 mv -- "$snapshot_file.tmp" "$snapshot_file"
+source_sco=$("$python_bin" -c 'import json,sys; print(json.load(open(sys.argv[1]))["source_path"])' "$snapshot_file")
+echo "godot-map: project=$project" >&2
+echo "godot-map: agent config=$project/agent.mcp.json" >&2
+if (( prepare_only )); then
+  cat "$snapshot_file"
+  exit 0
+fi
 
 godot_args=(--path "$project_dir" --audio-driver Dummy -- --project "$project" --mcp-dll "$mcp_dll"
   --sdk "$sdk" --backend "$backend_py" --python "$python_bin" --snapshot "$snapshot_file" --source "$source_sco")

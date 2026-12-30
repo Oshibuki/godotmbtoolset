@@ -1406,7 +1406,77 @@ def check_terrain_brush(server, scene, before, project_dir=None):
     assert current["object_count"] == scene["object_count"]
 
 
+def check_questions():
+    project = Path("clarification-project")
+    question_id = str(uuid.uuid4())
+    with Client(project, SOURCE) as agent:
+        original = agent.initialize()
+        before = {p.name: p.read_bytes() for p in project.iterdir() if p.is_file()}
+        args = {"question_id": question_id, "question": "Which spawn should remain clear?",
+                "context": "Both teams have entry points.", "options": ["Team 1", "Team 2"],
+                "expected_revision": original["revision"]}
+        question = agent.call("ask_question", **args)
+        assert question["status"] == "pending" and not question["stale"]
+        assert question["answer"] is None and question["requires_edit_approval"]
+        assert agent.call("ask_question", **args) == question
+        agent.call("ask_question", **{**args, "question": "Different question"}, error="question_conflict")
+        for invalid in ({"question": " "}, {"question": "x" * 2001}, {"context": "x" * 4001},
+                        {"options": ["x"] * 9}, {"options": ["x", " x "]}, {"options": [1]}):
+            agent.call("ask_question", **{**args, **invalid}, error=-32602)
+        assert agent.call("read_questions")["total"] == 1
+        # Keep the scene-owning stdio process alive while the editor's second process answers.
+        with Client(project, questions_only=True) as editor:
+            editor.initialize()
+            editor.call("read", error="questions_only")
+            editor.call("undo", expected_revision=0, session_id=original["session_id"], error="questions_only")
+            listed = editor.call("read_questions", question_id=question_id)
+            assert listed["questions"] == [question]
+            editor.call("answer_question", question_id=question_id, answer=" ", error=-32602)
+            answered = editor.call("answer_question", question_id=question_id, answer="Keep both clear")
+            assert answered["status"] == "answered" and answered["answer"] == "Keep both clear"
+            assert editor.call("answer_question", question_id=question_id, answer="Keep both clear") == answered
+            editor.call("answer_question", question_id=question_id, answer="Other", error="question_closed")
+            editor.call("cancel_question", question_id=question_id, error="question_closed")
+        assert agent.call("read_questions", question_id=question_id)["questions"] == [answered]
+        after = agent.call("read")
+        assert after["revision"] == original["revision"] and after["content_hash"] == original["content_hash"]
+        for name, data in before.items():
+            assert (project / name).read_bytes() == data
+        pending = agent.call("ask_question", question="How much clearance?", expected_revision=0)
+        prop = first(agent)
+        agent.commit(0, agent.preview(0, prop, 0.125))
+        stale = agent.call("read_questions", question_id=pending["question_id"])["questions"][0]
+        assert stale["stale"] and stale["current_revision"] == 1
+        with Client(project, questions_only=True) as editor:
+            editor.initialize()
+            # An old basis revision does not prevent a human answer.
+            result = editor.call("answer_question", question_id=pending["question_id"], answer="10 meters")
+            assert result["stale"] and result["status"] == "answered"
+        cancelled = agent.call("ask_question", question="Optional decoration?", expected_revision=1)
+        cancelled = agent.call("cancel_question", question_id=cancelled["question_id"])
+        assert cancelled["status"] == "cancelled"
+        assert agent.call("cancel_question", question_id=cancelled["question_id"]) == cancelled
+        agent.call("answer_question", question_id=cancelled["question_id"], answer="Yes", error="question_closed")
+        agent.call("read_questions", status="invalid", error=-32602)
+        agent.call("read_questions", limit=201, error=-32602)
+        agent.call("ask_question", question="Old basis", expected_revision=0, error="stale_revision")
+    with Client(project) as reopened:
+        state = reopened.initialize()
+        page = reopened.call("read_questions", limit=1)
+        assert page["total"] == 3 and page["has_more"] and page["next_offset"] == 1
+        assert reopened.call("read_questions", question_id=question_id)["questions"][0]["answer"] == "Keep both clear"
+        assert reopened.call("read_questions", status="pending")["total"] == 0
+        assert state["revision"] == 1
+        inbox = project / "questions.json"
+        saved = inbox.read_bytes()
+        inbox.write_text("[null]")
+        reopened.call("read_questions", error="invalid_data")
+        inbox.write_bytes(saved)
+        assert reopened.call("read_questions")["total"] == 3
+
+
 def main():
+    check_questions()
     source = Path(SOURCE).read_bytes()
     assert digest(source) == SOURCE_HASH
     original, original_objects, abandoned = interrupt_commit()
@@ -1552,7 +1622,7 @@ def main():
         resumed = server.call("resume", expected_revision=7, savepoint_id=point["savepoint_id"])
         assert resumed["savepoint_id"] == point["savepoint_id"] and resumed["object_count"] == 624
 
-    # Duplicate and delete through the real MCP seam.
+    # Duplicate and delete through the real MCP seam, with structural export validation.
     with Client(PROJECT) as server:
         server.initialize()
         prop = server.call("read_objects", kind="Prop", limit=1)["objects"][0]
@@ -1561,6 +1631,29 @@ def main():
                           object_id=prop["id"], position=prop["position"])
         assert dup["object_count"] == before_count + 1 and dup["object_id"] != prop["id"]
         assert len(server.call("read_objects", object_ids=[dup["object_id"]], expected_revision=8)["objects"]) == 1
+        add_report = server.write("export", 8)
+        assert add_report["revision"] == 8 and add_report["object_count"] == before_count + 1
+        assert add_report["content_hash"] == dup["content_hash"] and add_report["gates"] == GATES
+        assert add_report["validation"] == dup["validation"]
+        assert server.verify(add_report) == add_report
+        deleted = server.call("delete", session_id=server.owner, expected_revision=8,
+                              object_id=dup["object_id"])
+        assert deleted["revision"] == 9 and deleted["content_hash"] != dup["content_hash"]
+        assert server.call("read")["object_count"] == before_count
+        assert server.call("read_objects", object_ids=[dup["object_id"]], expected_revision=9)["objects"] == []
+        delete_report = server.write("export", 9)
+        assert delete_report["revision"] == 9 and delete_report["object_count"] == before_count
+        assert delete_report["content_hash"] == deleted["content_hash"] and delete_report["gates"] == GATES
+        assert delete_report["validation"] == deleted["validation"]
+        assert server.verify(delete_report) == delete_report
+        structural_export = {
+            "afterAdd": {"revision": add_report["revision"], "object_count": add_report["object_count"],
+                         "validation": add_report["validation"], "gates": add_report["gates"],
+                         "verified": True},
+            "afterDelete": {"revision": delete_report["revision"], "object_count": delete_report["object_count"],
+                            "validation": delete_report["validation"], "gates": delete_report["gates"],
+                            "verified": True},
+        }
 
     with Client(PROJECT) as server:
         server.initialize()
@@ -1598,6 +1691,7 @@ def main():
         },
         "resourceRead": RESOURCE_EVIDENCE,
         "searchRead": SEARCH_EVIDENCE,
+        "structuralExport": structural_export,
         "verified": [
 "stdio handshake and tool allowlist", "side-effect-free reads and previews",
             "session-free read seam, scene inspection and resource catalog",
@@ -1612,7 +1706,8 @@ def main():
             "exclusive process owner", "session and preview ownership", "stale revision rejection",
             "interrupted journal publication", "persistent LIFO undo", "unknown-byte export block",
             "fresh staging and failed write cleanup", "disk parse, structure, hash and manifest failures",
-            "same content at wrong revision or project", "non-Native gate exclusion"
+            "same content at wrong revision or project", "non-Native gate exclusion",
+            "object duplicate and delete with structural staging export and validation"
         ],
     }, indent=2))
 

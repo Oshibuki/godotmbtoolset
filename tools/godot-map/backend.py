@@ -14,6 +14,7 @@ import json
 import math
 import os
 import select
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -26,6 +27,7 @@ INITIALIZE = {
     "clientInfo": {"name": "godot-map-prototype", "version": "1"},
 }
 MCP_TOOLS = sorted([
+    "answer_question", "ask_question", "cancel_question", "read_questions",
     "catalog", "commit", "decode_terrain", "delete", "duplicate", "entry", "export",
     "height_baseline", "history", "inspect", "line", "lookup_terrain_code", "mesh", "orient",
     "passage", "place", "preview", "probe", "read", "read_delta", "read_objects", "redo",
@@ -97,15 +99,18 @@ def tool_message(raw, tool):
 class McpSession:
     """Owns one Mcp.dll process and one MCP session for the duration of a command."""
 
-    def __init__(self, mcp_dll, project, sdk, import_source=None, module_root=None):
+    def __init__(self, mcp_dll, project, sdk, import_source=None, module_root=None, questions_only=False):
         self.mcp_dll = Path(mcp_dll).resolve()
         self.sdk = Path(sdk).resolve()
+        self.questions_only = questions_only
         dotnet = self.sdk / "dotnet"
         if not self.mcp_dll.is_file():
             raise BackendError("missing_mcp_dll", "Mcp.dll was not built; run through tools/godot-map/run.sh.")
         if not dotnet.is_file():
             raise BackendError("missing_sdk", "The configured .NET SDK does not contain a dotnet executable.")
         command = [str(dotnet), str(self.mcp_dll), "--headless", str(project), ]
+        if questions_only:
+            command += ["--questions-only"]
         if import_source is not None:
             command += ["--import", str(Path(import_source).resolve())]
         if module_root is not None:
@@ -210,7 +215,7 @@ class McpSession:
         self.tools = sorted(tool["name"] for tool in listed.get("tools", []))
         if self.tools != MCP_TOOLS:
             raise BackendError("mcp_protocol_error", "Unexpected MCP tool allowlist.", tools=self.tools)
-        return self.call_tool("read")
+        return {} if self.questions_only else self.call_tool("read")
 
     def call_tool(self, name, arguments=None):
         arguments = arguments or {}
@@ -573,6 +578,7 @@ def snapshot_from_session(session, project, source_path):
         "resources": module_meta,
         "history": history_data,
         "pagination": {"limit": PAGE_LIMIT, "pages": pages},
+        "prototype": read_launch(project),
     }
 
 
@@ -598,6 +604,138 @@ def find_object(snapshot, object_id):
     return None
 
 
+def read_launch(project):
+    path = Path(project) / "launch.json"
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or data.get("schema_version") != 1:
+            raise ValueError()
+        if not isinstance(data.get("source_path"), str) or not isinstance(data.get("brief", ""), str):
+            raise ValueError()
+        return data
+    except (OSError, ValueError):
+        raise BackendError("invalid_launch_metadata", "The project's launch.json is invalid.")
+
+
+def write_local_json(path, data):
+    temporary = path.with_name(path.name + ".tmp-" + uuid.uuid4().hex)
+    try:
+        temporary.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def project_source(project, source):
+    imported = Path(project) / "source.sco"
+    if source is not None:
+        if not source.is_file():
+            raise BackendError("missing_source", "The selected source SCO does not exist.")
+        if imported.is_file() and digest_file(source) != digest_file(imported):
+            raise BackendError("source_mismatch", "This project was imported from different SCO bytes. Choose a new --project for a fresh prototype.")
+        return source
+    launch = read_launch(project)
+    remembered = Path(launch["source_path"]) if launch.get("source_path") else None
+    if remembered is not None and remembered.is_file():
+        if imported.is_file() and digest_file(remembered) != digest_file(imported):
+            raise BackendError("source_mismatch", "The original SCO changed. Reopen with the project's source.sco or create a fresh prototype.")
+        return remembered
+    return imported if imported.is_file() else None
+
+
+def agent_config(options, project, source):
+    args = [str(Path(options.mcp_dll).resolve()), "--headless", str(project)]
+    module = module_root_for(source)
+    if module:
+        args += ["--module-root", module]
+    return {"mcpServers": {"godotmbtoolset": {
+        "command": str(Path(options.sdk).resolve() / "dotnet"), "args": args,
+        "env": {"DOTNET_ROOT": str(Path(options.sdk).resolve()), "DOTNET_NOLOGO": "1"},
+    }}}
+
+
+def command_prepare(options, project, source):
+    parent = Path(options.fork_from).resolve() if options.fork_from else None
+    if parent is not None and not (options.brief or "").strip():
+        raise BackendError("missing_brief", "A fork requires a new --brief describing what replaces the old goal.")
+    if parent is not None and source is not None:
+        raise BackendError("conflicting_inputs", "Choose --fork-from to keep geometry or --source to start fresh.")
+    if parent is not None and (parent == project or parent in project.parents):
+        raise BackendError("invalid_project", "The new prototype must be outside its parent project directory.")
+    if parent is not None and project.exists():
+        raise BackendError("project_exists", "The fork target already exists. Choose a new --project.")
+    if project.exists() and not (project / "project.json").is_file():
+        raise BackendError("project_exists", "The target exists but is not a MapCore project. Choose a new directory.")
+    if project.exists() and options.brief is not None:
+        raise BackendError("project_exists", "A new brief needs a new prototype. Use --fork-from with a new --project.")
+    brief = options.brief or ""
+    if len(brief) > 8000:
+        raise BackendError("invalid_brief", "Keep the prototype brief within 8000 characters.")
+    mode = "continue" if project.exists() else "fresh"
+    if parent is not None:
+        if not (parent / "project.json").is_file():
+            raise BackendError("project_missing", "The parent MapCore project does not exist.")
+        source = project_source(parent, None)
+        project.parent.mkdir(parents=True, exist_ok=True)
+        staging = project.with_name(project.name + ".fork-" + uuid.uuid4().hex)
+        staging.mkdir(mode=0o700)
+        try:
+            with McpSession(options.mcp_dll, parent, options.sdk, module_root=module_root_for(source)) as session:
+                state = session.initialize()
+                names = ("source.sco", "project.json", "journal.json")
+                before = {name: digest_file(parent / name) for name in names}
+                for name in names:
+                    shutil.copy2(parent / name, staging / name)
+                current = session.call_tool("read")
+                if (current["revision"] != state["revision"] or current["content_hash"] != state["content_hash"]
+                        or any(digest_file(parent / name) != before[name] or digest_file(staging / name) != before[name]
+                               for name in names)):
+                    raise BackendError("inconsistent_read", "The parent changed during the fork; retry when editing is idle.")
+            write_local_json(staging / "launch.json", {
+                "schema_version": 1, "source_path": str(source),
+                "source_sha256": digest_file(staging / "source.sco"), "brief": brief,
+                "parent_project": str(parent), "fork_revision": state["revision"],
+            })
+            staging.rename(project)
+        finally:
+            if staging.exists():
+                shutil.rmtree(staging)
+        mode = "fork"
+    elif not project.exists():
+        if source is None:
+            raise BackendError("missing_source", "A fresh prototype requires --source SCO; use --fork-from to keep committed geometry.")
+        command_init(options, project, source)
+        launch = read_launch(project)
+        launch["brief"] = brief
+        write_local_json(project / "launch.json", launch)
+    source = project_source(project, source)
+    body = command_snapshot(options, project, source)
+    config_path = project / "agent.mcp.json"
+    write_local_json(config_path, agent_config(options, project, source))
+    prototype = read_launch(project)
+    brief_path = project / "AGENT_BRIEF.md"
+    brief_path.write_text(
+        "# Prototype brief\n\n"
+        + "Project: " + str(project) + "\n\n"
+        + "## Current goal\n\n" + (prototype.get("brief") or "No brief supplied. Ask the operator for the goal before dependent edits.") + "\n\n"
+        + "This goal replaces the parent's requirements. Do not reuse previous assumptions or answers.\n\n"
+        + "Parent: " + str(prototype.get("parent_project") or "none (fresh source)") + "\n"
+        + "Fork revision: " + str(prototype.get("fork_revision", "not applicable")) + "\n\n"
+        + "## Workflow\n\n"
+        + "Read the current scene and revision first. Ask ask_question when a decision needs the operator; read_questions before dependent edits. "
+        + "No answer or cancellation is consent. Preview bounded changes and obtain the requested review before committing. "
+        + "An answer clarifies requirements and does not approve edits. Export and validate the staged run, then report its path and unverified game checks.\n\n"
+        + "Only one scene-writing MCP connection can own this project. Release it before GUI scene editing or forking. "
+        + "The editor's question-only connection can answer while the agent remains connected.\n",
+        encoding="utf-8",
+    )
+    _record_recent(str(project), body["snapshot"]["source"]["name"], body["snapshot"]["source"]["sha256"])
+    return {**body, "mode": mode, "source_path": str(source),
+            "agent_config": str(config_path), "agent_brief": str(brief_path), "prototype": prototype}
+
+
 def command_init(options, project, source):
     if not source:
         raise BackendError("missing_source", "The init command requires --source SCO.")
@@ -612,6 +750,10 @@ def command_init(options, project, source):
         snapshot = snapshot_from_session(session, project, source)
     if snapshot["source"]["sha256"] != original_sha:
         raise BackendError("source_mismatch", "Imported source hash does not match the requested SCO.")
+    write_local_json(project / "launch.json", {
+        "schema_version": 1, "source_path": str(source),
+        "source_sha256": original_sha, "brief": "", "parent_project": None,
+    })
     _record_recent(str(Path(project).resolve()), snapshot["source"]["name"], snapshot["source"]["sha256"])
     return {"snapshot": snapshot}
 
@@ -1068,6 +1210,32 @@ def command_evidence_dashboard(_options, _project, _source):
     return {"gates": gates, "evidence_dir": str(evidence_dir)}
 
 
+def command_questions(options, project, source):
+    with McpSession(options.mcp_dll, project, options.sdk, questions_only=True) as session:
+        session.initialize()
+        if options.command == "list-questions":
+            arguments = {"limit": options.limit, "offset": options.offset}
+            if options.status:
+                arguments["status"] = options.status
+            if options.question_id:
+                arguments["question_id"] = options.question_id
+            tool = "read_questions"
+        elif options.command == "ask-question":
+            arguments = {"question": options.question, "expected_revision": options.revision}
+            if options.context:
+                arguments["context"] = options.context
+            if options.question_id:
+                arguments["question_id"] = options.question_id
+            tool = "ask_question"
+        else:
+            arguments = {"question_id": options.question_id}
+            tool = "answer_question" if options.command == "answer-question" else "cancel_question"
+            if tool == "answer_question":
+                arguments["answer"] = options.answer
+        result = session.call_tool(tool, arguments)
+        return {"snapshot": None, "result": result}
+
+
 def command_list_savepoints(options, project, source):
     """List persistent savepoints recorded in the journal (read-only)."""
     with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
@@ -1252,11 +1420,14 @@ def build_parser():
         epilog="Common options must precede the command. Success prints {ok:true,...}; failure prints "
                "{ok:false,error:{...}} and exits 1. No command writes the source SCO.",
     )
-    parser.add_argument("--project", required=True, help="MapCore project directory under .temp/godot-map/projects")
+    parser.add_argument("--project", required=True, help="Private MapCore project directory")
     parser.add_argument("--mcp-dll", required=True, help="Path to the Release Mcp.dll built from src/Mcp")
     parser.add_argument("--sdk", required=True, help=".NET SDK root containing dotnet (fixed 8.0.428)")
     parser.add_argument("--source", help="Original source SCO path (read for --import and filename only)")
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
+    prepare = commands.add_parser("prepare", help="Create, reopen or fork a persistent prototype and write its agent MCP config")
+    prepare.add_argument("--fork-from", help="Existing MapCore project whose committed geometry is copied")
+    prepare.add_argument("--brief", help="New prototype requirements; never inherits the parent brief")
     commands.add_parser("init", help="Create a fresh random project via MCP --import and fetch the full snapshot")
     commands.add_parser("snapshot", help="Read a bounded, paginated snapshot in a fresh MCP session")
     commands.add_parser("evidence-dashboard", help="Read G1-G5 evidence status from docs/evidence (read-only)")
@@ -1299,6 +1470,21 @@ def build_parser():
     list_runs = commands.add_parser("list-runs", help="List this private project's published staged runs (read-only)")
     revalidate = commands.add_parser("revalidate-run", help="Revalidate an existing staged run through MCP")
     revalidate.add_argument("--run-id", required=True, help="Staged run UUID")
+    questions = commands.add_parser("list-questions", help="Read the agent clarification inbox without taking scene ownership")
+    questions.add_argument("--question-id")
+    questions.add_argument("--status", choices=["pending", "answered", "cancelled"])
+    questions.add_argument("--limit", type=int, default=100)
+    questions.add_argument("--offset", type=int, default=0)
+    ask = commands.add_parser("ask-question", help="Ask a clarification without modifying the scene")
+    ask.add_argument("--question", required=True)
+    ask.add_argument("--revision", type=int, required=True)
+    ask.add_argument("--context")
+    ask.add_argument("--question-id")
+    answer = commands.add_parser("answer-question", help="Answer a pending clarification without approving edits")
+    answer.add_argument("--question-id", required=True)
+    answer.add_argument("--answer", required=True)
+    cancel = commands.add_parser("cancel-question", help="Cancel a pending clarification")
+    cancel.add_argument("--question-id", required=True)
     return parser
 
 
@@ -1307,6 +1493,11 @@ def main():
     project = Path(options.project).resolve()
     source = Path(options.source).resolve() if options.source else None
     handlers = {
+        "prepare": command_prepare,
+        "list-questions": command_questions,
+        "ask-question": command_questions,
+        "answer-question": command_questions,
+        "cancel-question": command_questions,
         "init": command_init,
         "snapshot": command_snapshot,
         "commit-move": command_commit_move,
@@ -1328,6 +1519,8 @@ def main():
         "recent": command_recent,
     }
     try:
+        if options.command not in ("init", "import", "prepare", "recent", "evidence-dashboard", "list-questions", "ask-question", "answer-question", "cancel-question"):
+            source = project_source(project, source)
         body = handlers[options.command](options, project, source)
         payload = {"ok": True, **body}
         code = 0

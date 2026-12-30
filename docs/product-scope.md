@@ -112,17 +112,27 @@ current G1 evidence to that milestone at G4.
   bounded SCO terrain heightfield, 69 resolved BRF model groups with real DDS
   diffuse textures, explicit diagnostic placeholders for 122 unresolved
   objects, and revisions 0 to 2. Terrain and BRF presentation remains prototype
-  projection; normal maps/shader effects/animation and engine-verified
-  coordinate/rotation mapping are not included, and it does not replace the
-  production Godot adapter.
+  projection; normal maps/shader effects/animation are not included, and the
+  prototype window remains a derived projection.
+- Production milestone M1 automated evidence is recorded: the production
+  EditorPlugin addon docks the projection, inspector and export panels inside
+  the pinned Godot 4.5.1 Mono editor and completes the real select → preview →
+  commit → staged export → undo loop through MapCore over MCP
+  ([plugin acceptance](evidence/m1-plugin-acceptance.json)). Coordinates,
+  rotation, unit scale and terrain-cell mapping are verified in the Godot
+  runtime against a committed Native golden sample with tamper-negative replay
+  ([coordinate golden](evidence/m1-coordinate-mapping.json)). These are
+  automated evidence only: the M1 human checklist remains pending operator
+  sign-off and does not change G1–G5 or promote a gate.
 - An edited revision 1 Native export ([run `a73e04d4…`](evidence/g2-staged-battle-load.json))
   passed G1 and loaded in an isolated no-steam WSE2 client for G2. The launcher
   mounted the verified staged bytes read-only before launch and recorded the
   expected Battle map-start line and a post-load view. The AI mesh stayed
   stale. The MCP export report itself leaves G2 through G5 NOT VERIFIED;
   separate live records establish G2 and, for one staged export, G3. G4 human
-  playtesting passed on staged export run `f0bc6094`; G5 release checks remain
-  open.
+  playtesting passed on staged export run `f0bc6094`; G5 release **PASS** with
+  original Steam DLLs, standard Wine captures (native + wse2), and human-completed
+  Battle with no blocking defects.
 - The [headless C# map core](design/map-core.md) imports a scene, previews
   and commits prop moves, resumes saved edits, and persists LIFO undo.
   The [Native sample replay](evidence/map-core.json) restored the original
@@ -138,7 +148,8 @@ current G1 evidence to that milestone at G4.
   probe reached `Starting map multi_scene_1 in mode multiplayer_bt` and bound
   UDP 7240 under wined3d software rendering. This probe used a stock map
   and satisfies no acceptance gate. G4 human playtesting passed on staged
-  export run `f0bc6094`; G5 release checks and Steam-DLL evidence remain open.
+  export run `f0bc6094`; G5 release **PASS** with original Steam DLLs and
+  human-completed Battle; no blocking defects.
   G3 is separately recorded for one staged no-steam WSE2 export with both-team
   observer review.
 - The [standard Wine replay](evidence/wine-acceptance-replay.json) passed

@@ -1,3 +1,4 @@
+@tool
 extends Control
 
 # Top-down mini-map overlay for the Godot map projection. It draws a bounded

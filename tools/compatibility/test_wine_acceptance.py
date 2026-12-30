@@ -63,7 +63,7 @@ class ShellLauncherTest(unittest.TestCase):
                 (args[index], args[index + 1], args[index + 2])
                 for index, arg in enumerate(args[:-2]) if arg in ("--bind", "--ro-bind")
             ]
-            game = home / ".steam/steam/steamapps/common/MountBlade Warband"
+            game = home / ".local/share/Steam/steamapps/common/MountBlade Warband"
             expected_bindings = (
                 ("--bind", str(run / "home"), "/probe-home"),
                 ("--bind", str(run / "evidence"), "/evidence"),

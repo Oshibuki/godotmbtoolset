@@ -117,7 +117,21 @@ the next specification.
 
 ### Phase D and E
 - [ ] Update the design, README, evidence record, and handoff with measured Wine results.
-- [ ] Verify G1 to G5 against the real Warband artifact and report each gate as VERIFIED, NOT VERIFIED, or INCONCLUSIVE.
+- [x] G5 release verification: original Steam DLLs, standard Wine captures (native + wse2), human operator completed 3-minute multiplayer_bt Battle on `scn_multi_scene_1` with both-team spawns, infantry/cavalry routes, terrain/collision, 32-slot bot fill and no blocking defects. [G5 captures](docs/evidence/g5-steam-captures.json)
+
+## Production milestones M1–M2 (ticket #88)
+
+Decision: [issue #88](https://github.com/Oshibuki/godotmbtoolset/issues/88), recorded in
+[roadmap](docs/roadmap.md#production-milestones). Production completion = M1 + M2;
+no new G gates, G1–G5 stay closed, status derives only from evidence.
+
+- [x] Decide production Godot Editor plugin shape and boundary (#93, decided in M1 spec #95: docked `@tool` EditorPlugin addon over the existing MapCore MCP seam, community adapter remains debug-only).
+- [x] Verify engine-level coordinate/rotation/unit mapping with a golden sample and tests (#92, #96): [golden sample](tools/godot-map/golden/coordinate_mapping_golden.json) · [evidence](docs/evidence/m1-coordinate-mapping.json).
+- [x] Build the production Godot Editor plugin (EditorPlugin dock: projection, inspector, export) (#97): `tools/godot-map/project/addons/godot_mb_toolset/`.
+- [ ] Run M1 acceptance: automated evidence recorded ([coordinate golden](docs/evidence/m1-coordinate-mapping.json), [plugin acceptance](docs/evidence/m1-plugin-acceptance.json)); replayable with tamper rejection and `check.sh --fast` PASS; remaining: operator human checklist signature for the real Godot window before M1 PASS.
+- [x] Record M1 automated evidence through a real Godot 4.5.1 editor under xvfb with the plugin missing negative case rejected (#98).
+- [ ] Design Windows portable packaging (#94, after #93).
+- [ ] Run M2 acceptance on a real Windows host; record evidence and any NOT VERIFIED items.
 
 ## Isolated no-steam WSE2 probe
 
@@ -195,7 +209,8 @@ the next specification.
 - [x] Drive preview-to-commit prop moves, undo and validated staged export through MapCore over MCP.
 - [x] Capture a real rendered GUI frame and record replayable evidence with source hash and gate boundaries.
 - [x] Project the SCO terrain heightfield and BRF models/diffuse textures (integrated on `main` via merge `7febe0b`).
-- [ ] Verify production coordinate/rotation mapping and connect the replaceable Godot MCP adapter.
+- [x] Verify the coordinate rotation/unit mapping against the Godot golden sample and record replayable evidence (#96).
+- [ ] Connect the replaceable Godot MCP adapter (IvanMurzak bridge remains outside the M1 edit path).
 
 ## Godot editor usability backlog (P0–P2)
 
@@ -235,9 +250,21 @@ No item grants G3–G5 credit.
 - [x] Add a G1–G5 evidence dashboard with status, evidence links, unresolved reasons and human checklist items. (#50)
 - [x] Translate domain errors into actionable guidance and provide built-in onboarding/help. (#51)
 
+Wayfinder #90 reconciliation (2026-12-30): story 23 is done (#70, inspector shows
+name/kind/stable ID, native position, rotation, scale, EntryNo and MenuEntryNo),
+so P1 is 16/16 and P2 is 8/9 (only portable Windows packaging open). MapCore
+structural add/remove is implemented at state/journal level
+(`MapProject.AddObject/AddObjects/RemoveObject/DuplicateObject/DeleteObject`,
+`SceneModel.ApplyObjects`, `SerializeObjects`) — no ScoFormat extension is
+missing. The two gaps found during the #90 check are fixed and covered by
+evidence: `DeleteObject` now removes under one writer lock (`39acc22`), and
+`Serialize` switches to a validated full-object structural path for add/remove
+states (`6688680`). `check.sh --godot` runs GUI acceptance with `--no-write` and
+replays `docs/evidence/godot-map-gui.json`, leaving the worktree clean.
+
 ### P2: production editor, domain depth and platform
 
-- [ ] Build the production Godot Editor plugin with docked projection, inspector and export panel.
+- [x] Build the production Godot Editor plugin with docked projection, inspector and export panel (#97; M1 automated evidence recorded in [m1-plugin-acceptance.json](docs/evidence/m1-plugin-acceptance.json), human checklist pending).
 - [x] Add compatible-grid terrain elevation/material brush workflows with preview, validation and rollback (#72).
 - [x] Add Entry/Passage and AI mesh editing overlays with canonical/advisory distinctions (#58).
 - [x] Add connectivity/route findings, spatial risk findings and estimated nature layer advisories (#55).
@@ -248,5 +275,35 @@ No item grants G3–G5 credit.
 - [x] Add a local HTTP adapter layer exposing the same bounded domain tools to other local clients (#60).
 
 > AI生成
+
+> AI生成
+
+## Agent clarification workflow (current session)
+
+- [x] Trace the affected subsystem.
+- [x] Architect the shape.
+- [x] Blocking first steps. Gates run before fan-out.
+- [x] Independent workstreams. n/a: one coupled MCP/backend/GUI workflow has one implementation owner.
+- [x] Shared mutable state. Project lease owns a separate durable clarification inbox; scene state stays in MapCore.
+- [x] Smallest safe decomposition. One worker owns the coupled change; parent reviews and runs acceptance.
+- [x] Delegate code-writing to a subagent with a named data shape and success criteria.
+- [x] Verify on the matching surface. `tools/check.sh --godot` passed, including native/MCP, coordinate, real GUI and EditorPlugin acceptance. Real HTTP POST, concurrent agent answer, inbox capacity/paging and scene hash invariance passed.
+- [x] Rebase into small, ordered commits. n/a: deliver reviewable working-tree changes without changing existing branch history.
+- [x] If the design is contested, interrogate before shipping. n/a: no contested design.
+- [x] Run Opening a PR. n/a: local implementation requested.
+
+> AI生成
+
+## Rapid prototype workflow (current session)
+
+- [x] Trace the affected subsystem. Startup always created a random project; direction changes had no separate brief or lineage.
+- [x] Architect the shape. Continue, fork committed state with a new brief, or start fresh from source; never reset the parent in place.
+- [x] Blocking first steps. Identify canonical project files and source/module resolution.
+- [x] Independent workstreams. Backend/launcher/docs owner and GUI/smoke owner edit disjoint files.
+- [x] Shared mutable state. Each prototype owns its canonical state, brief, questions and exports.
+- [x] Smallest safe decomposition. Two owners coordinate the prepare command and snapshot prototype metadata.
+- [x] Delegate code-writing with named launch metadata shape and behavioral acceptance.
+- [x] Verify on the matching surface. Real launcher create/fork/reopen and 4 backend workflow tests passed; full `tools/check.sh --godot` passed with 74 compatibility tests and real GUI/plugin acceptance. Source/parent canonical bytes unchanged.
+- [x] Review and report the supported Warband scope and agent host responsibilities in docs/getting-started.md and generated AGENT_BRIEF.md.
 
 > AI生成

@@ -237,7 +237,8 @@ Console.WriteLine(JsonSerializer.Serialize(new
         "repeated and grouped moves", "LIFO undo", "unknown-byte guard",
         "concurrent writers", "savepoint ownership", "corrupt project rejection", "duplicate props",
         "same-revision content conflict", "terrain heightfield decode", "missing and incompatible terrain fixtures",
-        "BRF resource catalog resolution, mesh geometry and machine-readable diagnostics"
+        "BRF resource catalog resolution, mesh geometry and machine-readable diagnostics",
+        "object duplicate, Prop delete and non-Prop delete rejection"
     },
     acceptanceGates = "G1-G5 NOT VERIFIED"
 }, new JsonSerializerOptions { WriteIndented = true }));
@@ -265,9 +266,41 @@ var added = final.AddObject(7, new ObjectAdd(dupId, ObjectKind.Prop, nativeId, p
     propForDup.Rotation.ToArray(), propForDup.Scale.ToArray()));
 Check(added.Revision == 8 && added.Objects.Length == preCount + 1);
 Check(added.Objects.First(o => o.Id == dupId).Name == propForDup.Name + "_copy");
-var deleted = final.RemoveObject(8, new ObjectRemove(dupId));
-Check(deleted.Revision == 9 && deleted.Objects.Length == preCount);
+var addedBytes = final.Serialize(8);
+CheckStructuralExport(addedBytes, "exported-add", preCount + 1, propForDup.Name + "_copy", nativeId,
+    new NativePosition(propForDup.Position.X + 1, propForDup.Position.Y, propForDup.Position.Z));
+var deleted = final.DeleteObject(8, dupId);
+Check(deleted.Revision == 9 && deleted.Objects.Length == preCount && deleted.Objects.All(o => o.Id != dupId));
+Check(deleted.ContentHash != added.ContentHash);
+var deletedBytes = final.Serialize(9);
+CheckStructuralExport(deletedBytes, "exported-delete", preCount, propForDup.Name + "_copy", nativeId, null);
+Check(MapProject.Open("primary").Read().Objects.Length == preCount &&
+      MapProject.Open("primary").Read().Objects.All(o => o.Id != dupId));
+var atNine = final.Read();
 Throws<InvalidOperationException>(() => final.DeleteObject(9, final.Read().Objects.First(o => o.Kind == ObjectKind.Entry).Id));
+Throws<InvalidOperationException>(() => final.DeleteObject(9, final.Read().Objects.First(o => o.Kind == ObjectKind.Plant).Id));
+var afterRejectedDelete = final.Read();
+Check(afterRejectedDelete.Revision == 9 && afterRejectedDelete.ContentHash == atNine.ContentHash &&
+      afterRejectedDelete.Objects.Length == atNine.Objects.Length);
+var restoredByUndo = final.Undo(9);
+Check(restoredByUndo.Revision == 10 && restoredByUndo.Objects.Length == preCount + 1 &&
+      restoredByUndo.Objects.Any(o => o.Id == dupId));
+Check(restoredByUndo.ContentHash == added.ContentHash);
+Check(final.Redo(10).Objects.Length == preCount);
+Check(final.Read().Revision == 11 && final.Read().ContentHash == deleted.ContentHash);
+
+// Structural edit on an unknown-layout SCO stays export-blocked.
+File.WriteAllBytes("structural-unknown.sco", variant);
+var structuralGuard = MapProject.Import("structural-guard", "structural-unknown.sco");
+File.Delete("structural-unknown.sco");
+var guardProp = structuralGuard.Read().Objects.First(o => o.Kind == ObjectKind.Prop);
+var guardId = Guid.NewGuid();
+var guardAdded = structuralGuard.AddObject(0, new ObjectAdd(guardId, ObjectKind.Prop,
+    unchecked((uint)guardId.GetHashCode()), guardProp.Name + "_guard",
+    guardProp.EntryNo, guardProp.MenuEntryNo, guardProp.Position,
+    guardProp.Rotation.ToArray(), guardProp.Scale.ToArray()));
+Check(!guardAdded.Validation.CanExport);
+Throws<ExportBlockedException>(() => structuralGuard.Serialize(1));
 
 static void CheckWriterRace(string input, string expectedHash)
 {
@@ -458,6 +491,26 @@ static void CheckIntegrity()
     metadata["ObjectIds"]![0] = Guid.NewGuid();
     File.WriteAllText("guarded/project.json", metadata.ToJsonString());
     Throws<InvalidDataException>(() => MapProject.Open("guarded"));
+}
+
+static void CheckStructuralExport(byte[] bytes, string directory, int expectedCount,
+    string copyName, uint nativeId, NativePosition? expectedPosition)
+{
+    File.WriteAllBytes(directory + ".sco", bytes);
+    var reimported = MapProject.Import(directory, directory + ".sco");
+    File.Delete(directory + ".sco");
+    var scene = reimported.Read();
+    Check(scene.Objects.Length == expectedCount);
+    Check(reimported.Serialize(0).SequenceEqual(bytes));
+    var copy = scene.Objects.Where(o => o.Name == copyName && o.NativeId == nativeId).ToArray();
+    if (expectedPosition is null)
+    {
+        Check(copy.Length == 0);
+    }
+    else
+    {
+        Check(copy.Length == 1 && copy[0].Kind == ObjectKind.Prop && copy[0].Position == expectedPosition);
+    }
 }
 
 static void CheckDuplicateProps()

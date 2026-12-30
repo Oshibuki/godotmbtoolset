@@ -168,7 +168,9 @@ public sealed class MapProject
             ?? throw new KeyNotFoundException("Object not found.");
         if (target.Kind != ObjectKind.Prop)
             throw new InvalidOperationException("Only Prop objects can be deleted.");
-        return RemoveObject(expectedRevision, new ObjectRemove(objectId));
+        var remove = new ObjectRemove(objectId);
+        var candidate = Model.ApplyObjects(state.Scene, [], [remove]);
+        return PublishObjects(state, candidate, [], [remove]);
     }
 
     public SceneSnapshot OrientObject(long expectedRevision, OrientEdit edit)

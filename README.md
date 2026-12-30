@@ -5,6 +5,24 @@
 An AI-agent MCP toolset for editing Mount & Blade: Warband scene maps in
 Godot. Multiplayer Battle is the first end-to-end target.
 
+## 用它做自己的地图原型
+
+新用户先读[快速上手与原型迭代](docs/getting-started.md)。本项目目前编辑
+Warband 模组地图，Godot 提供界面；普通 Godot 游戏项目尚不支持。
+
+```bash
+# 创建自己的持久原型
+bash tools/godot-map/run.sh --project "$PWD/maps/arena-v1" --source "/path/to/SceneObj/scn_arena.sco" --brief "先试中央开阔交战区"
+# 继续同一个原型
+bash tools/godot-map/run.sh --project "$PWD/maps/arena-v1"
+# 保留已提交几何，换一个方向，旧原型不变
+bash tools/godot-map/run.sh --project "$PWD/maps/arena-v2" --fork-from "$PWD/maps/arena-v1" --brief "推翻中央布局，试两条侧翼路线"
+```
+
+若要完全从源地图重来，为新目录使用 `--source`。每个原型生成自己的
+`AGENT_BRIEF.md` 与 `agent.mcp.json`，把新任务书交给 agent 后再开始编辑。
+关闭场景写连接后才能分叉；已有目标目录不会被覆盖。
+
 ## Project status
 
 The headless workflow edits and exports a Native Battle scene. A staged
@@ -13,14 +31,21 @@ client for [G2](docs/design/staged-battle-load.md#live-g2-result).
 G3 is verified for one staged no-steam WSE2 Battle export by separate human observer review
 ([G3 evidence](docs/evidence/g3-battle-and-both-teams.json)); G4 human playtesting
 passed on staged export run `f0bc6094` ([G4 evidence](docs/evidence/g4-human-playtesting.json));
-G5 release checks remain open. See the [roadmap](docs/roadmap.md) for the work
+G5 release **PASS** with original Steam DLLs and human-completed Battle. See the [roadmap](docs/roadmap.md) for the full G1–G5 status.
 needed to reach the release milestone at G5.
 A [Godot map GUI prototype](docs/design/godot-map-gui.md) now projects the
 actual Native scene objects, SCO terrain heightfield and resolved real BRF
 meshes with their DDS diffuse textures, and commits, undoes and exports edits
-through MapCore over MCP. It is a derived projection prototype, not the
-production Godot adapter; unresolved resources use diagnostic placeholders
-and the coordinate/rotation mapping is still prototype-derived.
+through MapCore over MCP. It is a derived projection prototype; unresolved
+resources use diagnostic placeholders.
+The production EditorPlugin addon now docks that projection, inspector and
+export UI inside Godot 4.5.1 and runs the real edit → preview → commit → staged
+export → undo loop over MapCore MCP. M1 automated evidence is recorded
+([plugin acceptance](docs/evidence/m1-plugin-acceptance.json),
+[coordinate golden](docs/evidence/m1-coordinate-mapping.json)); it verifies the
+documented coordinate/rotation/unit mapping in the Godot runtime against a
+Native golden sample, and the M1 human checklist remains pending operator
+sign-off. See [Production milestones](docs/roadmap.md#production-milestones).
 
 The [Linux compatibility fixture](docs/design/community-godot-mcp-adapter.md#reproduce-the-linux-run)
 checks three community MCP bridges, including recovery after an unsaved
@@ -134,6 +159,11 @@ placeholders instead of fabricated model geometry. See the
 [GUI design record](docs/design/godot-map-gui.md) and
 [JSON evidence](docs/evidence/godot-map-gui.json) (including the
 [missing-resource placeholder capture](docs/evidence/godot-map-gui-missing-resource.png)).
+Agents can ask persistent clarification questions and read the operator's answers.
+The editor provides a manual-refresh inbox alongside the rule-based plan helper.
+See the [clarification workflow](docs/design/agent-clarification.md). Answers do
+not approve or execute edits.
+
 The terrain cell mapping and BRF rotation convention are documented prototype
 derivations, normal maps/shader effects/animation are not yet projected, and
 the GUI grants no G3-G5 credit.

@@ -6,6 +6,11 @@ The GitHub CLI (`gh`) is allowed for GitHub operations in this project.
 Use `gh`, the available GitHub integration, or the HTTPS API.
 Use Git for local version control.
 
+If `gh auth status` reports not logged in while running inside the sandbox,
+the git credential helper may still hold a GitHub token:
+`export GH_TOKEN="$(printf 'protocol=https\nhost=github.com\n\n' | git credential fill | sed -n 's/^password=//p')"`.
+Never print the token or place it in files/logs; unset it when finished.
+
 ## Agent skills
 
 ### Issue tracker
@@ -44,6 +49,16 @@ appears, the symlink is missing — recreate it with
 
 ### GDScript API notes
 
+- `@tool` is required on every GDScript transitively instantiated inside the
+  editor dock (`main.gd`, `minimap.gd`, `map_dock.gd`). The embedded UI keeps
+  `embedded_in_editor` false by default so opening `main.tscn` in the editor
+  scene view does nothing, skips editor window title changes, and ignores
+  global keyboard `_input` under `Engine.is_editor_hint()`.
+- Launch editor acceptance against a **copy** of the project; the Godot editor
+  rewrites `project.godot` on open (drops defaults, adds `[dotnet]`) and writes
+  `*.uid` sidecars (`*.uid` is gitignored). `tools/godot-map/plugin_accept.py`
+  copies the project into `.temp/` and replays evidence with
+  `--replay docs/evidence/m1-plugin-acceptance.json`.
 - `DirAccess.make_dir()` and `DirAccess.dir_exists()` are **instance** methods, not
   static. Use `var da := DirAccess.open(parent)` then `da.make_dir(name)`.
 - `JSON.stringify(data, "", 2)` — the indent argument must be a `String`, not `null`.
@@ -70,10 +85,27 @@ layouts. Every new editable section must be carried in both `JournalEntry` and
 existing edit types; do not leave a public transaction preview operation that
 is missing from journal/checkpoint tracking (that was a real wave-1 bug).
 
-MapCore's `SceneModel.Apply` only supports **Prop position moves** for
-object add/remove (duplicate/delete) requires extending `ScoFormat` with object
-insertion/removal, which is a deeper format change. See `todo.md` for the
-blocked item.
+MapCore's `SceneModel.Apply` only handles **Prop position moves**; that is the
+preview/commit transaction path. Structural add/remove is a separate path:
+`MapProject` exposes `AddObject`/`AddObjects`/`RemoveObject`/`DuplicateObject`/
+`DeleteObject`, backed by `SceneModel.ApplyObjects`, recorded as
+`Additions`/`Removals` in `JournalEntry` and replayed by `Load`/`Restore`/`Redo`.
+`ScoFormat` already serializes an arbitrary object list
+(`SceneModel.SerializeObjects`), so no format extension is outstanding. Boundary
+verified in wayfinder #90: `DeleteObject` only allows Prop deletion (Entry/Plant
+rejection is tested); the MCP `duplicate`/`delete` tools wrap these calls.
+`DeleteObject` validates and removes under a single writer lock, so Prop delete
+works through MapCore and the MCP `delete` tool (Entry/Plant rejection is
+tested). Staging export supports structural states: `Serialize` keeps the
+slot-indexed `BuildStateFile` + `HashFixedContent` guard when the state object
+list matches the original SCO slots (kind and native ID per slot), and switches
+to a full-object structural path when the list differs. The structural path
+preserves original `NameBytes`/`Garbage` for retained objects, re-parses the
+serialized bytes, verifies version, count and every object's kind/native ID/
+name/position/rotation/scale/EntryNo/MenuEntryNo plus byte-identical canonical
+re-serialization, and stays blocked when `unknown_bytes_at_risk` is set.
+`SerializeObjects` shares that builder and guard. `StagingExporter` needs no
+shape change. Extend those field checks if a new modeled object field is added.
 
 **Content hash is frozen**: `HashFixedContent` and `Hash` are frozen — new edit
 operations (orient, entry, passage, reindex, place, line) must NOT alter the
@@ -89,8 +121,16 @@ Every new MCP tool requires syncing three files: `src/Mcp/Tools.cs` (catalog),
 (assertion list). Read-only tools additionally need `src/Mcp/ReadTools.cs`
 handles/dispatch and `SceneSession` to pass `moduleRoot` they depend on;
 reopened test sessions in `tests/Mcp/client.py` pass `--module-root` so module
-`scenes.txt`/resource reads work without `--import`. `tools/check.sh` validates
-catalog sync — run it before committing.
+`scenes.txt`/resource reads work without `--import`. Each mutating tool needs a
+real success path and a rejection path in `tests/Mcp/replay.py` (a comment
+claiming delete coverage once masked a dead `DeleteObject`). Evidence stdout
+must stay byte-deterministic: never put random IDs, random project paths or
+hashes derived from them into the printed JSON; regenerate with
+`tests/MapCore/run.sh --evidence > docs/evidence/map-core.json` /
+`tests/Mcp/run.sh --evidence > docs/evidence/mcp-export.json`, then re-run the
+plain command to confirm replay equality. `tools/check.sh` validates catalog
+sync and that `--godot` leaves `docs/evidence` untouched — run it before
+committing.
 
 ### HTTP adapter MCP invocation
 

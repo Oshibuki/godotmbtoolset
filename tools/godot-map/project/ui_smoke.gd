@@ -53,6 +53,28 @@ func _run() -> void:
 	checks["terrain_material_layers"] = main.terrain_material_layers.duplicate()
 
 	var initial_hash: String = main.content_hash
+	# Real inbox commands reopen a question-only MCP process and preserve scene state.
+	var ask: Dictionary = main._run_backend(["ask-question", "--revision", str(main.revision), "--question", "Which spawn should remain clear?"])
+	if ask.get("ok", false) != true:
+		_fail("could not ask clarification")
+		return
+	var question_id: String = str(ask.get("result", {}).get("question_id", ""))
+	main._on_questions_refresh_pressed()
+	checks["questions_visible"] = main.question_list.item_count > 0
+	var question_index := -1
+	for index in range(main._questions.size()):
+		if str(main._questions[index].get("question_id", "")) == question_id:
+			question_index = index
+	if question_index < 0:
+		_fail("clarification missing from inbox")
+		return
+	main.question_list.select(question_index)
+	main._on_question_selected(question_index)
+	main.question_answer.text = "Keep both clear"
+	main._on_question_answer_pressed()
+	var answered: Dictionary = main._run_backend(["list-questions", "--question-id", question_id])
+	checks["question_answer_persisted"] = answered.get("ok", false) == true and str(answered.get("result", {}).get("questions", [{}])[0].get("answer", "")) == "Keep both clear"
+	checks["questions_no_scene_mutation"] = main.revision == 0 and main.content_hash == initial_hash
 	main.search_input.text = "destroy_castle_b"
 	main._apply_search_filters()
 	checks["search_name_total"] = main.search_filtered_ids.size() > 0 and main.search_list.item_count > 0
@@ -436,7 +458,7 @@ func _run() -> void:
 	if first_prop_name == "":
 		_fail("could not find a Prop name for AI test")
 		return
-	main.ai_input.text = "move %s by dY=5" % first_prop_name
+	main.ai_input.text = "move %s by dY=5" % prop_id
 	main._on_ai_generate_pressed()
 	checks["ai_plan_generated"] = (main.ai_plan_text.text.contains("action=move") or main.ai_plan_text.text.contains("操作=move")) and main.ai_objects_list.item_count == 1
 	var ai_ghost_visible := 0
@@ -456,12 +478,44 @@ func _run() -> void:
 	# AI history records the approved operation.
 	checks["ai_history_recorded"] = main._ai_history.size() >= 1 and main._ai_history[-1].get("outcome", "") == "approved"
 	# AI edit plan loads offsets into input for regeneration.
-	main.ai_input.text = "move %s by dY=3" % first_prop_name
+	main.ai_input.text = "move %s by dY=3" % prop_id
 	main._on_ai_generate_pressed()
+	var editable_plan: Dictionary = main._ai_plan.duplicate(true)
+	var edit_revision: int = main.revision
 	main._on_ai_edit_pressed()
 	checks["ai_edit_loads_offsets"] = main.ai_input.text.contains("dY=")
+	main._on_ai_generate_pressed()
+	checks["ai_edit_regenerates_target"] = main._ai_plan.get("objects", []) == editable_plan.get("objects", []) and main._ai_plan.get("params", {}) == editable_plan.get("params", {}) and main.revision == edit_revision
 	# Stale revision check: plan basis revision should be recorded.
 	checks["ai_plan_has_basis_revision"] = not main._ai_plan.is_empty() and main._ai_plan.has("basis_revision")
+	var no_edit_revision: int = main.revision
+	main._on_ai_reject_pressed()
+	main._on_ai_approve_pressed()
+	checks["ai_rejected_plan_blocked"] = main._ai_plan.is_empty() and main.ai_objects_list.item_count == 0 and main.revision == no_edit_revision and main._ai_history[-1].get("outcome", "") == "rejected"
+	main.ai_input.text = "move %s dY=5" % prop_id
+	main._on_ai_generate_pressed()
+	main.ai_input.text = "move %s" % prop_id
+	main._on_ai_generate_pressed()
+	main._on_ai_approve_pressed()
+	checks["ai_missing_offsets_blocked"] = main._ai_plan.is_empty() and main.revision == no_edit_revision
+	var duplicate_name := ""
+	var names: Dictionary = {}
+	for item in main.objects:
+		if str(item.get("kind", "")) == "Prop":
+			var object_name: String = str(item.get("name", ""))
+			if names.has(object_name):
+				duplicate_name = object_name
+				break
+			names[object_name] = true
+	if duplicate_name == "":
+		_fail("fixture has no ambiguous Prop name")
+		return
+	main.ai_input.text = "move %s dY=5" % prop_id
+	main._on_ai_generate_pressed()
+	main.ai_input.text = "move %s dY=5" % duplicate_name
+	main._on_ai_generate_pressed()
+	main._on_ai_approve_pressed()
+	checks["ai_ambiguous_target_blocked"] = main._ai_plan.is_empty() and main.ai_objects_list.item_count == 0 and main.revision == no_edit_revision
 
 	# Evidence dashboard: reads G1-G5 status from docs/evidence (read-only).
 	checks["evidence_gates_listed"] = main.evidence_gates_list.item_count >= 1
@@ -528,5 +582,29 @@ func _run() -> void:
 		_fail("layout plan did not generate from Entry objects")
 		return
 
+	var parent_project: String = main.project_path
+	var parent_source: String = main.source_path
+	var parent_revision: int = main.revision
+	var parent_hash: String = main.content_hash
+	var fork_path: String = parent_project + ".gui-branch"
+	main.prototype_target_input.text = fork_path
+	main.prototype_brief_input.text = "Keep terrain; test cavalry flanks instead of a central fort"
+	main._on_prototype_fork_pressed()
+	checks["prototype_fork_preserves_map"] = main.project_path == fork_path and main.revision == parent_revision and main.content_hash == parent_hash
+	checks["prototype_new_brief_visible"] = main.prototype_info.text.contains("test cavalry flanks") and main.prototype_info.text.contains(parent_project)
+	checks["prototype_clears_old_context"] = main._ai_plan.is_empty() and main._questions.is_empty() and main.question_list.item_count == 0
+	var fork_questions: Dictionary = main._run_backend(["list-questions"])
+	checks["prototype_questions_isolated"] = fork_questions.get("ok", false) == true and int(fork_questions.get("result", {}).get("total", -1)) == 0
+	if not checks["prototype_fork_preserves_map"] or not checks["prototype_new_brief_visible"] or not checks["prototype_questions_isolated"]:
+		_fail("prototype fork lost map/brief or inherited old questions: " + main.import_status.text)
+		return
+	var parent_index: int = main.recent_list.add_item("Parent prototype")
+	main.recent_list.set_item_metadata(parent_index, parent_project)
+	main._on_recent_selected(parent_index)
+	checks["prototype_continue_preserves_parent"] = main.project_path == parent_project and main.revision == parent_revision and main.content_hash == parent_hash
+	if not checks["prototype_continue_preserves_parent"]:
+		_fail("continuing the original prototype changed its map")
+		return
+	main.source_path = parent_source
 	print("UI_SMOKE_PASS=" + JSON.stringify(checks))
 	quit(0)

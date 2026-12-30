@@ -1,0 +1,261 @@
+{
+  "schema": "godotmb.coordinate_mapping_golden.v1",
+  "generated_from": {
+    "scene": "scn_multi_scene_1.sco",
+    "source_sha256": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f",
+    "snapshot_content_hash": "218ff0e2b227c96fc8e7a718978d37be4a0e66f19af14fdec127e6118a87fe32",
+    "convention": "native X,Y -> Godot X,Z ground; native Z -> Godot Y height; 0.1 world units per native unit; row-major SCO rotation acts on scaled native local column vectors; terrain cell step 3.0 native units from origin"
+  },
+  "parameters": {
+    "native_scale": 0.1,
+    "terrain_cell_step_native": 3.0
+  },
+  "object_samples": [
+    {
+      "label": "rotated_prop",
+      "synthetic": false,
+      "object_id": "081656d6-b7ab-44da-a926-dcc1073921a5",
+      "name": "spr_destroy_castle_b",
+      "kind": "Prop",
+      "native_position": {
+        "x": 20.689722061157227,
+        "y": 133.3084716796875,
+        "z": 15.666733741760254
+      },
+      "rotation": [
+        -0.13737677037715912,
+        0.9905191659927368,
+        0.0,
+        -0.9905191659927368,
+        -0.13737677037715912,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "expected_godot_position": [
+        2.0689722061157227,
+        1.5666733741760255,
+        13.33084716796875
+      ],
+      "expected_godot_basis": [
+        [
+          -0.13737677037715912,
+          0,
+          -0.9905191659927368
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0.9905191659927368,
+          0,
+          -0.13737677037715912
+        ]
+      ]
+    },
+    {
+      "label": "rotated_scaled_prop",
+      "synthetic": false,
+      "object_id": "af762f68-5667-45bc-a151-07744f087d05",
+      "name": "spr_stone_heap",
+      "kind": "Prop",
+      "native_position": {
+        "x": 125.77488708496094,
+        "y": 123.375,
+        "z": 1.811981201171875e-05
+      },
+      "rotation": [
+        0.1578875631093979,
+        0.9874570965766907,
+        0.0,
+        -0.9874570965766907,
+        0.1578875631093979,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.3466544151306152,
+        1.3466544151306152,
+        1.3466544151306152
+      ],
+      "expected_godot_position": [
+        12.577488708496094,
+        1.8119812011718751e-06,
+        12.3375
+      ],
+      "expected_godot_basis": [
+        [
+          0.21261998395548432,
+          0.0,
+          -1.3297634588570588
+        ],
+        [
+          0.0,
+          1.3466544151306152,
+          0.0
+        ],
+        [
+          1.3297634588570588,
+          0.0,
+          0.21261998395548432
+        ]
+      ]
+    },
+    {
+      "label": "rotated_scaled_prop_2",
+      "synthetic": false,
+      "object_id": "0facb6da-e9a7-4f32-a446-a11d1f86b5d9",
+      "name": "spr_stone_heap",
+      "kind": "Prop",
+      "native_position": {
+        "x": 116.87069702148438,
+        "y": 105.180419921875,
+        "z": 0.02486499957740307
+      },
+      "rotation": [
+        0.6127620339393616,
+        0.7902674674987793,
+        0.0,
+        -0.7902674674987793,
+        0.6127620339393616,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.2395050525665283,
+        1.2395050525665283,
+        1.2395050525665283
+      ],
+      "expected_godot_position": [
+        11.687069702148438,
+        0.002486499957740307,
+        10.5180419921875
+      ],
+      "expected_godot_basis": [
+        [
+          0.7595216370887812,
+          0.0,
+          -0.9795405188436916
+        ],
+        [
+          0.0,
+          1.2395050525665283,
+          0.0
+        ],
+        [
+          0.9795405188436916,
+          0.0,
+          0.7595216370887812
+        ]
+      ]
+    },
+    {
+      "label": "identity_axis_unit_scale",
+      "synthetic": true,
+      "object_id": "synthetic-identity",
+      "name": "synthetic_identity",
+      "kind": "Prop",
+      "native_position": {
+        "x": 12.5,
+        "y": -34.0,
+        "z": 7.25
+      },
+      "rotation": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "expected_godot_position": [
+        1.25,
+        0.7250000000000001,
+        -3.4000000000000004
+      ],
+      "expected_godot_basis": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          1
+        ]
+      ]
+    }
+  ],
+  "terrain_samples": [
+    {
+      "cell_index": 0,
+      "col": 0,
+      "row": 0,
+      "elevation": 0.0,
+      "expected_world": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "cell_index": 755,
+      "col": 48,
+      "row": 7,
+      "elevation": 18.92206573486328,
+      "expected_world": [
+        14.4,
+        1.8922065734863283,
+        2.1
+      ]
+    },
+    {
+      "cell_index": 5914,
+      "col": 56,
+      "row": 58,
+      "elevation": -1.0369327068328857,
+      "expected_world": [
+        16.8,
+        -0.10369327068328858,
+        17.400000000000002
+      ]
+    },
+    {
+      "cell_index": 767,
+      "col": 60,
+      "row": 7,
+      "elevation": 8.548007011413574,
+      "expected_world": [
+        18.0,
+        0.8548007011413574,
+        2.1
+      ]
+    }
+  ]
+}

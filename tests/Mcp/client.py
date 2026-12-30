@@ -16,8 +16,10 @@ INITIALIZE = {
 }
 
 
-def command(project, source=None):
+def command(project, source=None, *, questions_only=False):
     args = ["dotnet", DLL, "--headless", str(project)]
+    if questions_only:
+        args.append("--questions-only")
     if source:
         args.extend(["--import", str(source)])
     else:
@@ -35,12 +37,13 @@ def unavailable(project, source=None):
 
 
 class Client:
-    def __init__(self, project, source=None, *, restore_signals=True):
+    def __init__(self, project, source=None, *, restore_signals=True, questions_only=False):
         self.process = subprocess.Popen(
-            command(project, source), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            command(project, source, questions_only=questions_only), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, text=True, restore_signals=restore_signals
         )
         self.number = 0
+        self.questions_only = questions_only
 
     def __enter__(self):
         return self
@@ -90,10 +93,11 @@ class Client:
         self.send("notifications/initialized", {})
         tools = self.rpc("tools/list")["tools"]
         assert sorted(t["name"] for t in tools) == [
+            "answer_question", "ask_question", "cancel_question",
             "catalog", "commit", "decode_terrain", "delete", "duplicate", "entry", "export",
             "height_baseline", "history", "inspect", "line", "lookup_terrain_code", "mesh",
             "orient", "passage", "place", "preview", "probe", "read", "read_delta",
-            "read_objects", "redo", "reindex", "resources", "resume", "risk_report",
+            "read_objects", "read_questions", "redo", "reindex", "resources", "resume", "risk_report",
             "route_check", "savepoint", "savepoints", "terrain", "terrain_brush", "undo", "validate",
         ]
         for tool in tools:
@@ -134,6 +138,8 @@ class Client:
             if tool["name"] == "route_check":
                 assert not schema["required"]
                 assert set(schema["properties"]) == {"expected_revision", "code"}
+        if self.questions_only:
+            return {}
         scene = self.call("read")
         self.owner = scene["session_id"]
         uuid.UUID(self.owner)

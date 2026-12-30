@@ -129,6 +129,42 @@
     "lastPageCount": 1,
     "pastEndEmpty": true
   },
+  "structuralExport": {
+    "afterAdd": {
+      "revision": 8,
+      "object_count": 625,
+      "validation": {
+        "ai_mesh_stale": true,
+        "unknown_bytes_at_risk": false,
+        "can_export": true
+      },
+      "gates": {
+        "G1": "PASS",
+        "G2": "NOT VERIFIED",
+        "G3": "NOT VERIFIED",
+        "G4": "NOT VERIFIED",
+        "G5": "NOT VERIFIED"
+      },
+      "verified": true
+    },
+    "afterDelete": {
+      "revision": 9,
+      "object_count": 624,
+      "validation": {
+        "ai_mesh_stale": true,
+        "unknown_bytes_at_risk": false,
+        "can_export": true
+      },
+      "gates": {
+        "G1": "PASS",
+        "G2": "NOT VERIFIED",
+        "G3": "NOT VERIFIED",
+        "G4": "NOT VERIFIED",
+        "G5": "NOT VERIFIED"
+      },
+      "verified": true
+    }
+  },
   "verified": [
     "stdio handshake and tool allowlist",
     "side-effect-free reads and previews",
@@ -151,6 +187,7 @@
     "fresh staging and failed write cleanup",
     "disk parse, structure, hash and manifest failures",
     "same content at wrong revision or project",
-    "non-Native gate exclusion"
+    "non-Native gate exclusion",
+    "object duplicate and delete with structural staging export and validation"
   ]
 }

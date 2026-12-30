@@ -1,16 +1,19 @@
+@tool
 extends Control
 
-# Projection prototype for the real MapCore Native scene. MapCore (reached through the
-# MCP stdio server) is the only canonical state; this UI is a derived, disposable view.
+# Derived map editor UI. It runs standalone for the prototype window and as an
+# @tool Control embedded by the production EditorPlugin dock. MapCore (reached
+# through MCP stdio) remains the only owner of canonical state.
 # Native X,Y -> Godot X,Z (ground); Native Z / SCO elevation -> Godot Y (height).
 # The SCO terrain heightfield and BRF models/textures are loaded through bounded MCP
 # terrain/resources/mesh contracts; no SCO or BRF bytes are parsed here.
 
-const NATIVE_SCALE := 0.1
-# Prototype terrain cell-to-native mapping derived from scn_multi_scene_1:
+const CoordinateMapping = preload("res://coordinate_mapping.gd")
+const NATIVE_SCALE := CoordinateMapping.NATIVE_SCALE
+# Terrain cell-to-native mapping derived from scn_multi_scene_1:
 # terrain-code step 3, active 79x78 bbox, and AI/object height correlation.
-# It is documented evidence, not an engine-verified production mapping.
-const TERRAIN_CELL_NATIVE_STEP := 3.0
+# Verified against the committed golden sample; see coordinate_golden_verify.py.
+const TERRAIN_CELL_NATIVE_STEP := CoordinateMapping.TERRAIN_CELL_NATIVE_STEP
 const TERRAIN_BASE_COLOR := Color("#5d6b55")
 const TERRAIN_FALLBACK_COLOR := Color("#9a8f7a")
 const TERRAIN_PALETTE := {
@@ -55,6 +58,7 @@ var source_path := ""
 var capture_path := ""
 var auto_select_kind := ""
 var auto_select_diagnostic := ""
+var embedded_in_editor := false
 
 var snapshot: Dictionary = {}
 var objects: Array = []
@@ -204,6 +208,9 @@ var savepoint_status: Label
 var savepoint_browser_list: ItemList
 var import_source_input: LineEdit
 var import_status: Label
+var prototype_target_input: LineEdit
+var prototype_brief_input: TextEdit
+var prototype_info: Label
 var recent_list: ItemList
 var command_palette: PanelContainer
 var command_search: LineEdit
@@ -243,6 +250,16 @@ var pending_preview_checked := false
 var batch_spin_y: SpinBox
 var batch_status_label: Label
 var batch_ghosts: Array = []
+var question_list: ItemList
+var question_detail: Label
+var question_answer: TextEdit
+var question_answer_button: Button
+var question_cancel_button: Button
+var question_next_button: Button
+var _questions: Array = []
+var _question_offset: int = 0
+var _question_next_offset: int = -1
+var _selected_question: Dictionary = {}
 var ai_input: LineEdit
 var ai_plan_text: Label
 var ai_objects_list: ItemList
@@ -295,8 +312,11 @@ func _toggle_lang() -> void:
 
 
 func _ready() -> void:
+	if Engine.is_editor_hint() and not embedded_in_editor:
+		return
 	_parse_args()
-	get_window().title = "Native Warband Map - Godot Projection Prototype"
+	if not Engine.is_editor_hint():
+		get_window().title = "Native Warband Map - Godot Projection Prototype"
 	_build_ui()
 	_build_world_scene()
 
@@ -1731,28 +1751,45 @@ func _on_savepoint_browser_selected(index: int) -> void:
 
 
 func _build_import_section(parent: VBoxContainer) -> void:
-	parent.add_child(_section_header(_t("导入 / 最近  (私有项目)", "IMPORT / RECENT  (private projects)"), C_ORANGE))
+	parent.add_child(_section_header(_t("原型工作区", "PROTOTYPE WORKSPACE"), C_ORANGE))
 	var card := _panel(Color("#0b1622"), Color("#5a3a1a"), 7, 9)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(card)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	card.add_child(col)
+	col.add_child(_wrap_label(_t("为 Warband 地图快速试方向。继续最近项目、保留当前地图另开方案，或从源场景重新开始。旧原型不会被覆盖。", "Try directions for a Warband map. Continue a recent project, branch the current map, or start fresh from a source scene. Existing prototypes are preserved."), 11, C_MUTED, true))
+	prototype_info = _wrap_label("", 11, C_TEXT, true)
+	col.add_child(prototype_info)
+	col.add_child(_label(_t("新原型保存位置", "Save new prototype to"), 11, C_MUTED))
+	prototype_target_input = LineEdit.new()
+	prototype_target_input.text = _next_prototype_path()
+	prototype_target_input.placeholder_text = _t("选择新的项目目录，不能覆盖已有项目", "A new project directory; existing projects stay intact")
+	col.add_child(prototype_target_input)
+	col.add_child(_label(_t("这次想验证什么？", "What should this prototype test?"), 11, C_MUTED))
+	prototype_brief_input = TextEdit.new()
+	prototype_brief_input.custom_minimum_size = Vector2(0, 64)
+	prototype_brief_input.placeholder_text = _t("例如：放弃中央要塞，保留地形，验证两条骑兵侧路。", "For example: abandon the central fort, keep terrain, test two cavalry flanks.")
+	col.add_child(prototype_brief_input)
+	var fork_button := _button(_t("保留当前地图，另开方案", "Branch current map"), Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
+	fork_button.pressed.connect(_on_prototype_fork_pressed)
+	col.add_child(fork_button)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	col.add_child(row)
-	var caption := _label(_t("源 SCO 路径:", "Source SCO path:"), 11, C_MUTED)
+	var caption := _label(_t("重新开始用的源 SCO:", "Source SCO for a fresh start:"), 11, C_MUTED)
 	caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(caption)
 	import_source_input = LineEdit.new()
 	import_source_input.placeholder_text = _t("/路径/到/scene.sco", "/path/to/scene.sco")
+	import_source_input.text = source_path
 	import_source_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(import_source_input)
-	var import_button := _button(_t("导入新项目", "Import new project"), Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
+	var import_button := _button(_t("从源场景另起原型", "Start fresh from source"), Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
 	import_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	import_button.pressed.connect(_on_import_pressed)
 	col.add_child(import_button)
-	import_status = _wrap_label(_t("导入从只读源创建新的私有项目。", "Import creates a fresh private project from a read-only source."), 11, C_MUTED, true)
+	import_status = _wrap_label(_t("新方案需要新目标。分支保留已提交的地图；重新开始使用只读源场景。", "Give the new direction a brief. Branch keeps committed map edits; a fresh start uses the read-only source scene."), 11, C_MUTED, true)
 	col.add_child(import_status)
 	var recent_row := HBoxContainer.new()
 	recent_row.add_theme_constant_override("separation", 8)
@@ -1768,41 +1805,92 @@ func _build_import_section(parent: VBoxContainer) -> void:
 	_refresh_recent()
 
 
+func _next_prototype_path() -> String:
+	return project_path.get_base_dir().path_join("prototype-%d-%d" % [int(Time.get_unix_time_from_system()), Time.get_ticks_usec()])
+
+
 func _on_import_pressed() -> void:
-	var source_text := import_source_input.text.strip_edges() if import_source_input != null else ""
-	if source_text == "":
-		import_status.text = _t("导入: 先粘贴源 SCO 路径。", "Import: paste a source SCO path first.")
-		import_status.add_theme_color_override("font_color", C_ORANGE)
+	_create_prototype(false)
+
+
+func _on_prototype_fork_pressed() -> void:
+	_create_prototype(true)
+
+
+func _create_prototype(branch_current: bool) -> void:
+	var destination := prototype_target_input.text.strip_edges()
+	var brief := prototype_brief_input.text.strip_edges()
+	var source_text := import_source_input.text.strip_edges()
+	if destination == "" or not destination.is_absolute_path():
+		import_status.text = _t("填写新原型的完整保存路径。", "Enter an absolute path for the new prototype.")
 		return
-	_set_status(_t("正在从 %s 导入新的私有项目...", "Importing a fresh private project from %s...") % source_text, C_MUTED)
-	# Create a sibling project directory under the current project's parent.
-	var new_project := project_path.get_base_dir() + "/project.import.%d" % Time.get_unix_time_from_system()
+	if brief == "":
+		import_status.text = _t("先说明这个新原型要验证什么。", "Describe what this new prototype should test first.")
+		return
+	if not branch_current and source_text == "":
+		import_status.text = _t("重新开始需要源 SCO 路径。", "A fresh start requires a source SCO path.")
+		return
+	if FileAccess.file_exists(destination) or DirAccess.dir_exists_absolute(destination):
+		import_status.text = _t("目标已存在。选择新目录，或从最近项目继续。", "The destination exists. Choose a new directory, or continue a recent project.")
+		return
 	var saved_project := project_path
 	var saved_source := source_path
-	project_path = new_project
-	source_path = source_text
-	var response := _run_backend(["import"])
+	var args: Array = ["prepare", "--brief", brief]
+	if branch_current:
+		args += ["--fork-from", saved_project]
+	project_path = destination
+	source_path = "" if branch_current else source_text
+	var response := _run_backend(args)
 	project_path = saved_project
 	source_path = saved_source
 	if response.get("ok", false) != true:
-		import_status.text = _t("导入失败: ", "Import failed: ") + _friendly_error(response)
+		import_status.text = _friendly_error(response)
 		import_status.add_theme_color_override("font_color", C_RED)
-		_set_status(_friendly_error(response), C_RED)
 		return
 	var new_snapshot: Dictionary = response.get("snapshot", {}) if typeof(response.get("snapshot", {})) == TYPE_DICTIONARY else {}
 	if new_snapshot.is_empty():
-		import_status.text = _t("导入未返回快照。", "Import returned no snapshot.")
-		import_status.add_theme_color_override("font_color", C_RED)
+		import_status.text = _t("新原型未返回快照。", "The new prototype returned no snapshot.")
 		return
-	project_path = str(new_snapshot.get("project", new_project))
-	source_path = source_text
-	_apply_snapshot(new_snapshot, true)
+	_switch_prototype(new_snapshot, destination)
+	prototype_target_input.text = _next_prototype_path()
+	prototype_brief_input.text = ""
 	_refresh_recent()
-	import_status.text = _t("已导入 %s | 版本 %d | %d 物体 | 新的私有项目。", "Imported %s | revision %d | %d objects | fresh private project.") % [
-		str(new_snapshot.get("source", {}).get("name", "")), new_snapshot.get("revision", -1),
-		int(new_snapshot.get("object_count", 0))]
+	import_status.text = _t("已打开新原型。旧原型保留；旧问题和计划未带入。", "Opened the new prototype. The previous prototype is preserved; its questions and plans were not carried over.")
 	import_status.add_theme_color_override("font_color", C_GREEN)
-	_set_status(_t("已导入新的私有项目; 源 SCO 为只读。", "Imported a fresh private project; source SCO is read-only."), C_GREEN)
+
+
+func _switch_prototype(new_snapshot: Dictionary, path: String) -> void:
+	project_path = path
+	source_path = ""
+	selected_id = ""
+	selected_object = {}
+	_ai_plan = {}
+	_ai_history.clear()
+	last_export = {}
+	_staged_runs = []
+	_layout_plan_entries = []
+	if layout_plan_list != null:
+		layout_plan_list.clear()
+	if ai_objects_list != null:
+		ai_objects_list.clear()
+	if ai_history_list != null:
+		ai_history_list.clear()
+	if ai_plan_text != null:
+		ai_plan_text.text = _t("新上下文：描述当前原型的下一步。", "New context: describe the next step for this prototype.")
+	_questions = []
+	_selected_question = {}
+	_question_offset = 0
+	_question_next_offset = -1
+	if question_list != null:
+		question_list.clear()
+		question_answer.text = ""
+		question_answer_button.disabled = true
+		question_cancel_button.disabled = true
+		question_next_button.disabled = true
+		question_detail.text = _t("已切换原型。手动刷新读取此原型的问题。", "Prototype changed. Refresh manually to read this prototype's questions.")
+	_apply_snapshot(new_snapshot, true)
+	var prototype: Dictionary = new_snapshot.get("prototype", {})
+	import_source_input.text = str(prototype.get("source_path", path.path_join("source.sco")))
 
 
 func _build_help_section(parent: VBoxContainer) -> void:
@@ -1839,8 +1927,130 @@ func _build_help_section(parent: VBoxContainer) -> void:
 		row.add_child(desc_label)
 
 
+func _build_question_inbox(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header(_t("Agent 澄清问题", "AGENT CLARIFICATIONS"), C_ACCENT))
+	var col := VBoxContainer.new()
+	parent.add_child(col)
+	col.add_child(_wrap_label(_t("手动刷新读取 agent 的问题。回答仅补充需求，不会批准或执行编辑。", "Refresh manually to read agent questions. Answers clarify requirements and never approve or run edits."), 11, C_MUTED, true))
+	var actions := HBoxContainer.new()
+	col.add_child(actions)
+	var refresh := Button.new()
+	refresh.text = _t("刷新问题", "Refresh questions")
+	refresh.pressed.connect(_on_questions_refresh_pressed)
+	actions.add_child(refresh)
+	question_next_button = Button.new()
+	question_next_button.text = _t("下一页", "Next page")
+	question_next_button.disabled = true
+	question_next_button.pressed.connect(_on_questions_next_pressed)
+	actions.add_child(question_next_button)
+	question_list = ItemList.new()
+	question_list.custom_minimum_size = Vector2(0, 90)
+	question_list.item_selected.connect(_on_question_selected)
+	col.add_child(question_list)
+	question_detail = _wrap_label(_t("尚未读取问题。", "Questions have not been loaded."), 11, C_MUTED, true)
+	col.add_child(question_detail)
+	question_answer = TextEdit.new()
+	question_answer.custom_minimum_size = Vector2(0, 75)
+	question_answer.placeholder_text = _t("输入回答，可选择建议或自由说明。", "Enter an answer, using a suggestion or your own words.")
+	col.add_child(question_answer)
+	question_answer_button = Button.new()
+	question_answer_button.text = _t("提交回答", "Submit answer")
+	question_answer_button.disabled = true
+	question_answer_button.pressed.connect(_on_question_answer_pressed)
+	col.add_child(question_answer_button)
+	question_cancel_button = Button.new()
+	question_cancel_button.text = _t("取消问题", "Cancel question")
+	question_cancel_button.disabled = true
+	question_cancel_button.pressed.connect(_on_question_cancel_pressed)
+	col.add_child(question_cancel_button)
+
+
+func _on_questions_refresh_pressed() -> void:
+	_question_offset = 0
+	_load_questions()
+
+
+func _on_questions_next_pressed() -> void:
+	if _question_next_offset >= 0:
+		_question_offset = _question_next_offset
+		_load_questions()
+
+
+func _load_questions() -> void:
+	var response := _run_backend(["list-questions", "--limit", "20", "--offset", str(_question_offset)])
+	if response.get("ok", false) != true:
+		question_detail.text = _friendly_error(response)
+		return
+	var result: Dictionary = response.get("result", {})
+	_questions = result.get("questions", [])
+	_selected_question = {}
+	question_list.clear()
+	question_answer.text = ""
+	question_answer_button.disabled = true
+	question_cancel_button.disabled = true
+	for value in _questions:
+		var item: Dictionary = value
+		var state := str(item.get("status", ""))
+		var state_text := _t("待回答", "Pending")
+		if state == "answered":
+			state_text = _t("已回答", "Answered")
+		elif state == "cancelled":
+			state_text = _t("已取消", "Cancelled")
+		question_list.add_item("[%s] %s" % [state_text, str(item.get("question", "")).replace("\n", " ").left(90)])
+	var next_value: Variant = result.get("next_offset")
+	_question_next_offset = -1 if next_value == null else int(next_value)
+	question_next_button.disabled = _question_next_offset < 0
+	question_detail.text = _t("共 %d 个问题。选择问题查看并回答。", "%d questions. Select one to view and answer.") % int(result.get("total", 0))
+
+
+func _on_question_selected(index: int) -> void:
+	if index < 0 or index >= _questions.size():
+		return
+	_selected_question = _questions[index]
+	var item: Dictionary = _selected_question
+	var options: Array = item.get("options", [])
+	var option_text := ""
+	for option in options:
+		option_text += "\n• " + str(option)
+	question_detail.text = _t("问题: %s\n背景: %s\n建议（也可自由回答）: %s\n依据版本 %d，当前版本 %d", "Question: %s\nContext: %s\nSuggestions (free text also accepted): %s\nBasis revision %d, current revision %d") % [str(item.get("question", "")), str(item.get("context", "")), option_text, int(item.get("basis_revision", 0)), int(item.get("current_revision", 0))]
+	if bool(item.get("stale", false)):
+		question_detail.text += _t("\n场景已变化，agent 继续前必须重新检查。", "\nThe scene changed. The agent must inspect it again before continuing.")
+	var answer_value: Variant = item.get("answer")
+	question_answer.text = "" if answer_value == null else str(answer_value)
+	var pending := str(item.get("status", "")) == "pending"
+	question_answer.editable = pending
+	question_answer_button.disabled = not pending
+	question_cancel_button.disabled = not pending
+
+
+func _on_question_answer_pressed() -> void:
+	_submit_question("answer-question")
+
+
+func _on_question_cancel_pressed() -> void:
+	_submit_question("cancel-question")
+
+
+func _submit_question(command: String) -> void:
+	if _selected_question.is_empty() or str(_selected_question.get("status", "")) != "pending":
+		return
+	var args: Array = [command, "--question-id", str(_selected_question.get("question_id", ""))]
+	if command == "answer-question":
+		if question_answer.text.strip_edges() == "":
+			question_detail.text = _t("先输入回答。", "Enter an answer first.")
+			return
+		args += ["--answer", question_answer.text.strip_edges()]
+	var response := _run_backend(args)
+	if response.get("ok", false) != true:
+		question_detail.text = _friendly_error(response)
+		return
+	_load_questions()
+	_set_status(_t("问题已更新。没有批准或执行场景编辑。", "Question updated. No scene edit was approved or executed."), C_GREEN)
+
+
 func _build_ai_section(parent: VBoxContainer) -> void:
-	parent.add_child(_section_header(_t("AI 助手  (计划 -> 预览 -> 批准)", "AI ASSISTANT  (plan -> preview -> approve)"), C_ACCENT))
+	_build_question_inbox(parent)
+	parent.add_child(_section_header(_t("规则计划助手  (预览 -> 批准)", "RULE-BASED PLAN HELPER  (preview -> approve)"), C_ACCENT))
 	var card := _panel(Color("#0b1622"), Color("#22364b"), 7, 9)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(card)
@@ -1848,7 +2058,7 @@ func _build_ai_section(parent: VBoxContainer) -> void:
 	col.add_theme_constant_override("separation", 6)
 	card.add_child(col)
 	ai_input = LineEdit.new()
-	ai_input.placeholder_text = "描述变更 / Describe change (e.g. move all Props by dY=5)"
+	ai_input.placeholder_text = _t("指定物体名称或 ID 和偏移，例如 dY=5", "Specify an object name or ID and offsets, e.g. dY=5")
 	ai_input.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	ai_input.custom_minimum_size = Vector2(0, 60)
 	col.add_child(ai_input)
@@ -1886,6 +2096,11 @@ func _build_ai_section(parent: VBoxContainer) -> void:
 func _on_ai_generate_pressed() -> void:
 	if ai_input == null:
 		return
+	_ai_plan = {}
+	ai_objects_list.clear()
+	for node in ai_ghosts:
+		if node != null:
+			node.visible = false
 	var text := ai_input.text.strip_edges()
 	if text == "":
 		ai_plan_text.text = _t("AI 计划: 先输入描述。", "AI plan: enter a description first.")
@@ -1893,7 +2108,7 @@ func _on_ai_generate_pressed() -> void:
 		return
 	var plan := _parse_ai_request(text)
 	if plan.is_empty():
-		ai_plan_text.text = _t("AI 计划: 无法解析请求。尝试 '移动所有物体 dY=5' 或 '移动 <名称> dY=5'。", "AI plan: could not parse the request. Try 'move all Props by dY=5' or 'move <name> by dY=5'.")
+		ai_plan_text.text = _t("请明确唯一物体 ID 或名称与偏移，例如 move <ID> dY=5；批量移动用 all Props。", "Specify a unique object ID or name and offsets, e.g. move <ID> dY=5; use all Props for a batch.")
 		ai_plan_text.add_theme_color_override("font_color", C_RED)
 		return
 	_ai_plan = plan
@@ -2005,6 +2220,8 @@ func _on_ai_reject_pressed() -> void:
 		})
 		if ai_history_list != null:
 			ai_history_list.add_item(_t("AI 拒绝: 版本 %d", "AI reject: revision %d") % revision)
+	_ai_plan = {}
+	ai_objects_list.clear()
 
 
 func _on_ai_edit_pressed() -> void:
@@ -2022,9 +2239,14 @@ func _on_ai_edit_pressed() -> void:
 		"AI plan edit: dX=%.2f dY=%.2f dZ=%.2f | %d objects\nEnter new offsets (format: dX=1 dY=5 dZ=0) then click Generate Plan to regenerate."
 	) % [dx, dy, dz, count]
 	ai_plan_text.add_theme_color_override("font_color", C_ACCENT)
-	# Auto-fill the input with the current params for easy editing.
+	# Preserve the target so regeneration changes only the requested offsets.
+	var target := "all Props"
+	if str(_ai_plan.get("action", "")) != "batch_move":
+		if count != 1:
+			return
+		target = str(_ai_plan["objects"][0].get("id", ""))
 	if ai_input != null:
-		ai_input.text = "dX=%.1f dY=%.1f dZ=%.1f" % [dx, dy, dz]
+		ai_input.text = "move %s dX=%s dY=%s dZ=%s" % [target, str(dx), str(dy), str(dz)]
 		ai_input.grab_focus()
 	_set_status(_t("AI 计划已载入偏移量到输入框,修改后点击生成计划。", "AI plan offsets loaded into input; edit then click Generate Plan."), C_MUTED)
 
@@ -2047,6 +2269,8 @@ func _parse_ai_request(text: String) -> Dictionary:
 	var dz_match := RegEx.create_from_string(r"[dD][zZ]\s*=\s*([-+]?\d*\.?\d+)").search(text)
 	if dz_match != null:
 		dz = float(dz_match.get_string(1))
+	if dy_match == null and dx_match == null and dz_match == null and RegEx.create_from_string(r"by\s+([-+]?\d*\.?\d+)").search(text) == null:
+		return {}
 	var params := {"dx": dx, "dy": dy, "dz": dz}
 	# Determine action and affected objects.
 	if lower.contains("all props") or lower.contains("all prop") or lower.contains("every prop"):
@@ -2062,19 +2286,28 @@ func _parse_ai_request(text: String) -> Dictionary:
 					"after_z": float(item.get("position", {}).get("z", 0.0)) + dz,
 				})
 		return {"action": "batch_move", "params": params, "objects": props, "basis_revision": revision}
-	# Try to find a named object.
+	var id_matches: Array = []
+	var name_matches: Array = []
 	for item in objects:
+		if str(item.get("kind", "")) != "Prop":
+			continue
+		var object_id := str(item.get("id", "")).to_lower()
 		var name := str(item.get("name", "")).to_lower()
-		if name != "" and (lower.contains(name) or lower.contains(str(item.get("id", "")).substr(0, 8))):
-			var base := _obj_base(item)
-			return {"action": "move", "params": params, "objects": [{
-				"id": str(item.get("id", "")), "name": str(item.get("name", "")),
-				"kind": str(item.get("kind", "")),
-				"after_x": float(item.get("position", {}).get("x", 0.0)) + dx,
-				"after_y": float(item.get("position", {}).get("y", 0.0)) + dy,
-				"after_z": float(item.get("position", {}).get("z", 0.0)) + dz,
-			}], "basis_revision": revision}
-	return {}
+		if object_id != "" and lower.contains(object_id.substr(0, 8)):
+			id_matches.append(item)
+		if name != "" and lower.contains(name):
+			name_matches.append(item)
+	var matches: Array = id_matches if not id_matches.is_empty() else name_matches
+	if matches.size() != 1:
+		return {}
+	var item: Dictionary = matches[0]
+	return {"action": "move", "params": params, "objects": [{
+		"id": str(item.get("id", "")), "name": str(item.get("name", "")),
+		"kind": str(item.get("kind", "")),
+		"after_x": float(item.get("position", {}).get("x", 0.0)) + dx,
+		"after_y": float(item.get("position", {}).get("y", 0.0)) + dy,
+		"after_z": float(item.get("position", {}).get("z", 0.0)) + dz,
+	}], "basis_revision": revision}
 
 
 func _build_duplicate_section(parent: VBoxContainer) -> void:
@@ -2655,14 +2888,16 @@ func _on_recent_selected(index: int) -> void:
 		return
 	_set_status(_t("正在加载最近项目 %s...", "Loading recent project %s...") % path.get_file(), C_MUTED)
 	var saved_project := project_path
+	var saved_source := source_path
 	project_path = path
+	source_path = ""
 	var response := _run_backend(["snapshot"])
 	project_path = saved_project
+	source_path = saved_source
 	if response.get("ok", false) != true:
 		var snap_value: Dictionary = response.get("snapshot", {}) if typeof(response.get("snapshot", {})) == TYPE_DICTIONARY else {}
 		if not snap_value.is_empty():
-			project_path = path
-			_apply_snapshot(snap_value, true)
+			_switch_prototype(snap_value, path)
 			_set_status(_t("已加载最近项目 %s | 版本 %d。", "Loaded recent project %s | revision %d.") % [path.get_file(), snap_value.get("revision", -1)], C_GREEN)
 			return
 		_set_status(_friendly_error(response), C_RED)
@@ -2671,9 +2906,8 @@ func _on_recent_selected(index: int) -> void:
 	if snapshot.is_empty():
 		_set_status(_t("最近项目未返回快照。", "Recent project returned no snapshot."), C_RED)
 		return
-	project_path = path
-	_apply_snapshot(snapshot, true)
-	_set_status(_t("已加载最近私有项目 %s | 版本 %d | 仅查看;所有权按会话。", "Loaded recent private project %s | revision %d | view-only; ownership is per-session.") % [
+	_switch_prototype(snapshot, path)
+	_set_status(_t("继续原型 %s | 版本 %d。", "Continuing prototype %s | revision %d.") % [
 		path.get_file(), snapshot.get("revision", -1)], C_GREEN)
 
 
@@ -2793,6 +3027,14 @@ func _page_count() -> int:
 
 
 func _refresh_project_info() -> void:
+	if prototype_info != null:
+		var prototype: Dictionary = snapshot.get("prototype", {})
+		var brief := str(prototype.get("brief", ""))
+		prototype_info.text = _t("当前原型：%s\n目标：%s", "Current prototype: %s\nBrief: %s") % [project_path, brief if brief != "" else _t("尚未记录目标", "No brief recorded")]
+		prototype_info.text += _t("\n交给 agent：%s\n连接配置：%s", "\nAgent brief: %s\nConnection config: %s") % [project_path.path_join("AGENT_BRIEF.md"), project_path.path_join("agent.mcp.json")]
+		var parent := str(prototype.get("parent_project", ""))
+		if parent != "":
+			prototype_info.text += _t("\n分支来源：%s", "\nBranched from: %s") % parent
 	var props := int(kind_counts.get("Prop", 0))
 	var plants := int(kind_counts.get("Plant", 0))
 	var entries := int(kind_counts.get("Entry", 0))
@@ -3313,10 +3555,7 @@ func _build_selection_ring() -> void:
 
 func _obj_base(data: Dictionary) -> Vector3:
 	var pos: Dictionary = data.get("position", {})
-	return Vector3(
-		float(pos.get("x", 0.0)) * NATIVE_SCALE,
-		float(pos.get("z", 0.0)) * NATIVE_SCALE,
-		float(pos.get("y", 0.0)) * NATIVE_SCALE)
+	return CoordinateMapping.object_position_to_godot(pos)
 
 
 func _marker_height(kind: String) -> float:
@@ -3533,26 +3772,7 @@ func _material_for_submesh(sub: Dictionary) -> StandardMaterial3D:
 
 
 func _instance_transform(item: Dictionary) -> Transform3D:
-	var m := [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
-	var rotation_value: Variant = item.get("rotation", [])
-	if typeof(rotation_value) == TYPE_ARRAY and (rotation_value as Array).size() == 9:
-		var rotation: Array = rotation_value
-		for i in range(9):
-			m[i] = float(rotation[i])
-	var sx := 1.0
-	var sy := 1.0
-	var sz := 1.0
-	var scale_value: Variant = item.get("scale", [])
-	if typeof(scale_value) == TYPE_ARRAY and (scale_value as Array).size() == 3:
-		var scale: Array = scale_value
-		sx = float(scale[0])
-		sy = float(scale[1])
-		sz = float(scale[2])
-	var basis := Basis.IDENTITY
-	basis.x = Vector3(m[0] * sx, m[6] * sx, m[3] * sx)
-	basis.y = Vector3(m[2] * sz, m[8] * sz, m[5] * sz)
-	basis.z = Vector3(m[1] * sy, m[7] * sy, m[4] * sy)
-	return Transform3D(basis, _obj_base(item))
+	return CoordinateMapping.object_transform(item)
 
 
 func _selected_resource_meta() -> Variant:
@@ -3863,10 +4083,7 @@ func _rebuild_terrain_mesh() -> void:
 					color = Color(color.r * tint_r, color.g * tint_g, color.b * tint_b, 1.0)
 			elevations[index] = elevation
 			colors[index] = color
-			vertices[index] = Vector3(
-				float(col) * TERRAIN_CELL_NATIVE_STEP * NATIVE_SCALE,
-				elevation * NATIVE_SCALE,
-				float(row) * TERRAIN_CELL_NATIVE_STEP * NATIVE_SCALE)
+			vertices[index] = CoordinateMapping.terrain_vertex_world(col, row, elevation)
 			min_elevation = minf(min_elevation, elevation)
 			max_elevation = maxf(max_elevation, elevation)
 			index += 1
@@ -4865,6 +5082,8 @@ func _finish_marquee() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if Engine.is_editor_hint():
+		return
 	if event is InputEventKey:
 		var key := event as InputEventKey
 		if key.pressed and not key.echo:
