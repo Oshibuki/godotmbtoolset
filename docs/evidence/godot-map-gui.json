@@ -240,7 +240,7 @@
       "content_hash_unchanged": true
     },
     "commit": {
-      "object_id": "89d51202-b570-46b7-a5aa-a04d7fb00cdf",
+      "object_id": "b8212147-7411-48e2-82d5-cc26b9848b78",
       "kind": "Prop",
       "offset": {
         "x": 0.0,
@@ -257,7 +257,7 @@
         "y": 138.3084716796875,
         "z": 15.666733741760254
       },
-      "preview_id": "f0ea839b-5d01-4267-b532-e4b1eccd9d1a",
+      "preview_id": "199f4778-8db7-4fb8-af81-554229347303",
       "preview_candidate_hash": "c4b46fe23d1019feb230b73c3931d95dba9f27ade6a9981d298993c8b575d887",
       "preview_validation": {
         "ai_mesh_stale": true,
@@ -287,10 +287,10 @@
     },
     "export": {
       "revision": 1,
-      "run_id": "6bbc9187-c2ba-4c9b-b3d8-5f7563917eb7",
+      "run_id": "2f1f5d41-e5a2-41f5-a819-6c6c2ebd3e45",
       "artifact": "scn_multi_scene_1.sco",
-      "staging_dir": ".temp/godot-map/projects/project.acceptc61009d6/staging-6bbc9187-c2ba-4c9b-b3d8-5f7563917eb7",
-      "staged_path": ".temp/godot-map/projects/project.acceptc61009d6/staging-6bbc9187-c2ba-4c9b-b3d8-5f7563917eb7/scn_multi_scene_1.sco",
+      "staging_dir": ".temp/godot-map/projects/project.accept14698105/staging-2f1f5d41-e5a2-41f5-a819-6c6c2ebd3e45",
+      "staged_path": ".temp/godot-map/projects/project.accept14698105/staging-2f1f5d41-e5a2-41f5-a819-6c6c2ebd3e45/scn_multi_scene_1.sco",
       "staged_sha256": "faa3f780a2f26ba61996193ce5e658debb1df132f267cf94163a2523ba7bdf56",
       "disk_sha256": "faa3f780a2f26ba61996193ce5e658debb1df132f267cf94163a2523ba7bdf56",
       "disk_hash_matches_report": true,
@@ -349,19 +349,19 @@
       "width": 1360,
       "height": 840
     },
-    "sha256": "fd21c18ff7fa2f7dd3563f90003693c72f5f854be4e0ec28789e18488aa76602",
-    "file_bytes": 233552,
+    "sha256": "e60bb69288f974ecdc771fac9e21c1a9a362ae83d7b3297dc4953862db53f84f",
+    "file_bytes": 210336,
     "pixel_stats": {
       "sampled_pixels": 285600,
       "mean_rgb": [
-        23.44,
-        34.1,
-        41.37
+        21.29,
+        31.54,
+        40.08
       ],
-      "bright_fraction": 0.0607,
-      "terrain_like_fraction": 0.0876,
-      "placeholder_like_fraction": 0.0007,
-      "distinct_color_buckets_5bit": 1518
+      "bright_fraction": 0.0545,
+      "terrain_like_fraction": 0.0545,
+      "placeholder_like_fraction": 0.0005,
+      "distinct_color_buckets_5bit": 1340
     },
     "godot_exit_code": 0,
     "window_size": [
@@ -369,10 +369,10 @@
       840
     ],
     "viewport_3d_size": [
-      878,
+      672,
       726
     ],
-    "ui_language": "English",
+    "ui_language": "Chinese",
     "revision": 0,
     "content_hash": "218ff0e2b227c96fc8e7a718978d37be4a0e66f19af14fdec127e6118a87fe32",
     "object_count": 624,
@@ -386,7 +386,7 @@
       "can_export": true,
       "unknown_bytes_at_risk": false
     },
-    "selected_object_id": "11193cb0-a49b-4086-82f6-478dedf526ba",
+    "selected_object_id": "a239ab5b-652b-44b4-9467-3bd2ac061258",
     "selected_kind": "Prop",
     "selected_snapshot_index": 0,
     "selected_native_position": {
@@ -395,8 +395,8 @@
       "z": 15.666733741760254
     },
     "selected_screen_position": [
-      329.887298583984,
-      286.676727294922
+      247.346832275391,
+      300.988006591797
     ],
     "selection_mode": "auto-select-kind Prop: first visible Prop chosen programmatically in the overview; no click was simulated",
     "terrain": {
@@ -446,7 +446,7 @@
         "world_scale_per_native_unit": 0.1
       }
     },
-    "snapshot_project": ".temp/godot-map/projects/project.gui88987d89",
+    "snapshot_project": ".temp/godot-map/projects/project.gui429d1434",
     "resources": {
       "coordinate_mapping": "native X,Y -> Godot X,Z; native Z -> Godot Y; row-major rotation acts on scaled native local column vector; 0.1 world units per native unit; prototype convention, not engine-verified",
       "diagnostics": {
@@ -476,56 +476,56 @@
       "resolved_object_count": 502,
       "sample_resolved": [
         {
-          "id": "11193cb0-a49b-4086-82f6-478dedf526ba",
+          "id": "a239ab5b-652b-44b4-9467-3bd2ac061258",
           "kind": "Prop",
           "mesh_group": "destroy_castle_b",
           "name": "spr_destroy_castle_b",
           "submesh_count": 2
         },
         {
-          "id": "f2ef1502-3c3b-431f-8531-73dddadb80b8",
+          "id": "4e72c734-ca20-4e6c-a810-11d68e6008a2",
           "kind": "Prop",
           "mesh_group": "destroy_castle_b",
           "name": "spr_destroy_castle_b",
           "submesh_count": 2
         },
         {
-          "id": "6bac1110-5f78-40d5-9fe7-007a8e7e0974",
+          "id": "fd09e103-2bbb-4ed0-b55d-e63a3eb0901f",
           "kind": "Prop",
           "mesh_group": "destroy_castle_d",
           "name": "spr_destroy_castle_d",
           "submesh_count": 2
         },
         {
-          "id": "0c4ac352-ef5c-4ae7-a77e-a09ba8d26800",
+          "id": "478b2852-eaff-4f71-a1f9-65fe52bc855c",
           "kind": "Prop",
           "mesh_group": "destroy_castle_d",
           "name": "spr_destroy_castle_d",
           "submesh_count": 2
         },
         {
-          "id": "e4a08e9a-4dec-4773-97b9-5947df7795b7",
+          "id": "9f5584f9-902b-4152-b08b-3dcc0ad94486",
           "kind": "Prop",
           "mesh_group": "destroy_castle_d",
           "name": "spr_destroy_castle_d",
           "submesh_count": 2
         },
         {
-          "id": "000b6b00-d6c6-41af-85d0-ec252cd9e6c0",
+          "id": "5311dad3-4c05-40db-b8d7-59e3bc506d4a",
           "kind": "Prop",
           "mesh_group": "destroy_castle_c",
           "name": "spr_destroy_castle_c",
           "submesh_count": 3
         },
         {
-          "id": "6400cce7-d32a-45fc-a8b4-099cdf736fb0",
+          "id": "7fb70500-c16d-4dc7-9b5b-2582b57176f0",
           "kind": "Prop",
           "mesh_group": "destroy_castle_c",
           "name": "spr_destroy_castle_c",
           "submesh_count": 3
         },
         {
-          "id": "13de6ecc-b0b3-4ecc-9806-4a030ae9e20a",
+          "id": "d6bc1786-5f5e-4d0f-8517-c50ec2d0de09",
           "kind": "Prop",
           "mesh_group": "destroy_castle_a",
           "name": "spr_destroy_castle_a",
@@ -536,7 +536,7 @@
         {
           "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
           "diagnostic_code": "mesh_not_found",
-          "id": "a671b6ef-7b2c-4cc5-bb5d-9b72abf9a9c2",
+          "id": "950ffc59-a0df-4677-a89c-060d0fdeb3c1",
           "kind": "Plant",
           "mesh_group": "",
           "name": "small_rock"
@@ -544,7 +544,7 @@
         {
           "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
           "diagnostic_code": "mesh_not_found",
-          "id": "a9a95d38-bcbd-40e1-9f8f-0db77dbd7913",
+          "id": "443b3bbf-2f56-4fbf-ac34-0342a368c62e",
           "kind": "Plant",
           "mesh_group": "",
           "name": "small_rock"
@@ -552,7 +552,7 @@
         {
           "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
           "diagnostic_code": "mesh_not_found",
-          "id": "75a6f455-9a34-40ce-bdc8-a535199e5693",
+          "id": "3f5e0f58-ae55-4a3a-8259-f55e34888ea6",
           "kind": "Plant",
           "mesh_group": "",
           "name": "small_rock"
@@ -560,7 +560,7 @@
         {
           "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
           "diagnostic_code": "mesh_not_found",
-          "id": "9425d707-c6db-4cd6-b4d0-9eac21f29fda",
+          "id": "186eecee-fcf4-48b5-8992-b970cce7e0e2",
           "kind": "Plant",
           "mesh_group": "",
           "name": "small_rock"
@@ -568,7 +568,7 @@
         {
           "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
           "diagnostic_code": "mesh_not_found",
-          "id": "f3a38877-624e-4dca-a313-eac29721288d",
+          "id": "f4e96384-ad44-45a4-9fa2-15f87be57bc9",
           "kind": "Plant",
           "mesh_group": "",
           "name": "small_rock"
@@ -576,7 +576,7 @@
         {
           "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
           "diagnostic_code": "mesh_not_found",
-          "id": "1aea0315-bcec-46df-a53c-75aa78d7c9df",
+          "id": "a759aab2-9781-4e8d-8d0d-006d0603d109",
           "kind": "Plant",
           "mesh_group": "",
           "name": "small_rock"
@@ -584,7 +584,7 @@
         {
           "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
           "diagnostic_code": "mesh_not_found",
-          "id": "6e0dd452-e603-4ade-b5ed-6ab943e8417a",
+          "id": "a0d93de2-8925-479a-9e5d-3afc7463a8c6",
           "kind": "Plant",
           "mesh_group": "",
           "name": "small_rock"
@@ -592,7 +592,7 @@
         {
           "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
           "diagnostic_code": "mesh_not_found",
-          "id": "d9b5155e-8b5c-48f3-a954-30550525949d",
+          "id": "4e269c51-0a59-4f85-a3fe-8e282616065a",
           "kind": "Plant",
           "mesh_group": "",
           "name": "small_rock"
@@ -600,7 +600,7 @@
         {
           "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
           "diagnostic_code": "mesh_not_found",
-          "id": "b6a6b645-8a1e-4761-b924-c9b0173914a7",
+          "id": "10d60f84-34dc-4da8-a328-734173c589da",
           "kind": "Plant",
           "mesh_group": "",
           "name": "small_rock"
@@ -608,7 +608,7 @@
         {
           "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
           "diagnostic_code": "mesh_not_found",
-          "id": "88ed80a6-bac1-4038-8e35-17b206c4f598",
+          "id": "5845e931-956c-4ab3-9356-66e4a4aba226",
           "kind": "Plant",
           "mesh_group": "",
           "name": "small_rock"
@@ -616,7 +616,7 @@
         {
           "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
           "diagnostic_code": "mesh_not_found",
-          "id": "232c8172-7125-4e86-bdc6-eda36f2c8b98",
+          "id": "ce8ce592-0592-4496-8f74-778ad0956003",
           "kind": "Plant",
           "mesh_group": "",
           "name": "small_rock"
@@ -624,7 +624,7 @@
         {
           "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
           "diagnostic_code": "mesh_not_found",
-          "id": "deb343c1-eee9-4245-9461-7a94147cdb6a",
+          "id": "933a572e-2ade-4cc0-9602-819c93253223",
           "kind": "Plant",
           "mesh_group": "",
           "name": "small_rock"
@@ -666,7 +666,7 @@
             "y": 133.308471679688,
             "z": 15.6667337417603
           },
-          "object_id": "11193cb0-a49b-4086-82f6-478dedf526ba",
+          "object_id": "a239ab5b-652b-44b4-9467-3bd2ac061258",
           "rotation": [
             -0.137376770377159,
             0.990519165992737,
@@ -715,7 +715,7 @@
             "y": 207.216583251953,
             "z": 18.0995559692383
           },
-          "object_id": "f2ef1502-3c3b-431f-8531-73dddadb80b8",
+          "object_id": "4e72c734-ca20-4e6c-a810-11d68e6008a2",
           "rotation": [
             0.962593615055084,
             -0.270961344242096,
@@ -764,7 +764,7 @@
             "y": 150.997039794922,
             "z": 15.5817222595215
           },
-          "object_id": "6bac1110-5f78-40d5-9fe7-007a8e7e0974",
+          "object_id": "fd09e103-2bbb-4ed0-b55d-e63a3eb0901f",
           "rotation": [
             0.0236862059682608,
             0.999719500541687,
@@ -813,7 +813,7 @@
             "y": 177.987609863281,
             "z": 15.9966745376587
           },
-          "object_id": "0c4ac352-ef5c-4ae7-a77e-a09ba8d26800",
+          "object_id": "478b2852-eaff-4f71-a1f9-65fe52bc855c",
           "rotation": [
             -0.00628110533580184,
             -0.999980330467224,
@@ -862,7 +862,7 @@
             "y": 123.375,
             "z": 1.81198120117188e-05
           },
-          "object_id": "659a0bc2-6415-4f3a-9e9c-22a473f6924f",
+          "object_id": "944344b6-b667-4f71-bb45-c6a71b42e461",
           "rotation": [
             0.157887563109398,
             0.987457096576691,
@@ -911,7 +911,7 @@
             "y": 105.180419921875,
             "z": 0.0248649995774031
           },
-          "object_id": "75ff8c28-7018-44e6-9133-4da4f2c7c466",
+          "object_id": "50aadfe8-b992-48e4-84ac-73add15b507a",
           "rotation": [
             0.612762033939362,
             0.790267467498779,
@@ -960,7 +960,7 @@
             "y": 89.0671157836914,
             "z": 1.21128487586975
           },
-          "object_id": "09366047-bb24-4007-bff1-7cf030e2d775",
+          "object_id": "07525c7b-6fe8-4005-9f39-ceca9c547a20",
           "rotation": [
             0.638502776622772,
             0.76962012052536,
@@ -1009,7 +1009,7 @@
             "y": 134.521957397461,
             "z": 0.468761444091797
           },
-          "object_id": "264d3ddc-a4e3-4afe-8530-1574b801c381",
+          "object_id": "ff264cc0-b16c-41a2-8b6c-2e0bd27f9f3f",
           "rotation": [
             0.879610538482666,
             -0.475695639848709,
@@ -1064,7 +1064,7 @@
         "y": 133.308471679688,
         "z": 15.6667337417603
       },
-      "object_id": "11193cb0-a49b-4086-82f6-478dedf526ba",
+      "object_id": "a239ab5b-652b-44b4-9467-3bd2ac061258",
       "rendered_as": "brf",
       "rotation": [
         -0.137376770377159,
@@ -1095,10 +1095,16 @@
         3,
         4
       ],
-      "staged_path_after_smoke": ".temp/godot-map/projects/project.guismoke58a213a6/staging-6544143f-3bbd-485e-a364-77d5add81611/scn_multi_scene_1.sco",
+      "staged_path_after_smoke": ".temp/godot-map/projects/project.guismoke29cc3b00/staging-cc67ec5c-e7d8-4f2a-aa61-ea69849b192f/scn_multi_scene_1.sco",
       "checks": {
+        "advisory_shown": true,
         "ai_commit_advanced": true,
+        "ai_edit_loads_offsets": true,
+        "ai_history_recorded": true,
+        "ai_mesh_overlay_toggle": true,
+        "ai_mesh_root_built": true,
         "ai_plan_generated": true,
+        "ai_plan_has_basis_revision": true,
         "ai_preview_ghosts": true,
         "batch_commit_advanced": true,
         "batch_commit_revision": 10,
@@ -1110,7 +1116,8 @@
         "commit_pos_y": 138.308471679688,
         "commit_revision": 1,
         "commit_stale": true,
-        "commit_status": "Committed move at revision 1.\nai_mesh_stale=true | can_export=true | flow: preview -> commit in one MCP session",
+        "commit_status": "\u5df2\u63d0\u4ea4\u79fb\u52a8 revision 1\u3002\nai_mesh_stale=true | can_export=true | \u6d41\u7a0b: \u9884\u89c8 -> \u5728\u4e00\u4e2a MCP \u4f1a\u8bdd\u4e2d\u63d0\u4ea4",
+        "comparison_shown": true,
         "drag_cancel_no_mutation": true,
         "drag_commit_changed_hash": true,
         "drag_commit_revision": 5,
@@ -1130,21 +1137,25 @@
           "G4": "NOT VERIFIED",
           "G5": "NOT VERIFIED"
         },
-        "export_label": "STAGED SCO (revision 1, validated=true):\n<repo>/.temp/godot-map/projects/project.guismoke58a213a6/staging-6544143f-3bbd-485e-a364-77d5add81611/scn_multi_scene_1.sco\nG1 PASS (fixed Native sample) | G2-G5 NOT VERIFIED",
-        "export_staged_path": "<repo>/.temp/godot-map/projects/project.guismoke58a213a6/staging-6544143f-3bbd-485e-a364-77d5add81611/scn_multi_scene_1.sco",
-        "export_status": "Export validated at revision 1.\nStaged SCO matches validation.json | G1 PASS (fixed Native sample) | G2-G5 NOT VERIFIED",
+        "export_label": "STAGED SCO (revision 1, validated=true):\n<repo>/.temp/godot-map/projects/project.guismoke29cc3b00/staging-cc67ec5c-e7d8-4f2a-aa61-ea69849b192f/scn_multi_scene_1.sco\nG1 PASS (fixed Native sample) | G2-G5 NOT VERIFIED",
+        "export_staged_path": "<repo>/.temp/godot-map/projects/project.guismoke29cc3b00/staging-cc67ec5c-e7d8-4f2a-aa61-ea69849b192f/scn_multi_scene_1.sco",
+        "export_status": "\u5bfc\u51fa\u5df2\u5728\u7248\u672c 1 \u9a8c\u8bc1\u3002\n\u6682\u5b58 SCO \u4e0e validation.json \u5339\u914d | G1 \u901a\u8fc7 (\u56fa\u5b9a Native \u6837\u672c) | G2-G5 \u672a\u9a8c\u8bc1",
         "export_validated": true,
         "focus_moved_center": true,
+        "layout_plan_generated": true,
         "multi_select_count": true,
         "no_change_kept_revision": true,
-        "no_change_status": "ERROR [no_change] X, Y and Z offsets are all zero.",
+        "no_change_status": "\u9519\u8bef [no_change] X, Y, Z \u504f\u79fb\u91cf\u5168\u4e3a\u96f6\u3002",
         "no_undo_kept_revision": true,
         "no_undo_status": "\u9519\u8bef [no_undo] Nothing to undo.\n\u5f15\u5bfc: \u6ca1\u6709\u53ef\u64a4\u9500\u7684\u64cd\u4f5c\u3002\n\u4e0b\u4e00\u6b65: \u5f53\u524d\u5df2\u662f\u521d\u59cb\u72b6\u6001,\u65e0\u9700\u64a4\u9500\u3002",
+        "overlay_info_shown": true,
         "overview_center": true,
         "palette_filtered": true,
         "palette_hidden_after_select": true,
         "palette_undo_status": true,
         "palette_visible": true,
+        "passage_markers_built": false,
+        "performance_shown": true,
         "pick_click_selected_same_prop": true,
         "preset_no_mutation": true,
         "preset_overview_center": true,
@@ -1200,7 +1211,7 @@
         "undo_position_restored": true,
         "undo_revision": 2,
         "undo_stale": false,
-        "undo_status": "Undo committed. Revision 2 | restored content hash 218ff0e2b227c96f...."
+        "undo_status": "\u64a4\u9500 committed. Revision 2 | restored content hash 218ff0e2b227c96f...."
       }
     },
     "labels": [
@@ -1250,7 +1261,7 @@
           ]
         }
       },
-      "project": ".temp/godot-map/projects/project.missing17832d4e"
+      "project": ".temp/godot-map/projects/project.missinge86af0ad"
     },
     "gui": {
       "capture_path": "docs/evidence/godot-map-gui-missing-terrain.png",
@@ -1258,19 +1269,19 @@
         "width": 1360,
         "height": 840
       },
-      "sha256": "5773ace4a727ef65f6a5e19f1c67ac89cefb3ea29e4d26fdba74a303fe7abb53",
-      "file_bytes": 153936,
+      "sha256": "2d4aa030ecc7e130ac9e2b2c794b726c1ed45dcad9b040365e5257527ae78f2d",
+      "file_bytes": 161364,
       "pixel_stats": {
         "sampled_pixels": 285600,
         "mean_rgb": [
-          18.01,
-          26.67,
-          35.92
+          17.9,
+          26.63,
+          36.45
         ],
-        "bright_fraction": 0.048,
+        "bright_fraction": 0.0455,
         "terrain_like_fraction": 0.0006,
         "placeholder_like_fraction": 0.0001,
-        "distinct_color_buckets_5bit": 669
+        "distinct_color_buckets_5bit": 689
       },
       "godot_exit_code": 0,
       "window_size": [
@@ -1278,7 +1289,7 @@
         840
       ],
       "viewport_3d_size": [
-        878,
+        672,
         726
       ],
       "revision": 0,
@@ -1310,19 +1321,19 @@
       "width": 1360,
       "height": 840
     },
-    "sha256": "2d41924409963c442b4a624a3ee2b41f3e3aab708e84404d150af4fbd659ef63",
-    "file_bytes": 1036481,
+    "sha256": "0121ddfe38e23d34c03ab68e392af99766fcdfbe1bfe2879127ba6b109189351",
+    "file_bytes": 879511,
     "pixel_stats": {
       "sampled_pixels": 285600,
       "mean_rgb": [
-        52.11,
-        74.5,
-        77.02
+        44.86,
+        61.45,
+        66.25
       ],
-      "bright_fraction": 0.2836,
-      "terrain_like_fraction": 0.2031,
-      "placeholder_like_fraction": 0.0279,
-      "distinct_color_buckets_5bit": 2736
+      "bright_fraction": 0.2326,
+      "terrain_like_fraction": 0.158,
+      "placeholder_like_fraction": 0.0271,
+      "distinct_color_buckets_5bit": 2584
     },
     "selected_resource": {
       "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
@@ -1357,7 +1368,7 @@
         "y": 40.662841796875,
         "z": 12.1641235351562
       },
-      "object_id": "a671b6ef-7b2c-4cc5-bb5d-9b72abf9a9c2",
+      "object_id": "950ffc59-a0df-4677-a89c-060d0fdeb3c1",
       "rendered_as": "placeholder",
       "rotation": [
         -0.993581175804138,
@@ -1407,56 +1418,56 @@
       "resolved_object_count": 502,
       "sample_resolved": [
         {
-          "id": "11193cb0-a49b-4086-82f6-478dedf526ba",
+          "id": "a239ab5b-652b-44b4-9467-3bd2ac061258",
           "kind": "Prop",
           "mesh_group": "destroy_castle_b",
           "name": "spr_destroy_castle_b",
           "submesh_count": 2
         },
         {
-          "id": "f2ef1502-3c3b-431f-8531-73dddadb80b8",
+          "id": "4e72c734-ca20-4e6c-a810-11d68e6008a2",
           "kind": "Prop",
           "mesh_group": "destroy_castle_b",
           "name": "spr_destroy_castle_b",
           "submesh_count": 2
         },
         {
-          "id": "6bac1110-5f78-40d5-9fe7-007a8e7e0974",
+          "id": "fd09e103-2bbb-4ed0-b55d-e63a3eb0901f",
           "kind": "Prop",
           "mesh_group": "destroy_castle_d",
           "name": "spr_destroy_castle_d",
           "submesh_count": 2
         },
         {
-          "id": "0c4ac352-ef5c-4ae7-a77e-a09ba8d26800",
+          "id": "478b2852-eaff-4f71-a1f9-65fe52bc855c",
           "kind": "Prop",
           "mesh_group": "destroy_castle_d",
           "name": "spr_destroy_castle_d",
           "submesh_count": 2
         },
         {
-          "id": "e4a08e9a-4dec-4773-97b9-5947df7795b7",
+          "id": "9f5584f9-902b-4152-b08b-3dcc0ad94486",
           "kind": "Prop",
           "mesh_group": "destroy_castle_d",
           "name": "spr_destroy_castle_d",
           "submesh_count": 2
         },
         {
-          "id": "000b6b00-d6c6-41af-85d0-ec252cd9e6c0",
+          "id": "5311dad3-4c05-40db-b8d7-59e3bc506d4a",
           "kind": "Prop",
           "mesh_group": "destroy_castle_c",
           "name": "spr_destroy_castle_c",
           "submesh_count": 3
         },
         {
-          "id": "6400cce7-d32a-45fc-a8b4-099cdf736fb0",
+          "id": "7fb70500-c16d-4dc7-9b5b-2582b57176f0",
           "kind": "Prop",
           "mesh_group": "destroy_castle_c",
           "name": "spr_destroy_castle_c",
           "submesh_count": 3
         },
         {
-          "id": "13de6ecc-b0b3-4ecc-9806-4a030ae9e20a",
+          "id": "d6bc1786-5f5e-4d0f-8517-c50ec2d0de09",
           "kind": "Prop",
           "mesh_group": "destroy_castle_a",
           "name": "spr_destroy_castle_a",
@@ -1467,7 +1478,7 @@
         {
           "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
           "diagnostic_code": "mesh_not_found",
-          "id": "a671b6ef-7b2c-4cc5-bb5d-9b72abf9a9c2",
+          "id": "950ffc59-a0df-4677-a89c-060d0fdeb3c1",
           "kind": "Plant",
           "mesh_group": "",
           "name": "small_rock"
@@ -1475,7 +1486,7 @@
         {
           "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
           "diagnostic_code": "mesh_not_found",
-          "id": "a9a95d38-bcbd-40e1-9f8f-0db77dbd7913",
+          "id": "443b3bbf-2f56-4fbf-ac34-0342a368c62e",
           "kind": "Plant",
           "mesh_group": "",
           "name": "small_rock"
@@ -1483,7 +1494,7 @@
         {
           "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
           "diagnostic_code": "mesh_not_found",
-          "id": "75a6f455-9a34-40ce-bdc8-a535199e5693",
+          "id": "3f5e0f58-ae55-4a3a-8259-f55e34888ea6",
           "kind": "Plant",
           "mesh_group": "",
           "name": "small_rock"
@@ -1491,7 +1502,7 @@
         {
           "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
           "diagnostic_code": "mesh_not_found",
-          "id": "9425d707-c6db-4cd6-b4d0-9eac21f29fda",
+          "id": "186eecee-fcf4-48b5-8992-b970cce7e0e2",
           "kind": "Plant",
           "mesh_group": "",
           "name": "small_rock"
@@ -1499,7 +1510,7 @@
         {
           "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
           "diagnostic_code": "mesh_not_found",
-          "id": "f3a38877-624e-4dca-a313-eac29721288d",
+          "id": "f4e96384-ad44-45a4-9fa2-15f87be57bc9",
           "kind": "Plant",
           "mesh_group": "",
           "name": "small_rock"
@@ -1507,7 +1518,7 @@
         {
           "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
           "diagnostic_code": "mesh_not_found",
-          "id": "1aea0315-bcec-46df-a53c-75aa78d7c9df",
+          "id": "a759aab2-9781-4e8d-8d0d-006d0603d109",
           "kind": "Plant",
           "mesh_group": "",
           "name": "small_rock"
@@ -1515,7 +1526,7 @@
         {
           "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
           "diagnostic_code": "mesh_not_found",
-          "id": "6e0dd452-e603-4ade-b5ed-6ab943e8417a",
+          "id": "a0d93de2-8925-479a-9e5d-3afc7463a8c6",
           "kind": "Plant",
           "mesh_group": "",
           "name": "small_rock"
@@ -1523,7 +1534,7 @@
         {
           "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
           "diagnostic_code": "mesh_not_found",
-          "id": "d9b5155e-8b5c-48f3-a954-30550525949d",
+          "id": "4e269c51-0a59-4f85-a3fe-8e282616065a",
           "kind": "Plant",
           "mesh_group": "",
           "name": "small_rock"
@@ -1531,7 +1542,7 @@
         {
           "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
           "diagnostic_code": "mesh_not_found",
-          "id": "b6a6b645-8a1e-4761-b924-c9b0173914a7",
+          "id": "10d60f84-34dc-4da8-a328-734173c589da",
           "kind": "Plant",
           "mesh_group": "",
           "name": "small_rock"
@@ -1539,7 +1550,7 @@
         {
           "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
           "diagnostic_code": "mesh_not_found",
-          "id": "88ed80a6-bac1-4038-8e35-17b206c4f598",
+          "id": "5845e931-956c-4ab3-9356-66e4a4aba226",
           "kind": "Plant",
           "mesh_group": "",
           "name": "small_rock"
@@ -1547,7 +1558,7 @@
         {
           "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
           "diagnostic_code": "mesh_not_found",
-          "id": "232c8172-7125-4e86-bdc6-eda36f2c8b98",
+          "id": "ce8ce592-0592-4496-8f74-778ad0956003",
           "kind": "Plant",
           "mesh_group": "",
           "name": "small_rock"
@@ -1555,7 +1566,7 @@
         {
           "diagnostic": "No BRF mesh group matches 'small_rock' for object 'small_rock'.",
           "diagnostic_code": "mesh_not_found",
-          "id": "deb343c1-eee9-4245-9461-7a94147cdb6a",
+          "id": "933a572e-2ade-4cc0-9602-819c93253223",
           "kind": "Plant",
           "mesh_group": "",
           "name": "small_rock"
@@ -1597,7 +1608,7 @@
             "y": 133.308471679688,
             "z": 15.6667337417603
           },
-          "object_id": "11193cb0-a49b-4086-82f6-478dedf526ba",
+          "object_id": "a239ab5b-652b-44b4-9467-3bd2ac061258",
           "rotation": [
             -0.137376770377159,
             0.990519165992737,
@@ -1646,7 +1657,7 @@
             "y": 207.216583251953,
             "z": 18.0995559692383
           },
-          "object_id": "f2ef1502-3c3b-431f-8531-73dddadb80b8",
+          "object_id": "4e72c734-ca20-4e6c-a810-11d68e6008a2",
           "rotation": [
             0.962593615055084,
             -0.270961344242096,
@@ -1695,7 +1706,7 @@
             "y": 150.997039794922,
             "z": 15.5817222595215
           },
-          "object_id": "6bac1110-5f78-40d5-9fe7-007a8e7e0974",
+          "object_id": "fd09e103-2bbb-4ed0-b55d-e63a3eb0901f",
           "rotation": [
             0.0236862059682608,
             0.999719500541687,
@@ -1744,7 +1755,7 @@
             "y": 177.987609863281,
             "z": 15.9966745376587
           },
-          "object_id": "0c4ac352-ef5c-4ae7-a77e-a09ba8d26800",
+          "object_id": "478b2852-eaff-4f71-a1f9-65fe52bc855c",
           "rotation": [
             -0.00628110533580184,
             -0.999980330467224,
@@ -1793,7 +1804,7 @@
             "y": 123.375,
             "z": 1.81198120117188e-05
           },
-          "object_id": "659a0bc2-6415-4f3a-9e9c-22a473f6924f",
+          "object_id": "944344b6-b667-4f71-bb45-c6a71b42e461",
           "rotation": [
             0.157887563109398,
             0.987457096576691,
@@ -1842,7 +1853,7 @@
             "y": 105.180419921875,
             "z": 0.0248649995774031
           },
-          "object_id": "75ff8c28-7018-44e6-9133-4da4f2c7c466",
+          "object_id": "50aadfe8-b992-48e4-84ac-73add15b507a",
           "rotation": [
             0.612762033939362,
             0.790267467498779,
@@ -1891,7 +1902,7 @@
             "y": 89.0671157836914,
             "z": 1.21128487586975
           },
-          "object_id": "09366047-bb24-4007-bff1-7cf030e2d775",
+          "object_id": "07525c7b-6fe8-4005-9f39-ceca9c547a20",
           "rotation": [
             0.638502776622772,
             0.76962012052536,
@@ -1940,7 +1951,7 @@
             "y": 134.521957397461,
             "z": 0.468761444091797
           },
-          "object_id": "264d3ddc-a4e3-4afe-8530-1574b801c381",
+          "object_id": "ff264cc0-b16c-41a2-8b6c-2e0bd27f9f3f",
           "rotation": [
             0.879610538482666,
             -0.475695639848709,

@@ -214,17 +214,17 @@ No item grants G3–G5 credit.
 ### P1: advanced authoring, AI workflow and evidence access
 
 - [ ] Expand the object inspector to show name, rotation, scale, native position and Entry/Passage fields via bounded revision-aware reads.
-- [ ] Add camera presets/bookmarks for overview, top-down, Team A/B and entry points.
-- [ ] Add screenshot export with optional HUD hiding and revision/camera metadata.
-- [ ] Add additive/marquee multi-select and batch transform preview/confirmation.
-- [ ] Add object duplicate/delete and line/array placement through MapCore transactions.
-- [ ] Add a savepoint browser for restore, rollback and discard.
-- [ ] Add a command palette and complete keyboard shortcuts for selection, focus, layers, undo, export and save.
+- [x] Add camera presets/bookmarks for overview, top-down, Team A/B and entry points. (#43)
+- [x] Add screenshot export with optional HUD hiding and revision/camera metadata. (#43)
+- [x] Add additive/marquee multi-select and batch transform preview/confirmation. (#44)
+- [x] Add object duplicate/delete and line/array placement through MapCore transactions. (#45)
+- [x] Add a savepoint browser for restore, rollback and discard. (#46)
+- [x] Add a command palette and complete keyboard shortcuts for selection, focus, layers, undo, export and save. (#47)
 - [x] Add Chinese UI, error messages and shortcut/workflow help while preserving domain terms. (#52)
 - [x] Add an AI sidebar that turns natural language into a bounded operation plan, visual diff, explicit approve/edit/reject review, committed history trace and rejection without mutation. (#53)
-- [ ] Add an export-entry launch into the existing isolated Warband test flow and inspect G2 evidence without auto-promoting G3/G4.
-- [ ] Add a G1–G5 evidence dashboard with status, evidence links, unresolved reasons and human checklist items.
-- [ ] Translate domain errors into actionable guidance and provide built-in onboarding/help.
+- [x] Add an export-entry launch into the existing isolated Warband test flow and inspect G2 evidence without auto-promoting G3/G4. (#49)
+- [x] Add a G1–G5 evidence dashboard with status, evidence links, unresolved reasons and human checklist items. (#50)
+- [x] Translate domain errors into actionable guidance and provide built-in onboarding/help. (#51)
 
 ### P2: production editor, domain depth and platform
 

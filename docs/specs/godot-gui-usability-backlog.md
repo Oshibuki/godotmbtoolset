@@ -2,7 +2,7 @@
 
 - Status: proposed feature specification for agent implementation
 - Priority bands: P0, P1, P2
-- Implementation status: none of the backlog items below is implemented by this specification
+- Implementation status: P0 9/9, P1 15/16 (object inspector pending), P2 6/9 implemented (terrain brush deferred; production plugin and Windows packaging pending). See per-story [DONE #XX] markers.
 - Tracker issue: [#29](https://github.com/Oshibuki/godotmbtoolset/issues/29) (`ready-for-agent`)
 - Related design: [Godot map GUI prototype](../design/godot-map-gui.md)
 
@@ -124,23 +124,23 @@ before implementation.
 23. As a map author, I want a complete object inspector showing name, kind,
     stable ID, rotation, scale, native position and Entry/Passage numbering,
     so that I can understand and edit all fields exposed by the domain core.
-24. As a map author, I want camera presets for overview, top-down, Team A,
+24. [DONE #43] As a map author, I want camera presets for overview, top-down, Team A,
     Team B and entry points, plus bookmarks, so that I can move between common
     review angles instantly.
-25. As a map author, I want to capture screenshots with or without the HUD and
+25. [DONE #43] As a map author, I want to capture screenshots with or without the HUD and
     export them with revision/camera metadata, so that visual evidence is
     useful without leaking editor chrome.
-26. As a map author, I want multi-select using additive clicks and marquee
+26. [DONE #44] As a map author, I want multi-select using additive clicks and marquee
     selection, so that I can operate on a group of Props.
-27. As a map author, I want a batch transform preview and confirmation step for
+27. [DONE #44] As a map author, I want a batch transform preview and confirmation step for
     selected objects, so that one action can move a group safely.
-28. As a map author, I want to duplicate and delete existing objects, so that I
+28. [DONE #45] As a map author, I want to duplicate and delete existing objects, so that I
     can build repeated structures without round-tripping through another tool.
-29. As a map author, I want line and array placement modes for copies, so that
-    I can create rows of palisades, trees, rocks or cover efficiently.
-30. As a map author, I want a savepoint browser with restore, rollback and
+29. [DONE #45] As a map author, I want line and array placement modes for copies, so that I
+    can create rows of palisades, trees, rocks or cover efficiently.
+30. [DONE #46] As a map author, I want a savepoint browser with restore, rollback and
     discard actions, so that checkpoint management is visible and safe.
-31. As a map author, I want a command palette and complete keyboard shortcuts
+31. [DONE #47] As a map author, I want a command palette and complete keyboard shortcuts
     for focus, overview, undo, save, export, layer toggles and selection, so
     that repeated work is fast.
 32. [DONE #52] As a Chinese-speaking map author, I want the interface, error messages and
@@ -152,18 +152,18 @@ before implementation.
 34. [DONE #53] As a map author, I want to approve, edit or reject an AI-proposed plan and
     see each committed AI operation in history, so that automation never makes
     unreviewable canonical changes.
-35. As a reviewer, I want to launch the existing isolated Warband test flow
+35. [DONE #49] As a reviewer, I want to launch the existing isolated Warband test flow
     from an export entry and inspect the resulting map-load log and evidence,
     so that G2 verification is convenient without pretending that G3/G4 auto-
     pass.
-36. As a reviewer, I want a G1-G5 evidence dashboard with status, evidence
+36. [DONE #50] As a reviewer, I want a G1-G5 evidence dashboard with status, evidence
     links, unresolved reasons and human checklist items, so that I can see
     exactly what is verified and what still needs playtesting.
-37. As a user, I want domain errors such as invalid_operation, stale_revision
+37. [DONE #51] As a user, I want domain errors such as invalid_operation, stale_revision
     and export_blocked translated into plain guidance with a next action, so
     that recoverable mistakes do not look like crashes.
-38. As a new user, I want built-in shortcut, gesture and workflow help, so that
-    I can learn selection, camera, preview, commit and export quickly.
+38. [DONE #51] As a new user, I want built-in shortcut, gesture and workflow help, so
+    that I can learn selection, camera, preview, commit and export quickly.
 
 ### P2: platform, deeper scene capabilities and ecosystem
 
@@ -176,23 +176,23 @@ before implementation.
 41. [DONE #58] As a map author, I want Entry, Passage and AI mesh editing overlays with
     clear canonical/advisory distinctions, so that spawn and navigation work
     is visible and controllable.
-42. As a map author, I want connectivity/route findings, spatial risk findings
+42. [DONE #55] As a map author, I want connectivity/route findings, spatial risk findings
     and an estimated nature layer rendered as toggleable advisories, so that I
     can evaluate gameplay problems without confusing estimates with canonical
     objects.
-43. As a map author, I want to generate a deterministic layout plan for spawns,
+43. [DONE #56] As a map author, I want to generate a deterministic layout plan for spawns,
     routes and cover, preview it, and apply it only as a reviewed batch of
     operations, so that higher-level planning feeds the same safe edit path.
-44. As a reviewer, I want to compare two revisions, two exports or stock versus
+44. [DONE #57] As a reviewer, I want to compare two revisions, two exports or stock versus
     edited scenes with object counts and moved/added/removed markers, so that
     regressions and intended changes are obvious.
 45. As a Windows user, I want a portable packaged app with clear runtime/cache
     requirements and path handling, so that the editor behaves consistently
     across supported desktop platforms.
-46. As a developer, I want a test/performance panel reporting object counts,
+46. [DONE #59] As a developer, I want a test/performance panel reporting object counts,
     frame timing, MCP round-trip timing and acceptance status, so that I can
     spot large-scene regressions without external profiling tools.
-47. As an integrator, I want a local HTTP/WebSocket adapter layer that exposes
+47. [DONE #60] As an integrator, I want a local HTTP/WebSocket adapter layer that exposes
     the same bounded domain tools to other local clients, so that tools beyond
     stdio MCP can collaborate with the same canonical project safely.
 
