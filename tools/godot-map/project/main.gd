@@ -2231,6 +2231,58 @@ func _on_advisory_refresh_pressed() -> void:
 		var min_h: float = float(elev.get("min", 0.0))
 		if max_h - min_h > 30.0:
 			findings.append({"text": "High elevation range (%.1f to %.1f) - terrain advisory" % [min_h, max_h], "level": "info"})
+	# Manual read-only MCP advisory refresh: route findings, risk summary and estimated height baseline.
+	var advisory_response := _run_backend(["advisories"])
+	if bool(advisory_response.get("ok", false)):
+		var advisory_result: Dictionary = {}
+		if typeof(advisory_response.get("result", {})) == TYPE_DICTIONARY:
+			advisory_result = advisory_response.get("result", {})
+		var route_value: Variant = advisory_result.get("route_check", {})
+		if typeof(route_value) == TYPE_DICTIONARY:
+			var route: Dictionary = route_value
+			var route_summary: Dictionary = {}
+			if typeof(route.get("summary", {})) == TYPE_DICTIONARY:
+				route_summary = route.get("summary", {})
+			findings.append({"text": "[estimated/advisory] Route check: %d finding(s), blocked_entry=%d outside_bounds=%d unreachable_spawn=%d" % [
+				int(route_summary.get("total", 0)), int(route_summary.get("blocked_entry", 0)),
+				int(route_summary.get("outside_bounds", 0)), int(route_summary.get("unreachable_spawn", 0))], "level": "info"})
+			var route_findings_value: Variant = route.get("findings", [])
+			if typeof(route_findings_value) == TYPE_ARRAY:
+				var shown := 0
+				for route_finding_value in route_findings_value:
+					if shown >= 6:
+						break
+					if typeof(route_finding_value) == TYPE_DICTIONARY:
+						var route_finding: Dictionary = route_finding_value
+						findings.append({"text": "[estimated] %s: %s — %s" % [
+							str(route_finding.get("code", "")), str(route_finding.get("object_id", "")),
+							str(route_finding.get("reason", ""))], "level": "info"})
+						shown += 1
+		var risk_summary_value: Variant = advisory_result.get("risk_summary", {})
+		if typeof(risk_summary_value) == TYPE_DICTIONARY:
+			var risk_summary: Dictionary = risk_summary_value
+			findings.append({"text": "[advisory/estimated] Risk report: %d finding(s), blocked_entry=%d" % [
+				int(risk_summary.get("total", 0)), int(risk_summary.get("blocked_entry", 0))], "level": "info"})
+		var height_value: Variant = advisory_result.get("height_baseline", {})
+		if typeof(height_value) == TYPE_DICTIONARY:
+			var height_info: Dictionary = height_value
+			if str(height_info.get("status", "")) == "available":
+				var baseline_summary: Dictionary = {}
+				if typeof(height_info.get("summary", {})) == TYPE_DICTIONARY:
+					baseline_summary = height_info.get("summary", {})
+				var fingerprint := str(baseline_summary.get("fingerprint", ""))
+				if fingerprint.length() > 12:
+					fingerprint = fingerprint.substr(0, 12)
+				findings.append({"text": "[estimated/advisory] Terrain-code height baseline: %.2f..%.2f m (fingerprint %s), not canonical" % [
+					float(baseline_summary.get("min", 0.0)), float(baseline_summary.get("max", 0.0)), fingerprint], "level": "info"})
+			else:
+				findings.append({"text": "[estimated/advisory] Height baseline: %s" % str(height_info.get("reason", height_info.get("status", "unavailable"))), "level": "info"})
+	else:
+		var error_value: Variant = advisory_response.get("error", {})
+		var error_code := "backend_error"
+		if typeof(error_value) == TYPE_DICTIONARY:
+			error_code = str((error_value as Dictionary).get("code", "backend_error"))
+		findings.append({"text": "[advisory] MCP advisory read unavailable: %s" % error_code, "level": "info"})
 	if findings.is_empty():
 		advisory_info.text = "Advisories: no findings. Scene looks clean."
 		advisory_info.add_theme_color_override("font_color", C_GREEN)

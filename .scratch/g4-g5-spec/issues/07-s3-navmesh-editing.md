@@ -6,12 +6,12 @@
 
 **Status:** ready-for-agent
 
-- [ ] MapCore supports AI mesh section editing (vertices, edges, faces) inside a transaction
-- [ ] Navmesh edits use expected scene revision, savepoints, and durable journal
-- [ ] LIFO undo restores prior navmesh state
-- [ ] Navmesh edits are canonical when committed — they enter the SCO AI mesh section
-- [ ] Significant edits mark the AI mesh as stale (ai_mesh_stale=true in validation)
-- [ ] Export is blocked if navmesh edits may invalidate unknown bytes
-- [ ] Transaction replay tests cover navmesh edit, undo restoration, and stale marking
+- [x] MapCore supports AI mesh section editing (vertices, edges, faces) inside a transaction
+- [x] Navmesh edits use expected scene revision, savepoints, and durable journal
+- [x] LIFO undo restores prior navmesh state
+- [x] Navmesh edits are canonical when committed — they enter the SCO AI mesh section
+- [x] Significant edits mark the AI mesh as stale (ai_mesh_stale=true in validation)
+- [x] Export is blocked if navmesh edits may invalidate unknown bytes
+- [x] Transaction replay tests cover navmesh edit, undo restoration, and stale marking
 
 > AI生成

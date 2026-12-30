@@ -194,6 +194,12 @@ CheckIntegrity();
 CheckDuplicateProps();
 CheckTerrainFixtures();
 CheckResourceCatalog();
+CheckWave2Terrain(input, source);
+CheckWave2NavMesh(input, source);
+CheckWave2RouteCheck();
+CheckWave2HeightBaseline(original, project, source);
+CheckScenesTxt();
+CheckWave2FieldExports(input, source);
 
 Console.WriteLine(JsonSerializer.Serialize(new
 {
@@ -555,6 +561,435 @@ static void CheckTerrainFixtures()
     Check(!nonfinite.Available && nonfinite.Status == "incompatible" && !string.IsNullOrEmpty(nonfinite.Diagnostic));
 }
 
+static void CheckWave2Terrain(string input, byte[] source)
+{
+    const string compatible = "0x0000000435078a0ac00320c8000000328000006400000064";
+    const string nativeCode = "0x00000001300389800003a4ea000058340000637a0000399b";
+    var project = MapProject.Import("wave2-terrain", input);
+    var original = project.Read();
+    var terrain = project.ReadTerrain(0);
+    var journalBefore = File.ReadAllBytes("wave2-terrain/journal.json");
+    int elevZero = -1, turfExisting = -1, turfZero = -1, levelExisting = -1, levelZero = -1;
+    for (var i = 0; i < terrain.Cells.Length; i++)
+    {
+        var cell = terrain.Cells[i];
+        if (elevZero < 0 && cell.Elevation == 0d) elevZero = i;
+        if (turfExisting < 0 && cell.Materials.Any(m => m.Index == 2 && m.Weight == 86)) turfExisting = i;
+        if (turfZero < 0 && cell.Materials.IsEmpty) turfZero = i;
+        if (levelExisting < 0 && cell.Leveling != 0) levelExisting = i;
+        if (levelZero < 0 && cell.Leveling == 0) levelZero = i;
+    }
+    Check(elevZero >= 0 && turfExisting >= 0 && turfZero >= 0 && levelExisting >= 0 && levelZero >= 0);
+    string committedHash;
+
+    using (var tx = project.Begin(0))
+    {
+        CheckThrowsCode<TerrainBrushException>(() => tx.PreviewTerrain(
+            new TerrainBrushRequest(nativeCode, -7793, [new TerrainCellEdit(elevZero % 101, elevZero / 101, 5.0)])),
+            "grid_incompatible");
+        Check(File.ReadAllBytes("wave2-terrain/journal.json").SequenceEqual(journalBefore));
+        Check(project.Read().ContentHash == original.ContentHash);
+        CheckThrowsCode<TerrainCodeException>(() => tx.PreviewTerrain(
+            new TerrainBrushRequest("0x123", -7793, [new TerrainCellEdit(0, 0, 5.0)])),
+            "invalid_terrain_code");
+
+        var preview1 = tx.PreviewTerrain(new TerrainBrushRequest(compatible, -7793,
+            [new TerrainCellEdit(elevZero % 101, elevZero / 101, 4.5), new TerrainCellEdit(755 % 101, 755 / 101, 7.25)]));
+        Check(preview1.Revision == 0 && preview1.ContentHash != original.ContentHash);
+        Check(preview1.Validation == new SceneValidation(true, false));
+        Check(project.Read().ContentHash == original.ContentHash && project.ReadJournal().IsEmpty);
+        Check(File.ReadAllBytes("wave2-terrain/journal.json").SequenceEqual(journalBefore));
+        var point = tx.Savepoint();
+
+        CheckThrowsCode<TerrainBrushException>(() => tx.PreviewTerrain(
+            new TerrainBrushRequest(compatible, 1, [new TerrainCellEdit(0, 0, 1.0)])), "layer_disabled");
+        CheckThrowsCode<TerrainBrushException>(() => tx.PreviewTerrain(
+            new TerrainBrushRequest(compatible, 99, [new TerrainCellEdit(0, 0, 1.0)])), "layer_not_found");
+        CheckThrowsCode<TerrainBrushException>(() => tx.PreviewTerrain(
+            new TerrainBrushRequest(compatible, -7793, [new TerrainCellEdit(0, 0, double.NaN)])), "invalid_value");
+        CheckThrowsCode<TerrainBrushException>(() => tx.PreviewTerrain(
+            new TerrainBrushRequest(compatible, 2, [new TerrainCellEdit(0, 0, 260.0)])), "invalid_value");
+        CheckThrowsCode<TerrainBrushException>(() => tx.PreviewTerrain(
+            new TerrainBrushRequest(compatible, -12565, [new TerrainCellEdit(0, 0, -1.0)])), "invalid_value");
+        CheckThrowsCode<TerrainBrushException>(() => tx.PreviewTerrain(
+            new TerrainBrushRequest(compatible, -7793, [new TerrainCellEdit(101, 0, 1.0)])), "cell_out_of_range");
+
+        tx.PreviewTerrain(new TerrainBrushRequest(compatible, 2,
+            [new TerrainCellEdit(turfZero % 101, turfZero / 101, 200.0),
+             new TerrainCellEdit(turfExisting % 101, turfExisting / 101, 255.0)]));
+        tx.PreviewTerrain(new TerrainBrushRequest(compatible, -12565,
+            [new TerrainCellEdit(levelZero % 101, levelZero / 101, 16909060.0),
+             new TerrainCellEdit(levelExisting % 101, levelExisting / 101, 1.0)]));
+        var rolledBack = tx.RollbackTo(point);
+        Check(rolledBack.ContentHash == preview1.ContentHash);
+        Check(rolledBack.Validation == new SceneValidation(true, false));
+
+        tx.PreviewTerrain(new TerrainBrushRequest(compatible, 2,
+            [new TerrainCellEdit(turfZero % 101, turfZero / 101, 200.0),
+             new TerrainCellEdit(turfExisting % 101, turfExisting / 101, 255.0)]));
+        tx.PreviewTerrain(new TerrainBrushRequest(compatible, -12565,
+            [new TerrainCellEdit(levelZero % 101, levelZero / 101, 16909060.0),
+             new TerrainCellEdit(levelExisting % 101, levelExisting / 101, 1.0)]));
+        var committed = tx.Commit();
+        committedHash = committed.ContentHash;
+        var updatedTerrain = project.ReadTerrain(committed.Revision);
+        Check(updatedTerrain.Available && updatedTerrain.Width == 101 && updatedTerrain.Height == 101);
+        Check(Math.Abs(updatedTerrain.Cells[elevZero].Elevation - 4.5) < 1e-6);
+        Check(Math.Abs(updatedTerrain.Cells[755].Elevation - 7.25) < 1e-5);
+        Check(updatedTerrain.Cells[turfZero].Materials.Any(m => m.Index == 2 && m.Weight == 200));
+        Check(updatedTerrain.Cells[turfExisting].Materials.Any(m => m.Index == 2 && m.Weight == 255));
+        Check(updatedTerrain.Cells[levelZero].Leveling == 16909060u);
+        Check(updatedTerrain.Cells[levelExisting].Leveling == 1u);
+        Check(updatedTerrain.Cells.Count(c => !c.Materials.IsEmpty) == terrain.Cells.Count(c => !c.Materials.IsEmpty) + 1);
+
+        var editedBytes = project.Serialize(committed.Revision);
+        var parsedOriginal = ScoFormat.Parse(source).Terrain!;
+        var parsedEdited = ScoFormat.Parse(editedBytes).Terrain!;
+        Check(parsedEdited.Width == parsedOriginal.Width && parsedEdited.Height == parsedOriginal.Height);
+        foreach (var untouched in parsedOriginal.Layers.Where(l => l.Index is not (-7793 or 2 or -12565)))
+        {
+            var editedLayer = parsedEdited.Layers.Single(l => l.Index == untouched.Index);
+            Check(editedLayer.Blocks.Count == untouched.Blocks.Count);
+            for (var i = 0; i < editedLayer.Blocks.Count; i++)
+                Check(editedLayer.Blocks[i].ZeroRunLength == untouched.Blocks[i].ZeroRunLength
+                    && editedLayer.Blocks[i].HasElements == untouched.Blocks[i].HasElements
+                    && editedLayer.Blocks[i].ElementCount == untouched.Blocks[i].ElementCount
+                    && editedLayer.Blocks[i].ElementBytes.SequenceEqual(untouched.Blocks[i].ElementBytes));
+        }
+        foreach (var editedLayer in parsedEdited.Layers.Where(l => l.Enabled != 0))
+        {
+            var covered = 0UL;
+            foreach (var block in editedLayer.Blocks)
+            {
+                covered += block.ZeroRunLength;
+                if (block.HasElements) covered += block.ElementCount;
+                if (block.HasElements)
+                    Check(block.ElementBytes.Length == block.ElementCount * GroundLayer.ElementSize(editedLayer.NameBytes));
+            }
+            Check(covered == (ulong)parsedEdited.Width * parsedEdited.Height);
+        }
+        // Edited layers keep the original RLE skeleton: non-final blocks remain non-final
+        // and no untouched element block is recompressed.
+        Check(parsedEdited.Layers.Single(l => l.Index == -7793).Blocks.Count
+            >= parsedOriginal.Layers.Single(l => l.Index == -7793).Blocks.Count);
+        foreach (var layer in parsedEdited.Layers.Where(l => l.Enabled != 0))
+        {
+            for (var i = 0; i < layer.Blocks.Count - 1; i++)
+                Check(layer.Blocks[i].HasElements);
+        }
+    }
+
+    var reopened = MapProject.Open("wave2-terrain");
+    var undone = reopened.Undo(1);
+    Check(undone.ContentHash == original.ContentHash && undone.Revision == 2);
+    Check(reopened.Serialize(undone.Revision).SequenceEqual(source));
+    Check(reopened.ReadTerrain(undone.Revision).Available);
+    var redone = reopened.Redo(2);
+    Check(redone.ContentHash == committedHash);
+    Check(reopened.ReadTerrain(redone.Revision).Cells[elevZero].Elevation == 4.5f);
+    var secondUndo = reopened.Undo(redone.Revision);
+    Check(secondUndo.ContentHash == original.ContentHash);
+}
+
+static void CheckWave2NavMesh(string input, byte[] source)
+{
+    var project = MapProject.Import("wave2-nav", input);
+    var original = project.Read();
+    var originalMesh = ScoFormat.Parse(source).AiMesh!;
+    var originalVertex = originalMesh.Vertices[0];
+    var originalFace = originalMesh.Faces[0];
+    var faceVertices = originalFace.VertexIndices.ToArray();
+    var faceEdges = originalFace.EdgeIndices.ToArray();
+    Array.Reverse(faceEdges);
+    var editedVertex = new AiVertex(originalVertex.X + 0.25f, originalVertex.Y, originalVertex.Z + 0.5f);
+    var journalBefore = File.ReadAllBytes("wave2-nav/journal.json");
+    string committedHash;
+
+    using (var tx = project.Begin(0))
+    {
+        var preview1 = tx.PreviewNavMesh(new NavMeshEdit(
+            NavMeshEditKind.SetVertex, 0, X: editedVertex.X, Y: editedVertex.Y, Z: editedVertex.Z));
+        Check(preview1.Revision == 0 && preview1.ContentHash != original.ContentHash);
+        Check(preview1.Validation == new SceneValidation(true, false));
+        Check(project.Read().ContentHash == original.ContentHash && project.ReadJournal().IsEmpty);
+        Check(File.ReadAllBytes("wave2-nav/journal.json").SequenceEqual(journalBefore));
+        var point = tx.Savepoint();
+
+        CheckThrowsCode<NavMeshException>(() => tx.PreviewNavMesh(
+            new NavMeshEdit(NavMeshEditKind.SetVertex, 999999)), "navmesh_index_out_of_range");
+        CheckThrowsCode<NavMeshException>(() => tx.PreviewNavMesh(
+            new NavMeshEdit(NavMeshEditKind.SetEdge, 0, VertexA: 999999, VertexB: 1)), "invalid_navmesh_edit");
+        CheckThrowsCode<NavMeshException>(() => tx.PreviewNavMesh(
+            new NavMeshEdit(NavMeshEditKind.SetFace, 0, VertexIndices: [0u, 1u], EdgeIndices: [0u, 1u])),
+            "invalid_navmesh_edit");
+        CheckThrowsCode<NavMeshException>(() => tx.PreviewNavMesh(
+            new NavMeshEdit(NavMeshEditKind.SetVertex, 0, X: float.NaN)), "invalid_navmesh_edit");
+
+        var preview2 = tx.PreviewNavMesh(new NavMeshEdit(
+            NavMeshEditKind.SetEdge, 0, VertexA: 1, VertexB: 2));
+        Check(preview2.Validation == new SceneValidation(true, false));
+        Check(tx.RollbackTo(point).ContentHash == preview1.ContentHash);
+        tx.PreviewNavMesh(new NavMeshEdit(NavMeshEditKind.SetEdge, 0, VertexA: 1, VertexB: 2));
+        tx.PreviewNavMesh(new NavMeshEdit(NavMeshEditKind.SetFace, 0,
+            VertexIndices: faceVertices, EdgeIndices: faceEdges));
+        var committed = tx.Commit();
+        committedHash = committed.ContentHash;
+        Check(committed.Validation == new SceneValidation(true, false));
+        Check(committed.ContentHash != original.ContentHash);
+
+        var bytes = project.Serialize(committed.Revision);
+        var parsed = ScoFormat.Parse(bytes).AiMesh!;
+        Check(parsed.Vertices[0] == editedVertex);
+        Check(parsed.Edges[0].Fields.SequenceEqual(new[] { -1, 1, 2, -1, -1 }));
+        Check(parsed.Faces[0].VertexIndices.SequenceEqual(faceVertices));
+        Check(parsed.Faces[0].EdgeIndices.SequenceEqual(faceEdges));
+        Check(parsed.Faces[0].HasMore == 1 && parsed.Faces[0].AiMeshId == 0);
+        Check(parsed.Vertices.Skip(1).SequenceEqual(originalMesh.Vertices.Skip(1)));
+        Check(parsed.Edges.Skip(1).All(e => e.Fields.SequenceEqual(originalMesh.Edges[parsed.Edges.IndexOf(e)].Fields)));
+        Check(parsed.Faces.Count == originalMesh.Faces.Count && parsed.Vertices.Count == originalMesh.Vertices.Count);
+    }
+
+    var reopened = MapProject.Open("wave2-nav");
+    Check(reopened.Read().Revision == 1);
+    using (var second = reopened.Begin(1))
+    {
+        second.PreviewNavMesh(new NavMeshEdit(NavMeshEditKind.SetVertex, 1,
+            X: 1f, Y: 2f, Z: 3f));
+        var committed2 = second.Commit();
+        Check(committed2.Revision == 2);
+    }
+    var firstUndo = MapProject.Open("wave2-nav").Undo(2);
+    Check(firstUndo.ContentHash == committedHash && firstUndo.Revision == 3);
+    var secondUndo = MapProject.Open("wave2-nav").Undo(3);
+    Check(secondUndo.ContentHash == original.ContentHash && secondUndo.Revision == 4);
+    Check(MapProject.Open("wave2-nav").Serialize(4).SequenceEqual(source));
+    var redone = MapProject.Open("wave2-nav").Redo(4);
+    Check(redone.ContentHash == firstUndo.ContentHash);
+
+    // Unknown edge sentinels must block export after a navmesh edit.
+    var variant = ScoFormat.Parse(source);
+    variant.AiMesh!.Edges[0].Fields[3] = 42;
+    var variantBytes = ScoFormat.Serialize(variant);
+    File.WriteAllBytes("wave2-nav-risk.sco", variantBytes);
+    var risky = MapProject.Import("wave2-nav-risk", "wave2-nav-risk.sco");
+    File.Delete("wave2-nav-risk.sco");
+    using (var tx = risky.Begin(0))
+    {
+        var preview = tx.PreviewNavMesh(new NavMeshEdit(
+            NavMeshEditKind.SetVertex, 0, X: 1f, Y: 2f, Z: 3f));
+        Check(preview.Validation == new SceneValidation(true, true));
+        Check(!preview.Validation.CanExport);
+        tx.Commit();
+    }
+    CheckThrowsCode<ExportBlockedException>(() => risky.Serialize(1), "");
+    var riskyUndo = risky.Undo(1);
+    Check(risky.Serialize(riskyUndo.Revision).SequenceEqual(variantBytes));
+
+    var interiorFile = new ScoFile { Version = 2, MissionObjects = [] };
+    File.WriteAllBytes("wave2-nav-missing.sco", ScoFormat.Serialize(interiorFile));
+    var missing = MapProject.Import("wave2-nav-missing", "wave2-nav-missing.sco");
+    using (var tx = missing.Begin(0))
+    {
+        CheckThrowsCode<NavMeshException>(() => tx.PreviewNavMesh(
+            new NavMeshEdit(NavMeshEditKind.SetVertex, 0, X: 1f, Y: 2f, Z: 3f)), "navmesh_missing");
+    }
+}
+
+static void CheckWave2RouteCheck()
+{
+    static ScoFile BuildRouteScene(bool disconnected)
+    {
+        var vertices = disconnected
+            ? new List<AiVertex>
+            {
+                new(10, 10, 0), new(12, 10, 0), new(10, 12, 0),
+                new(50, 50, 0), new(52, 50, 0), new(50, 52, 0)
+            }
+            : new List<AiVertex>
+            {
+                new(10, 10, 0), new(12, 10, 0), new(10, 12, 0), new(12, 12, 0)
+            };
+        var edges = new List<AiEdge>();
+        for (var i = 0; i < vertices.Count; i++)
+            edges.Add(new AiEdge { Fields = [-1, i, (i + 1) % vertices.Count, -1, -1] });
+        var faces = disconnected
+            ? new List<AiFace>
+            {
+                new() { VertexIndices = [0, 1, 2], EdgeIndices = [0, 1, 2], HasMore = 1 },
+                new() { VertexIndices = [3, 4, 5], EdgeIndices = [3, 4, 5], HasMore = 1 }
+            }
+            : new List<AiFace>
+            {
+                new() { VertexIndices = [0, 1, 2], EdgeIndices = [0, 1, 2], HasMore = 1 },
+                new() { VertexIndices = [1, 2, 3], EdgeIndices = [1, 2, 3], HasMore = 1 }
+            };
+        var objects = new List<MissionObject>
+        {
+            new() { Type = 1, Id = 0, NameBytes = [], Position = [10.5f, 10.5f, 0f], EntryNo = 1 },
+            new() { Type = 1, Id = 0, NameBytes = [], Position = disconnected ? [50.5f, 50.5f, 0f] : [11.5f, 11.5f, 0f], EntryNo = 2 },
+            new() { Type = 1, Id = 0, NameBytes = [], Position = disconnected ? [200f, 200f, 0f] : [10.4f, 10.4f, 0f], EntryNo = 3 },
+            new() { Type = 0, Id = 1, NameBytes = "spr_test"u8.ToArray(), Position = disconnected ? [10.7f, 10.7f, 0.2f] : [15f, 15f, 0f] }
+        };
+        return new ScoFile
+        {
+            Version = 4,
+            MissionObjects = objects,
+            AiMesh = new AiMeshSection { Vertices = vertices, Edges = edges, Faces = faces },
+            Terrain = new TerrainSection
+            {
+                Width = 40, Height = 40,
+                Layers =
+                [
+                    new GroundLayer
+                    {
+                        Index = 2, NameBytes = "turf"u8.ToArray(), Enabled = 1,
+                        Blocks = [new GroundLayerBlock { ZeroRunLength = 1600, HasElements = false }]
+                    }
+                ]
+            }
+        };
+    }
+
+    var disconnectedBytes = ScoFormat.Serialize(BuildRouteScene(true));
+    File.WriteAllBytes("wave2-route.sco", disconnectedBytes);
+    var project = MapProject.Import("wave2-route", "wave2-route.sco");
+    var original = project.Read();
+    var entries = original.Objects.Where(o => o.Kind == ObjectKind.Entry).ToArray();
+    Check(entries.Length == 3 && original.AiMesh == new AiMeshSummary(6, 6, 2));
+    var journalBefore = File.ReadAllBytes("wave2-route/journal.json");
+    var result = RouteCheck.Build(original, project.GeometryAt(original));
+    Check(result.Advisory && result.Estimated && result.Revision == 0 && result.ContentHash == original.ContentHash);
+    Check(result.FindingCodes.SequenceEqual(new[] { "blocked_entry", "outside_bounds", "unreachable_spawn" }));
+    Check(result.Summary["blocked_entry"] >= 1);
+    Check(result.Summary["outside_bounds"] == 1);
+    Check(result.Summary["unreachable_spawn"] >= 3);
+    var entryIds = entries.Select(e => e.Id).ToHashSet();
+    foreach (var finding in result.Findings)
+    {
+        Check(finding.Advisory && finding.Estimated && finding.Revision == 0
+            && finding.ContentHash == original.ContentHash && entryIds.Contains(finding.ObjectId));
+    }
+    Check(result.Findings.Any(f => f.Code == "outside_bounds" && f.ObjectId == entries[2].Id));
+    Check(result.Findings.Any(f => f.Code == "blocked_entry" && f.ObjectId == entries[0].Id
+        && f.Evidence["related_object_id"] is Guid id && id == original.Objects.Single(o => o.Kind == ObjectKind.Prop).Id));
+    Check(result.Findings.Any(f => f.Code == "unreachable_spawn" && f.ObjectId == entries[0].Id
+        && f.Evidence["related_object_id"] is Guid other && other == entries[1].Id));
+    Check(project.Read().ContentHash == original.ContentHash && project.ReadJournal().IsEmpty);
+    Check(File.ReadAllBytes("wave2-route/journal.json").SequenceEqual(journalBefore));
+    Check(project.Serialize(0).SequenceEqual(disconnectedBytes));
+    var risk = RiskReport.Build(original, project.GeometryAt(original));
+    Check(risk.RouteCheck.Advisory && risk.RouteCheck.Estimated
+        && risk.RouteCheck.Summary["unreachable_spawn"] == result.Summary["unreachable_spawn"]);
+    Check(project.Read().ContentHash == original.ContentHash && project.ReadJournal().IsEmpty);
+
+    var connectedBytes = ScoFormat.Serialize(BuildRouteScene(false));
+    File.WriteAllBytes("wave2-route-ok.sco", connectedBytes);
+    var connected = MapProject.Import("wave2-route-ok", "wave2-route-ok.sco");
+    var connectedScene = connected.Read();
+    var connectedResult = RouteCheck.Build(connectedScene, connected.GeometryAt(connectedScene));
+    Check(connectedResult.Summary["unreachable_spawn"] == 0);
+    Check(connectedResult.Summary["outside_bounds"] == 0);
+    Check(connectedResult.Summary["blocked_entry"] == 0);
+    Check(connectedResult.Findings.Length == 0);
+    Check(connected.Read().ContentHash == connectedScene.ContentHash && connected.ReadJournal().IsEmpty);
+}
+
+static void CheckWave2HeightBaseline(SceneSnapshot original, MapProject project, byte[] source)
+{
+    const string compatible = "0x0000000435078a0ac00320c8000000328000006400000064";
+    const string nativeCode = "0x00000001300389800003a4ea000058340000637a0000399b";
+    var journalBefore = File.ReadAllBytes("primary/journal.json");
+    CheckThrowsCode<HeightBaselineConfirmationException>(() =>
+        HeightBaseline.GenerateConfirmed(compatible, null, original.Terrain), "confirmation_required");
+    CheckThrowsCode<HeightBaselineConfirmationException>(() =>
+        HeightBaseline.GenerateConfirmed(compatible, nativeCode, original.Terrain), "confirmation_mismatch");
+    CheckThrowsCode<HeightBaselineConfirmationException>(() =>
+        HeightBaseline.GenerateConfirmed(compatible, "0x123", original.Terrain), "confirmation_mismatch");
+    CheckThrowsCode<TerrainCodeException>(() =>
+        HeightBaseline.GenerateConfirmed("0x123", "0x123", original.Terrain), "invalid_terrain_code");
+
+    var first = HeightBaseline.GenerateConfirmed(compatible, compatible, original.Terrain);
+    var second = HeightBaseline.GenerateConfirmed(compatible, compatible.ToUpperInvariant(), original.Terrain);
+    var third = HeightBaseline.GenerateConfirmed(compatible[2..], compatible, original.Terrain);
+    Check(first.Advisory && first.Estimated && first.Deterministic);
+    Check(first.Width == 101 && first.Height == 101 && first.Step == 2 && first.Heights.Length == 10201);
+    Check(first.Summary.Fingerprint == "2ed43703d00fee0b6c4465cf79b9a2777143ef151d1768b99d2ebb862d113a10");
+    Check(first.Heights.SequenceEqual(second.Heights) && first.Heights.SequenceEqual(third.Heights));
+    Check(first.Summary == second.Summary && first.Summary == third.Summary);
+    Check(Math.Abs(first.Heights[0] - 0.24783874) < 1e-6);
+    Check(Math.Abs(first.Heights[5050] - 0.26983714) < 1e-6);
+    Check(Math.Abs(first.Heights[^1] - 0.27818233) < 1e-6);
+    Check(first.Summary.Min == 0 && first.Summary.NonZeroCells == 10200 && first.Summary.Max > first.Summary.Min);
+    Check(first.Heights.All(float.IsFinite));
+    Check(project.Read().ContentHash == original.ContentHash);
+    Check(File.ReadAllBytes("primary/journal.json").SequenceEqual(journalBefore));
+    Check(project.Serialize(project.Read().Revision).SequenceEqual(source));
+    Check(original.Objects.Length == 624 && original.AiMesh == new AiMeshSummary(1110, 2126, 987));
+}
+
+static void CheckWave2FieldExports(string input, byte[] source)
+{
+    var project = MapProject.Import("wave2-fields", input);
+    var original = project.Read();
+    var prop = original.Objects.First(o => o.Kind == ObjectKind.Prop);
+    var entry = original.Objects.First(o => o.Kind == ObjectKind.Entry);
+    var rotation = ImmutableArray.Create(0d, 1d, 0d, -1d, 0d, 0d, 0d, 0d, 1d);
+    var scale = ImmutableArray.Create(2d, 2d, 2d);
+    using (var tx = project.Begin(0))
+    {
+        var orient = tx.PreviewOrient(new OrientEdit(prop.Id, rotation, scale));
+        Check(orient.ContentHash != original.ContentHash);
+        var fields = tx.PreviewFields(new FieldEdit(entry.Id, 77, 3));
+        Check(fields.ContentHash != orient.ContentHash);
+        var reindexed = tx.PreviewReindex(new ReindexEdit(entry.Id, 88));
+        Check(reindexed.ContentHash != fields.ContentHash);
+        var committed = tx.Commit();
+        Check(committed.Validation == new SceneValidation(true, false));
+        var parsed = ScoFormat.Parse(project.Serialize(committed.Revision));
+        var slot = Array.IndexOf(original.Objects.Select(o => o.Id).ToArray(), prop.Id);
+        Check(parsed.MissionObjects[slot].RotationMatrix.SequenceEqual(rotation.Select(x => (float)x)));
+        Check(parsed.MissionObjects[slot].Scale.SequenceEqual(scale.Select(x => (float)x)));
+        var entrySlot = Array.IndexOf(original.Objects.Select(o => o.Id).ToArray(), entry.Id);
+        Check(parsed.MissionObjects[entrySlot].EntryNo == 88 && parsed.MissionObjects[entrySlot].MenuEntryNo == 3);
+    }
+    var undone = MapProject.Open("wave2-fields").Undo(1);
+    Check(undone.ContentHash == original.ContentHash);
+    Check(MapProject.Open("wave2-fields").Serialize(undone.Revision).SequenceEqual(source));
+}
+
+static void CheckScenesTxt()
+{
+    var root = Path.Combine(Path.GetTempPath(), "mapcore-scenes-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(root);
+    try
+    {
+        File.WriteAllText(Path.Combine(root, "scenes.txt"), string.Join("\n",
+            "scenesfile version 1",
+            "  1",
+            "scn_test test 256 none none 0.000000 0.000000 100.000000 100.000000 -100.000000 0x0000000435078a0ac00320c8000000328000006400000064 ",
+            "  0",
+            "  0",
+            "  0") + "\n");
+        var byScene = ScenesTxt.Lookup(root, "scn_test");
+        Check(byScene.Found && byScene.Status == "found"
+            && byScene.Code == "0x0000000435078a0ac00320c8000000328000006400000064");
+        var byShort = ScenesTxt.Lookup(root, "test");
+        Check(byShort.Found && byShort.Code == byScene.Code);
+        var missing = ScenesTxt.Lookup(root, "scn_missing");
+        Check(!missing.Found && missing.Status == "scene_not_found" && missing.Reason.Length > 0);
+        var unavailable = ScenesTxt.Lookup(null, "scn_test");
+        Check(!unavailable.Found && unavailable.Status == "scenes_txt_unavailable");
+        CheckThrowsCode<TerrainCodeException>(() => ScenesTxt.Lookup(root, "../outside"), "invalid_scene_name");
+        var noFile = Directory.CreateDirectory(Path.Combine(root, "empty")).FullName;
+        Check(!ScenesTxt.Lookup(noFile, "scn_test").Found
+            && ScenesTxt.Lookup(noFile, "scn_test").Status == "scenes_txt_unavailable");
+    }
+    finally
+    {
+        Directory.Delete(root, recursive: true);
+    }
+}
+
 static NativePosition Shift(SceneObject prop, double x) => prop.Position with { X = prop.Position.X + x };
 static string Digest(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
 
@@ -568,5 +1003,19 @@ static void Throws<T>(Action action, [CallerLineNumber] int line = 0) where T : 
 {
     try { action(); }
     catch (T) { return; }
+    throw new Exception($"Expected {typeof(T).Name} at line {line}.");
+}
+
+static void CheckThrowsCode<T>(Action action, string code, [CallerLineNumber] int line = 0)
+    where T : Exception
+{
+    try { action(); }
+    catch (T ex)
+    {
+        var property = typeof(T).GetProperty("Code");
+        if (property is not null && code.Length > 0 && (property.GetValue(ex) as string) != code)
+            throw new Exception($"Expected code '{code}', got '{property.GetValue(ex)}' at line {line}.");
+        return;
+    }
     throw new Exception($"Expected {typeof(T).Name} at line {line}.");
 }

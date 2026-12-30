@@ -87,6 +87,8 @@ public static class TerrainCode
         return raw.ToLowerInvariant().PadLeft(48, '0');
     }
 
+    internal static string NormalizeCode(string code) => "0x" + Normalize(code);
+
     private static int SampleCount(int size, int step) =>
         Math.Clamp(size / step, SamplingMin, SamplingMax) + 1;
 

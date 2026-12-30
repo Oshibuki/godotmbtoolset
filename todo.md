@@ -179,6 +179,15 @@ the next specification.
 - [x] Replay the read-only tool set over all 20 Native scenes with tamper-negative evidence (#28).
 - [x] Record the 20-scene read-only replay baseline with tamper-negative evidence (docs/evidence/sco-native-multiplayer-read-replay.json).
 
+## S2/S3 capability track
+
+- [x] Place placement resolver and bounded Edit request operations inside MapCore transactions (#71).
+- [x] Add compatible-grid terrain elevation/material/leveling brushes with grid guard, preview, savepoint rollback and RLE preservation (#72).
+- [x] Add deterministic advisory terrain-code height baseline with explicit confirmation and canonical-state isolation (#74).
+- [x] Add transactional AI mesh vertex/edge/face editing with LIFO undo, stale marking and unknown-byte export block (#75).
+- [x] Add offline advisory route checks keyed to revision and stable object IDs, including blocked_entry, outside_bounds and unreachable_spawn (#76).
+- [ ] G4 human playtesting staged-export Battle checklist (#73) — HITL, remains ready-for-human.
+
 ## Godot map GUI prototype
 
 - [x] Project all 624 real Native scene objects into a visible Godot 3D map interface through bounded MCP pages.
@@ -213,7 +222,7 @@ No item grants G3–G5 credit.
 
 ### P1: advanced authoring, AI workflow and evidence access
 
-- [ ] Expand the object inspector to show name, rotation, scale, native position and Entry/Passage fields via bounded revision-aware reads.
+- [x] Expand the object inspector to show name, rotation, scale, native position and Entry/Passage fields via bounded revision-aware reads. (#70)
 - [x] Add camera presets/bookmarks for overview, top-down, Team A/B and entry points. (#43)
 - [x] Add screenshot export with optional HUD hiding and revision/camera metadata. (#43)
 - [x] Add additive/marquee multi-select and batch transform preview/confirmation. (#44)

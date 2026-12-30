@@ -54,25 +54,43 @@ appears, the symlink is missing — recreate it with
 - Godot 4.5 rejects mixed tab/space indentation and `:=` type-inference in
   some contexts; the `check.sh --fast` GDScript parse step catches these.
 
-### MapCore scope boundary
+### MapCore hash and section state
 
-MapCore's `SceneModel.Apply` only supports **Prop position moves** — object
-add/remove (duplicate/delete) requires extending `ScoFormat` with object
+The legacy position-only content hash (`HashFixedContent` + `Hash`) is frozen so
+all recorded evidence hashes for prop-position edits stay reproducible. States
+with modeled non-position changes (orient/field/reindex/add/remove, terrain
+brush, AI mesh edit) fold a deterministic state digest through `HashState`;
+those digests are only appended when the state actually differs from the parsed
+source, so undo to original content restores the exact legacy hash. `Serialize`
+checks the reparsed bytes against the state-built expected file (with prop
+positions cleared), which lets modeled rotation/scale/entry fields export while
+still rejecting serializer changes to unmodeled bytes or risky unknown-byte
+layouts. Every new editable section must be carried in both `JournalEntry` and
+`Checkpoint` and replayed by `Load`, `Restore`, and `Redo` together with the
+existing edit types; do not leave a public transaction preview operation that
+is missing from journal/checkpoint tracking (that was a real wave-1 bug).
+
+MapCore's `SceneModel.Apply` only supports **Prop position moves** for
+object add/remove (duplicate/delete) requires extending `ScoFormat` with object
 insertion/removal, which is a deeper format change. See `todo.md` for the
 blocked item.
 
-**Content hash is frozen**: `HashFixedContent` and the `Hash` method are
-frozen — new edit operations (orient, entry, passage, reindex, place, line)
-must NOT alter hash computation. Only `Serialize` may write additional fields
-(rotation, scale, entryNo, menuEntryNo) for round-trip fidelity. Changing
-hash logic breaks MapCore evidence replay (`tests/MapCore/run.sh`).
+**Content hash is frozen**: `HashFixedContent` and `Hash` are frozen — new edit
+operations (orient, entry, passage, reindex, place, line) must NOT alter the
+legacy hash path for position-only states. Only `Serialize` may write modeled
+fields (rotation, scale, entryNo, menuEntryNo) and section overrides for
+round-trip fidelity. Changing legacy hash logic breaks MapCore evidence replay
+(`tests/MapCore/run.sh`).
 
 ### MCP tool 3-file sync
 
 Every new MCP tool requires syncing three files: `src/Mcp/Tools.cs` (catalog),
 `tools/godot-map/backend.py` (MCP_TOOLS list), and `tests/Mcp/client.py`
-(assertion list). `tools/check.sh` validates catalog sync — run it before
-committing.
+(assertion list). Read-only tools additionally need `src/Mcp/ReadTools.cs`
+handles/dispatch and `SceneSession` to pass `moduleRoot` they depend on;
+reopened test sessions in `tests/Mcp/client.py` pass `--module-root` so module
+`scenes.txt`/resource reads work without `--import`. `tools/check.sh` validates
+catalog sync — run it before committing.
 
 ### HTTP adapter MCP invocation
 

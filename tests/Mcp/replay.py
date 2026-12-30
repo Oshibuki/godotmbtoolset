@@ -822,7 +822,10 @@ def check_read_tools(server, scene):
     assert default["revision"] == scene["revision"] and default["content_hash"] == scene["content_hash"]
     assert default["total"] == 624 and default["offset"] == 0 and default["limit"] == 100
     assert len(default["objects"]) == 100 and default["has_more"] and default["next_offset"] == 100
-    assert all(set(obj) == {"id", "kind", "position"} for obj in default["objects"])
+    assert all(set(obj) == {
+        "id", "kind", "native_id", "name", "entry_no", "menu_entry_no",
+        "position", "rotation", "scale",
+    } for obj in default["objects"])
 
     objects = all_objects(server, 0)
     assert len(objects) == 624 and objects[:100] == default["objects"]
@@ -1275,6 +1278,77 @@ def check_other_project(report, prop):
         server.verify(report, error="invalid_data")
 
 
+def check_wave2_advisory_tools(server):
+    """Wave 2 advisory reads: route findings and confirmed deterministic height baseline."""
+    scene = server.call("read")
+    revision = scene["revision"]
+    content_hash = scene["content_hash"]
+    before = snapshot()
+    journal = JOURNAL.read_bytes()
+    route = server.call("route_check", expected_revision=revision)
+    assert route["revision"] == revision and route["content_hash"] == content_hash
+    assert route["advisory"] is True and route["estimated"] is True
+    assert route["finding_codes"] == ["blocked_entry", "outside_bounds", "unreachable_spawn"]
+    assert set(route["thresholds"]) >= {"advisory", "estimated", "max_slope_deg", "entry_clearance_m"}
+    assert "G3-G5" in route["advisory_scope"]
+    assert route["summary"]["total"] == len(route["findings"])
+    for code in route["finding_codes"]:
+        assert route["summary"][code] == sum(1 for f in route["findings"] if f["code"] == code)
+    ids = {obj["id"] for obj in all_objects(server, revision)}
+    for finding in route["findings"]:
+        assert finding["advisory"] is True and finding["estimated"] is True
+        assert finding["revision"] == revision and finding["content_hash"] == content_hash
+        assert finding["object_id"] in ids and finding["code"] in route["finding_codes"]
+    assert route["sources"]["nav"]["available"] is True
+    report = server.call("risk_report", expected_revision=revision)
+    assert report["advisory"] is True
+    nested = report["route_check"]
+    assert nested["advisory"] is True and nested["estimated"] is True
+    assert nested["summary"]["total"] == route["summary"]["total"]
+
+    lookup = server.call("lookup_terrain_code", scene="scn_multi_scene_1", expected_revision=revision)
+    assert lookup["revision"] == revision and lookup["content_hash"] == content_hash
+    assert lookup["code"] == NATIVE_CODE and lookup["advisory"] is True
+    assert server.call("lookup_terrain_code", scene="missing_scene",
+                       expected_revision=revision, error="scene_not_found") == {"code": "scene_not_found"}
+    code = lookup["code"]
+    assert server.call("height_baseline", code=code, expected_revision=revision,
+                       error="confirmation_required") == {"code": "confirmation_required"}
+    assert server.call("height_baseline", code=code, confirmed_code=COMPATIBLE_CODE,
+                       expected_revision=revision, error="confirmation_mismatch") == {"code": "confirmation_mismatch"}
+    baseline = server.call("height_baseline", code=code, confirmed_code=code,
+                           expected_revision=revision, limit=8)
+    assert baseline["revision"] == revision and baseline["content_hash"] == content_hash
+    assert baseline["advisory"] is True and baseline["estimated"] is True
+    assert baseline["deterministic"] is True and baseline["canonical"] is False
+    assert baseline["isolated_from_canonical_state"] is True
+    assert baseline["confirmation"] == {
+        "required": True, "confirmed": True, "confirmed_code": NATIVE_CODE,
+    }
+    assert baseline["grid"] == {"step": 3, "samples_x": 79, "samples_y": 78}
+    assert baseline["total"] == 79 * 78 and len(baseline["cells"]) == 8 and baseline["has_more"] is True
+    assert baseline["advisory_scope"]
+    second = server.call("height_baseline", code=code, confirmed_code=code,
+                         expected_revision=revision, limit=8)
+    assert second["baseline"] == baseline["baseline"] and second["cells"] == baseline["cells"]
+    by_scene = server.call("height_baseline", scene="scn_multi_scene_1", confirmed_code=code,
+                           expected_revision=revision, limit=4)
+    assert by_scene["baseline"] == baseline["baseline"] and by_scene["code"] == NATIVE_CODE
+    assert server.call("height_baseline", scene="scn_multi_scene_1",
+                       expected_revision=revision, error="confirmation_required") == {
+        "code": "confirmation_required"}
+    server.call("route_check", expected_revision=revision + 1, error="stale_revision")
+    server.call("lookup_terrain_code", scene="scn_multi_scene_1",
+                expected_revision=revision + 1, error="stale_revision")
+    server.call("height_baseline", code=code, confirmed_code=code,
+                expected_revision=revision + 1, error="stale_revision")
+    server.call("height_baseline", confirmed_code=code, error=-32602)
+    server.call("height_baseline", code=code, scene="scn_multi_scene_1", error=-32602)
+    server.call("height_baseline", code="0x123", confirmed_code="0x123", error="invalid_terrain_code")
+    assert snapshot() == before and JOURNAL.read_bytes() == journal
+    assert server.call("read") == scene
+
+
 def main():
     source = Path(SOURCE).read_bytes()
     assert digest(source) == SOURCE_HASH
@@ -1430,6 +1504,10 @@ def main():
                           object_id=prop["id"], position=prop["position"])
         assert dup["object_count"] == before_count + 1 and dup["object_id"] != prop["id"]
         assert len(server.call("read_objects", object_ids=[dup["object_id"]], expected_revision=8)["objects"]) == 1
+
+    with Client(PROJECT) as server:
+        server.initialize()
+        check_wave2_advisory_tools(server)
     print(json.dumps({
         "schemaVersion": 1,
         "issue": 12,

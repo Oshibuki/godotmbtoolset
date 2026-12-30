@@ -33,8 +33,14 @@ internal static class Tools
             [], ["expected_revision"]),
         new("decode_terrain", "Decode a Terrain code into its packed words, named fields and SCO ground grid compatibility.",
             ["code"], ["expected_revision"]),
+        new("lookup_terrain_code", "Look up a scene's terrain code from the module scenes.txt by scene name (read-only).",
+            ["scene"], ["expected_revision"]),
+        new("height_baseline", "Decode a terrain code and produce a deterministic advisory numeric height baseline only after explicit terrain-code confirmation.",
+            [], ["code", "scene", "confirmed_code", "expected_revision", "limit", "offset"]),
         new("probe", "Probe a ground, water, nav or model surface at an XY coordinate with surface availability and missing-source reporting.",
             ["x", "y", "surface"], ["expected_revision", "code", "face"]),
+        new("route_check", "Produce offline advisory connectivity findings between entry points from committed AI mesh and terrain data.",
+            [], ["expected_revision", "code"]),
         new("risk_report", "Read an offline advisory risk report with all nine documented finding codes bound to the committed revision and stable object IDs.",
             [], ["expected_revision", "code"]),
         new("preview", "Preview one absolute prop move. Replaces this session's previous preview.",
@@ -79,11 +85,17 @@ internal static class Tools
     {
         "expected_revision" or "since_revision" => new { type = "integer", minimum = 0 },
         "revision" => new { type = "integer", minimum = 0 },
-        "code" => new { type = "string" },
+        "code" or "confirmed_code" => new { type = "string" },
+        "scene" => new
+        {
+            type = "string", minLength = 1, maxLength = 128,
+            pattern = "^[A-Za-z0-9_.-]+$"
+        },
         "x" or "y" => new { type = "number" },
         "surface" => new { type = "string", @enum = new[] { "ground", "water", "nav", "model" } },
         "face" => new { type = "integer", minimum = 0 },
         "limit" when tool == "terrain" => new { type = "integer", minimum = 1, maximum = 2048, @default = 512 },
+        "limit" when tool == "height_baseline" => new { type = "integer", minimum = 1, maximum = 256, @default = 64 },
         "limit" => new { type = "integer", minimum = 1, maximum = 200, @default = 100 },
         "offset" => new { type = "integer", minimum = 0, @default = 0 },
         "kind" => new { type = "string", @enum = Enum.GetNames<ObjectKind>() },
@@ -223,6 +235,27 @@ internal static class Tools
 
     public static int TerrainLimit(this JsonElement args) =>
         args.TryGetProperty("limit", out var field) ? checked((int)Integer(field, 1, 2048)) : 512;
+
+    public static int HeightBaselineLimit(this JsonElement args) =>
+        args.TryGetProperty("limit", out var field) ? checked((int)Integer(field, 1, 256)) : 64;
+
+    public static string SceneName(this JsonElement args)
+    {
+        var field = args.GetProperty("scene");
+        if (field.ValueKind != JsonValueKind.String) throw RpcError.InvalidParams();
+        var scene = field.GetString();
+        if (string.IsNullOrEmpty(scene) || scene.Length > 128 ||
+            !scene.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '.'))
+            throw RpcError.InvalidParams();
+        return scene;
+    }
+
+    public static string? ConfirmedCode(this JsonElement args)
+    {
+        if (!args.TryGetProperty("confirmed_code", out var field)) return null;
+        if (field.ValueKind != JsonValueKind.String) throw RpcError.InvalidParams();
+        return field.GetString();
+    }
 
     public static long Offset(this JsonElement args) =>
         args.TryGetProperty("offset", out var field) ? Integer(field, 0, long.MaxValue) : 0;

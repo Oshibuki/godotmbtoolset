@@ -26,10 +26,11 @@ INITIALIZE = {
     "clientInfo": {"name": "godot-map-prototype", "version": "1"},
 }
 MCP_TOOLS = sorted([
-    "catalog", "commit", "decode_terrain", "entry", "export", "history", "inspect", "line",
-    "mesh", "orient", "passage", "place", "preview", "probe", "read", "read_delta",
-    "read_objects", "redo", "reindex", "resources", "resume", "risk_report",
-    "savepoint", "savepoints", "duplicate", "delete", "terrain", "undo", "validate",
+    "catalog", "commit", "decode_terrain", "delete", "duplicate", "entry", "export",
+    "height_baseline", "history", "inspect", "line", "lookup_terrain_code", "mesh", "orient",
+    "passage", "place", "preview", "probe", "read", "read_delta", "read_objects", "redo",
+    "reindex", "resources", "resume", "risk_report", "route_check", "savepoint", "savepoints",
+    "terrain", "undo", "validate",
 ])
 NATIVE_SOURCE_SHA = "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f"
 PAGE_LIMIT = 200
@@ -79,6 +80,10 @@ def tool_message(raw, tool):
         "mesh_exceeds_bounds": "The BRF mesh exceeds the bounded geometry read limits.",
         "mesh_invalid": "The BRF mesh could not be decoded from the module resources.",
         "module_unavailable": "The source module resources are unavailable for BRF lookup.",
+        "confirmation_required": "An explicit terrain-code confirmation is required before using the estimated height baseline.",
+        "confirmation_mismatch": "The confirmed terrain code does not match the requested terrain code.",
+        "scenes_txt_unavailable": "The module scenes.txt terrain code source is unavailable.",
+        "scene_not_found": "The requested scene name was not found in the module scenes.txt.",
     }
     if raw == "invalid_operation":
         if tool == "undo":
@@ -847,6 +852,70 @@ def command_list_runs(options, project, source):
     return {"runs": runs, "project": str(project_root)}
 
 
+def command_advisories(options, project, source):
+    """Read offline advisory route findings, risk summary and an estimated height baseline (read-only)."""
+    if not (project / "project.json").is_file():
+        raise BackendError("project_missing", "The project directory does not exist.")
+    with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
+        session.initialize()
+        scene = session.call_tool("read")
+        revision = scene["revision"]
+        route = session.call_tool("route_check", {"expected_revision": revision})
+        risk = session.call_tool("risk_report", {"expected_revision": revision})
+        height: dict = {
+            "status": "unavailable", "advisory": True, "estimated": True,
+            "canonical": False,
+            "reason": "No source SCO path was provided to resolve the module scenes.txt terrain code.",
+        }
+        if source is not None:
+            scene_name = Path(source).stem
+            try:
+                lookup = session.call_tool("lookup_terrain_code", {
+                    "scene": scene_name, "expected_revision": revision,
+                })
+                code = lookup["code"]
+                baseline = session.call_tool("height_baseline", {
+                    "code": code, "confirmed_code": code,
+                    "expected_revision": revision, "limit": 1,
+                })
+                summary = baseline.get("baseline", {})
+                height = {
+                    "status": "available", "advisory": True, "estimated": True,
+                    "deterministic": baseline.get("deterministic", True),
+                    "canonical": False,
+                    "isolated_from_canonical_state": baseline.get("isolated_from_canonical_state", True),
+                    "code": baseline.get("code", code),
+                    "grid": baseline.get("grid", {}),
+                    "compatibility": baseline.get("compatibility", {}),
+                    "summary": {
+                        "min": summary.get("min"), "max": summary.get("max"),
+                        "mean": summary.get("mean"),
+                        "non_zero_cells": summary.get("non_zero_cells"),
+                        "fingerprint": summary.get("fingerprint", ""),
+                    },
+                    "advisory_scope": baseline.get("advisory_scope", ""),
+                    "confirmation": baseline.get("confirmation", {}),
+                }
+            except ToolError as error:
+                height = {
+                    "status": str(error.code), "advisory": True, "estimated": True,
+                    "canonical": False, "reason": error.message,
+                }
+    risk_summary = risk.get("summary", {}) if isinstance(risk.get("summary"), dict) else {}
+    return {"snapshot": None, "result": {
+        "revision": revision,
+        "content_hash": scene["content_hash"],
+        "advisory": True,
+        "estimated": True,
+        "canonical": False,
+        "route_check": route,
+        "risk_summary": risk_summary,
+        "risk_advisory": risk.get("advisory", True),
+        "height_baseline": height,
+        "flow": "manual read-only advisory refresh; no canonical mutation",
+    }}
+
+
 def command_revalidate_run(options, project, source):
     """Revalidate an existing staged run by confirming its on-disk files still match
     the recorded revision, hash and manifest. This is a read-only disk check; it does
@@ -1142,6 +1211,7 @@ def build_parser():
     commands.add_parser("init", help="Create a fresh random project via MCP --import and fetch the full snapshot")
     commands.add_parser("snapshot", help="Read a bounded, paginated snapshot in a fresh MCP session")
     commands.add_parser("evidence-dashboard", help="Read G1-G5 evidence status from docs/evidence (read-only)")
+    commands.add_parser("advisories", help="Read offline advisory route/risk findings and an estimated height baseline (read-only)")
     dup = commands.add_parser("duplicate", help="Duplicate a Prop object with an offset via MCP")
     dup.add_argument("--object-id", required=True, help="Source Prop UUID")
     dup.add_argument("--dx", type=float, default=0.0, help="Copy offset X")
@@ -1198,6 +1268,7 @@ def main():
         "duplicate": command_duplicate,
         "delete": command_delete,
         "evidence-dashboard": command_evidence_dashboard,
+        "advisories": command_advisories,
         "import": command_import,
         "recent": command_recent,
     }

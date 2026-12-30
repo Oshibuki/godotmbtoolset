@@ -47,6 +47,28 @@ An expired savepoint or missing object raises `KeyNotFoundException`. A
 non-prop move, empty undo, or closed transaction raises `InvalidOperationException`
 or its subclass. Invalid coordinates raise `ArgumentOutOfRangeException`.
 
+## Terrain and AI mesh transactions (#72, #75)
+
+`SceneTransaction` also accepts bounded terrain and AI mesh previews inside the
+same revision, savepoint, durable journal, and LIFO undo contract:
+
+| Operation | Contract |
+| --- | --- |
+| `PreviewTerrain(TerrainBrushRequest)` | Requires the scenes.txt terrain code and checks the decoded sample count against the committed SCO grid before any write; a mismatched grid throws `TerrainBrushException` (`grid_incompatible`) and leaves the journal untouched. Compatible grids edit enabled elevation (`float32`), leveling (`uint32`), or material (`byte`) layers. Cell edits patch the existing element bytes inside the original RLE blocks and split a zero run only where a nonzero value requires it; untouched blocks are written verbatim (never recompressed or normalized). An explicit layer/value/bounds error throws its `TerrainBrushException` code. |
+| `PreviewNavMesh(NavMeshEdit)` | Updates one AI mesh vertex, edge endpoint pair, or face vertex/edge index list. Unknown edge fields and face flags stay verbatim. Missing AI mesh throws `NavMeshException("navmesh_missing")`. Any navmesh edit marks the AI mesh stale; an original layout with unknown bytes sets `UnknownBytesAtRisk` and blocks export until undone. |
+
+Both edits are carried in `JournalEntry` (`TerrainEdits` / `NavMeshEdits`) and
+in savepoint checkpoints, so replay, resume, rollback, undo, and redo restore
+prior section state and content hash deterministically. When a section is
+unchanged it is compared to the original fingerprint and the override is
+dropped, restoring the original content hash and byte-identical serialization.
+`ReadTerrain` and `GeometryAt` reflect the current committed overrides.
+
+`HeightBaseline` and `RouteCheck` in MapCore are pure advisory helpers: a
+deterministic terrain-code baseline requiring explicit confirmation and offline
+route findings keyed to revision/stable IDs. Neither enters canonical SCO
+state, object numbering, placement, navmesh, or collision.
+
 ## Canonical scene and persistence
 
 `SceneSnapshot` includes the format version, objects, terrain dimensions, AI mesh
@@ -118,3 +140,5 @@ A separate version 2 fixture covers duplicate props and raw name bytes.
 
 The core returns bytes only. Staging, in-game acceptance, and Godot coordinate
 conversion remain separate work. G1 through G5 remain unverified.
+
+> AI生成

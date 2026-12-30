@@ -28,7 +28,13 @@ public sealed record SceneValidation(bool AiMeshStale, bool UnknownBytesAtRisk)
 
 public sealed record SceneSnapshot(
     long Revision, string ContentHash, uint ScoVersion, ImmutableArray<SceneObject> Objects,
-    TerrainSummary? Terrain, AiMeshSummary? AiMesh, SceneValidation Validation);
+    TerrainSummary? Terrain, AiMeshSummary? AiMesh, SceneValidation Validation)
+{
+    // Edited terrain/AI-mesh sections live only in memory and journal entries.
+    // Null means the verbatim parsed source section is authoritative.
+    internal TerrainSection? TerrainOverride { get; init; }
+    internal AiMeshSection? AiMeshOverride { get; init; }
+}
 
 public readonly record struct PropMove(Guid ObjectId, NativePosition Position);
 
@@ -55,7 +61,9 @@ public sealed record JournalEntry(
     ImmutableArray<ObjectAdd>? Additions = null, ImmutableArray<ObjectRemove>? Removals = null,
     ImmutableArray<OrientEdit>? OrientEdits = null,
     ImmutableArray<FieldEdit>? FieldEdits = null,
-    ImmutableArray<ReindexEdit>? ReindexEdits = null);
+    ImmutableArray<ReindexEdit>? ReindexEdits = null,
+    ImmutableArray<TerrainBrushEdit>? TerrainEdits = null,
+    ImmutableArray<NavMeshEdit>? NavMeshEdits = null);
 
 public sealed class StaleRevisionException(long expected, long actual)
     : InvalidOperationException($"Expected revision {expected}, current revision is {actual}.")

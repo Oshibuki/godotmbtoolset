@@ -6,7 +6,12 @@ using System.Text.Json.Serialization;
 namespace GodotMBToolset.MapCore;
 
 public sealed record Checkpoint(
-    Guid Id, Guid Owner, long Revision, string ContentHash, ImmutableArray<PropMove> Moves);
+    Guid Id, Guid Owner, long Revision, string ContentHash, ImmutableArray<PropMove> Moves,
+    ImmutableArray<TerrainBrushEdit>? TerrainEdits = null,
+    ImmutableArray<NavMeshEdit>? NavMeshEdits = null,
+    ImmutableArray<OrientEdit>? OrientEdits = null,
+    ImmutableArray<FieldEdit>? FieldEdits = null,
+    ImmutableArray<ReindexEdit>? ReindexEdits = null);
 
 internal sealed record Journal(
     string ProjectHash, ImmutableArray<JournalEntry> Entries, ImmutableArray<Checkpoint> Savepoints);

@@ -5,6 +5,7 @@ import select
 import subprocess
 import sys
 import uuid
+from pathlib import Path
 
 DLL = sys.argv[1]
 SOURCE = sys.argv[2]
@@ -19,6 +20,11 @@ def command(project, source=None):
     args = ["dotnet", DLL, "--headless", str(project)]
     if source:
         args.extend(["--import", str(source)])
+    else:
+        scene_dir = Path(SOURCE).resolve().parent
+        module = scene_dir.parent
+        if scene_dir.name.lower() == "sceneobj" and (module / "module.ini").is_file():
+            args.extend(["--module-root", str(module)])
     return args
 
 
@@ -85,9 +91,10 @@ class Client:
         tools = self.rpc("tools/list")["tools"]
         assert sorted(t["name"] for t in tools) == [
             "catalog", "commit", "decode_terrain", "delete", "duplicate", "entry", "export",
-            "history", "inspect", "line", "mesh", "orient", "passage", "place", "preview",
-            "probe", "read", "read_delta", "read_objects", "redo", "reindex", "resources",
-            "resume", "risk_report", "savepoint", "savepoints", "terrain", "undo", "validate",
+            "height_baseline", "history", "inspect", "line", "lookup_terrain_code", "mesh",
+            "orient", "passage", "place", "preview", "probe", "read", "read_delta",
+            "read_objects", "redo", "reindex", "resources", "resume", "risk_report",
+            "route_check", "savepoint", "savepoints", "terrain", "undo", "validate",
         ]
         for tool in tools:
             schema = tool["inputSchema"]
@@ -115,6 +122,18 @@ class Client:
                 assert not schema["required"]
                 assert set(schema["properties"]) == {"expected_revision", "code"}
                 assert schema["properties"]["code"]["type"] == "string"
+            if tool["name"] == "lookup_terrain_code":
+                assert schema["required"] == ["scene"]
+                assert set(schema["properties"]) == {"scene", "expected_revision"}
+            if tool["name"] == "height_baseline":
+                assert not schema["required"]
+                assert set(schema["properties"]) == {
+                    "code", "scene", "confirmed_code", "expected_revision", "limit", "offset",
+                }
+                assert schema["properties"]["confirmed_code"]["type"] == "string"
+            if tool["name"] == "route_check":
+                assert not schema["required"]
+                assert set(schema["properties"]) == {"expected_revision", "code"}
         scene = self.call("read")
         self.owner = scene["session_id"]
         uuid.UUID(self.owner)
