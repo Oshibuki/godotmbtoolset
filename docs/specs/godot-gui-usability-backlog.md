@@ -143,13 +143,13 @@ before implementation.
 31. As a map author, I want a command palette and complete keyboard shortcuts
     for focus, overview, undo, save, export, layer toggles and selection, so
     that repeated work is fast.
-32. As a Chinese-speaking map author, I want the interface, error messages and
+32. [DONE #52] As a Chinese-speaking map author, I want the interface, error messages and
     shortcut help available in Chinese while retaining canonical domain terms,
     so that I can use the editor comfortably.
-33. As a map author, I want an AI sidebar where I can describe a change in
+33. [DONE #53] As a map author, I want an AI sidebar where I can describe a change in
     natural language and receive an operation plan, affected object list and
     visual diff before anything commits, so that AI assistance is transparent.
-34. As a map author, I want to approve, edit or reject an AI-proposed plan and
+34. [DONE #53] As a map author, I want to approve, edit or reject an AI-proposed plan and
     see each committed AI operation in history, so that automation never makes
     unreviewable canonical changes.
 35. As a reviewer, I want to launch the existing isolated Warband test flow
@@ -173,7 +173,7 @@ before implementation.
 40. As a map author, I want terrain elevation and material brush workflows with
     preview, validation and rollback, so that terrain changes are possible only
     where the SCO grid is compatible.
-41. As a map author, I want Entry, Passage and AI mesh editing overlays with
+41. [DONE #58] As a map author, I want Entry, Passage and AI mesh editing overlays with
     clear canonical/advisory distinctions, so that spawn and navigation work
     is visible and controllable.
 42. As a map author, I want connectivity/route findings, spatial risk findings

@@ -40,12 +40,15 @@ The Godot editor track can proceed independently. The
 selects objects and moves a prop through MapCore over MCP. The prioritized
 usability feature pool is specified in the
 [Godot editor usability backlog](specs/godot-gui-usability-backlog.md) and
-mirrored in the project checklist. Still verify coordinate and rotation
-mapping against the production adapter and discover module and BRF resources;
-the prototype now projects the SCO terrain heightfield, real object markers and
-resolved real BRF meshes with DDS diffuse textures plus explicit placeholders
-for unresolved resources; production asset fidelity and engine-verified mapping
-remain pending.
+mirrored in the project checklist. P0 (9/9), P1 (9/9) and P2 (9/9) slices are
+implemented: Chinese UI with language toggle (#52), AI sidebar with edit plan,
+full-axis diff ghosts, stale revision guard and history trace (#53), and
+Entry/Passage/AI mesh overlays with canonical/advisory distinction and AI mesh
+wireframe rendering (#58). Still verify coordinate and rotation mapping against
+the production adapter and discover module and BRF resources; the prototype now
+projects the SCO terrain heightfield, real object markers and resolved real BRF
+meshes with DDS diffuse textures plus explicit placeholders for unresolved
+resources; production asset fidelity and engine-verified mapping remain pending.
 [Adapter ADR](adr/0002-community-godot-mcp-adapter.md) · [Dependency ADR](adr/0004-primary-community-godot-mcp-dependency.md)
 
 ## Parallel capability track: borrowing oh-my-scene semantics

@@ -236,6 +236,37 @@ independent fresh-MCP snapshot check of revision, content hash, positions and
 staged files. It writes `.temp/godot-map/manual-acceptance-<timestamp>.json`
 and never records unrecognized changes as a pass.
 
+### Bilingual Chinese/English UI (#52)
+
+The GUI uses a `_t(zh, en)` helper for all user-visible strings. A language
+toggle button in the banner switches between Chinese (default) and English.
+Section headers, buttons, labels, status messages and error guidance are all
+bilingual. Domain terms (Prop, Entry, Passage, MCP, SCO, BRF) remain in English
+within Chinese text for clarity. The capture metadata records `ui_language:
+"Chinese"`.
+
+### AI sidebar with reviewable operation plans (#53)
+
+The AI sidebar accepts natural-language descriptions and parses them into a
+bounded operation plan (move/batch_move with dx/dy/dz params). The plan stores
+`basis_revision` so stale-revision rejection is possible: if the current
+revision no longer matches the plan's basis, approval is rejected with a clear
+message. An Edit Plan button loads the current offsets into the input field
+for regeneration. Diff ghosts render the full after-position (all three axes)
+from the plan's predicted positions. Approved and rejected operations are
+recorded in `_ai_history` with an ItemList display.
+
+### Entry/Passage/AI mesh overlays (#58)
+
+Entry objects render as cyan beacons in `entry_points_root`. Passage objects
+render as yellow markers in an independent `passages_root` (previously invisible).
+AI mesh geometry renders as a blue wireframe in `ai_mesh_root` from the
+snapshot's `ai_mesh` summary (up to 200 sampled faces as line segments, with
+a summary-label fallback when geometry arrays are absent). The overlay info
+panel shows explicit `[canonical]` / `[advisory]` labels distinguishing MapCore
+state from derived estimates. Layer toggles for entries, passages and AI mesh
+each toggle their own root independently.
+
 ## Boundaries
 
 - The GUI and its callbacks exercise MCP/MapCore only; they do not establish
