@@ -225,11 +225,13 @@ func _on_load_pressed() -> void:
 
 
 func _auto_load() -> void:
-	load_map()
+	var loaded := load_map()
+	if not loaded and OS.get_environment("GMBT_PLUGIN_ACCEPT") == "1":
+		print("GMBT_PLUGIN_ACCEPT_JSON=" + JSON.stringify({"status": "FAIL", "reason": "load_map_failed"}))
+		get_tree().quit(1)
 
 
 func load_map() -> bool:
-	_sync_config_panel()
 	var config := _config_from_fields()
 	current_config = config
 	var validation := _validate_config(config)

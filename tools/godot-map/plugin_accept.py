@@ -156,12 +156,24 @@ def validate_result(result, snapshot_marker=None):
                 f"snapshot marker panels incomplete: {panels}")
 
 
-def run_plugin_acceptance(godot, sdk, mcp_dll, backend, source, project_root, work_dir):
+def prepare_project_copy(work_dir):
+    """Run the editor against a private copy so editor startup never mutates repo files."""
+    copy_dir = work_dir / ("project-copy-" + secrets.token_hex(4))
+    if copy_dir.exists():
+        shutil.rmtree(copy_dir)
+    shutil.copytree(
+        PROJECT_DIR, copy_dir,
+        ignore=shutil.ignore_patterns(".godot", "*.uid", "__pycache__"),
+    )
+    return copy_dir
+
+
+def run_plugin_acceptance(godot, sdk, mcp_dll, backend, source, project_root, work_dir, project_copy):
     project_root.mkdir(parents=True, exist_ok=True)
     environment = editor_environment(source, sdk, mcp_dll, backend, project_root)
     command = [
         "xvfb-run", "-a", "-s", "-screen 0 1440x960x24",
-        str(godot), "--editor", "--path", str(PROJECT_DIR),
+        str(godot), "--editor", "--path", str(project_copy),
         "--audio-driver", "Dummy",
     ]
     result = run_bounded(command, timeout=240, env=environment)
@@ -226,13 +238,26 @@ def run_plugin_missing_negative(godot, sdk, source, backend, mcp_dll, work_dir):
 
 
 def build_evidence(godot, source, accept_result, snapshot_marker, negative, log_path, project_root):
+    home_prefix = str(Path.home())
+
     def normalize(value):
         text = str(value)
-        return text.replace(str(REPO) + os.sep, "").replace(str(REPO), ".")
+        text = text.replace(str(REPO) + os.sep, "").replace(str(REPO), ".")
+        if text.startswith(home_prefix + os.sep):
+            text = "~" + text[len(home_prefix):]
+        return text
+
+    def scene_name(path):
+        return Path(str(path)).name
 
     normalized = copy.deepcopy(accept_result)
     normalized["snapshot"]["project"] = normalize(normalized["snapshot"].get("project", ""))
+    normalized["snapshot"]["source"] = scene_name(normalized["snapshot"].get("source", ""))
     normalized["export"]["staged_path"] = normalize(normalized["export"].get("staged_path", ""))
+    normalized_marker = copy.deepcopy(snapshot_marker)
+    normalized_marker["project"] = normalize(normalized_marker.get("project", ""))
+    normalized_marker["source"] = scene_name(normalized_marker.get("source", ""))
+    normalized_marker["backend"] = normalize(normalized_marker.get("backend", ""))
     return {
         "schema": SCHEMA,
         "milestone": "M1",
@@ -251,7 +276,7 @@ def build_evidence(godot, source, accept_result, snapshot_marker, negative, log_
             "dock_name": "GodotMBToolset",
         },
         "result": normalized,
-        "snapshot_marker": snapshot_marker,
+        "snapshot_marker": normalized_marker,
         "negative_plugin_missing": negative,
         "log_file": normalize(log_path),
         "status": "PASS",
@@ -294,8 +319,9 @@ def verify(godot, sdk, mcp_dll, backend, source, evidence_path, work_dir, write_
     require(sha256_file(source) == SOURCE_SHA256, "source SCO SHA-256 differs from fixed Native sample")
     work_dir.mkdir(parents=True, exist_ok=True)
     project_root = work_dir / ("plugin-accept-" + secrets.token_hex(4))
+    project_copy = prepare_project_copy(work_dir)
     accept_result, snapshot_marker, log_path = run_plugin_acceptance(
-        godot, sdk, mcp_dll, backend, source, project_root, work_dir)
+        godot, sdk, mcp_dll, backend, source, project_root, work_dir, project_copy)
     negative = run_plugin_missing_negative(godot, sdk, source, backend, mcp_dll, work_dir)
     evidence = build_evidence(godot, source, accept_result, snapshot_marker, negative, log_path, project_root)
     validate_evidence(evidence)
@@ -364,11 +390,14 @@ def main():
     args = parser.parse_args()
     try:
         if args.replay:
-            replay(args.replay)
+            replay(str(Path(args.replay).resolve()))
             print(f"PLUGIN ACCEPT REPLAY PASS: {args.replay}")
         else:
-            evidence = verify(args.godot, args.sdk, args.mcp_dll, args.backend, args.source,
-                              args.evidence, Path(args.work_dir), not args.no_write)
+            evidence = verify(
+                str(Path(args.godot).resolve()), str(Path(args.sdk).resolve()),
+                str(Path(args.mcp_dll).resolve()), str(Path(args.backend).resolve()),
+                str(Path(args.source).resolve()), str(Path(args.evidence).resolve()),
+                Path(args.work_dir).resolve(), not args.no_write)
             result = evidence["result"]
             print(f"PLUGIN ACCEPT PASS: objects={result['snapshot']['object_count']} "
                   f"commit_rev={result['commit']['revision']} undo_rev={result['undo']['revision']} "
