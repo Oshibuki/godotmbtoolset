@@ -220,8 +220,8 @@ No item grants G3–G5 credit.
 - [ ] Add object duplicate/delete and line/array placement through MapCore transactions.
 - [ ] Add a savepoint browser for restore, rollback and discard.
 - [ ] Add a command palette and complete keyboard shortcuts for selection, focus, layers, undo, export and save.
-- [ ] Add Chinese UI, error messages and shortcut/workflow help while preserving domain terms.
-- [ ] Add an AI sidebar that turns natural language into a bounded operation plan, visual diff, explicit approve/edit/reject review, committed history trace and rejection without mutation.
+- [x] Add Chinese UI, error messages and shortcut/workflow help while preserving domain terms. (#52)
+- [x] Add an AI sidebar that turns natural language into a bounded operation plan, visual diff, explicit approve/edit/reject review, committed history trace and rejection without mutation. (#53)
 - [ ] Add an export-entry launch into the existing isolated Warband test flow and inspect G2 evidence without auto-promoting G3/G4.
 - [ ] Add a G1–G5 evidence dashboard with status, evidence links, unresolved reasons and human checklist items.
 - [ ] Translate domain errors into actionable guidance and provide built-in onboarding/help.
@@ -230,7 +230,7 @@ No item grants G3–G5 credit.
 
 - [ ] Build the production Godot Editor plugin with docked projection, inspector and export panel.
 - [ ] Add compatible-grid terrain elevation/material brush workflows with preview, validation and rollback.
-- [x] Add Entry/Passage and AI mesh editing overlays with canonical/advisory distinctions (#54).
+- [x] Add Entry/Passage and AI mesh editing overlays with canonical/advisory distinctions (#58).
 - [x] Add connectivity/route findings, spatial risk findings and estimated nature layer advisories (#55).
 - [x] Add deterministic layout-plan generation for spawns, routes and cover with preview and reviewed batch application (#56).
 - [x] Add revision/export/stock-vs-edited comparison views (#57).
