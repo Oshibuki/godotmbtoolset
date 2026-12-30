@@ -43,9 +43,9 @@ python3 -B -m unittest discover -s tools/compatibility -p test_wine_acceptance.p
 The [offline result](../evidence/wine-acceptance-replay.json) uses synthetic
 captures and the real replay CLI. The fixture replaces process, display and
 mount observations. It maps temporary paths to the capture namespace for CLI
-tests. No live record has passed this check. The separate no-steam runner
-uses a different manifest.
+tests. Live dedicated captures for both `dedicated` and `dedicated_x64`
+now pass this replay; see
+[`wine-dedicated-capture.json`](../evidence/wine-dedicated-capture.json).
+The separate no-steam runner uses a different manifest.
 
-The current shell launcher sets HOME to `/home/test` while the Python driver
-expects `/probe-home`. Its cleared environment also lacks `WINE`. Resolve
-those launch settings before an authorized live capture.
+> AI生成

@@ -1,9 +1,10 @@
 # Standard Wine profile capture
 
-- Date: 2026-12-29
-- Issue: #3
-- Status: offline preparation only. No real capture ran in this session, so
-  every G1 to G5 gate stays `NOT VERIFIED`.
+- Date: 2026-12-29 (updated 2026-12-30 with #69 dedicated captures)
+- Issue: #3, #69
+- Status: dedicated 32-bit and x64 captures pass live under isolated Wine 11.0
+  (process, UDP 7240 loopback bind, map load, replay). Every G1 to G5 gate
+  still stays `NOT VERIFIED`; the capture is a technical prerequisite.
 
 ## Purpose
 
@@ -23,15 +24,28 @@ working directory, and the configs the driver generates before launch:
 - `native`: `mb_warband.exe -m Native`, runs from `/game`.
 - `wse2`: `mb_warband_wse2.exe --module Native --no-intro`, runs from
   `/game`.
-- `dedicated` and `dedicated_x64`: `--config-path server.ini -r Native.txt
-  --module Native`, run from `/work`.
+- `dedicated` and `dedicated_x64`: `--config-path Z:\work\server.ini -r
+  Z:\work\Native.txt --module Native`, run from `/work`. The dedicated
+  server resolves relative config paths against its executable directory
+  (`/game`, read-only), so relative names yield `Specified file does not
+  exist` and drop to an interactive `Input:` prompt while the engine log
+  stops at `Initializing lua...`. The Windows-absolute `Z:` paths point
+  back to `/work`, where the driver owns the generated files.
 
 The driver creates `server.ini` and `Native.txt` in `/work` with exclusive
 opens, so a stale file from an earlier run aborts the capture instead of
 being reused. `Native.txt` is byte-identical to
-`tools/compatibility/warband_battle.txt`; `server.ini` forces loopback
-isolation (`bLoopbackServer=true`, `sServerAddress=127.0.0.1`,
-`iServerPort=7240`) and redirects the engine log. The driver records each
+`tools/compatibility/warband_battle.txt` and uses the dedicated console
+vocabulary this build accepts: `set_mission multiplayer_bt`,
+`set_factions fac_kingdom_1 fac_kingdom_2`, and `set_bot_count <team>
+<amount>`. The older `set_game_type` and `set_num_bots_team_*` commands are
+rejected with `Unrecognized command`, and `start` without factions fails
+with `Invalid factions`. `server.ini` forces loopback isolation
+(`bLoopbackServer=true`, `sServerAddress=127.0.0.1`, `iServerPort=7240`)
+and redirects the engine log. The driver marks both generated configs
+read-only (mode 0444) before launch: the dedicated server normalizes and
+rewrites `server.ini` on startup, which would otherwise change the bytes
+recorded in the manifest and fail replay. The driver records each
 generated config path and its SHA-256 in the manifest. `wine_acceptance.sh`
 no longer pre-copies or edits these files; it only prepares empty log mounts.
 
@@ -101,3 +115,5 @@ reuses the recorded WSE2 conclusion in
 and records DLL identities through `steam_dlls` only. The structured
 preparation record is in
 [`docs/evidence/wine-profiles.json`](../evidence/wine-profiles.json).
+
+> AI生成

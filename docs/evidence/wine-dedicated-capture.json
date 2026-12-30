@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 1,
+  "record": "wine-dedicated-capture",
+  "date": "2026-12-30",
+  "issue": 69,
+  "runner": "tools/compatibility/wine_acceptance.sh",
+  "real_run": true,
+  "capture_environment": {
+    "wine": "wine-11.0",
+    "wine_loader_sha256": "e3e9f652789c8bf5e3bc1f74200b2177c8e46a062d83d48956503d0af6e36b50",
+    "network": "loopback-only",
+    "interfaces": [
+      "lo"
+    ],
+    "game_dir": "read-only-bind",
+    "prefix": "fresh-wineboot private win64 prefix",
+    "xvfb": "1024x768x24 -nolisten tcp",
+    "libgl_always_software": "1"
+  },
+  "root_causes_fixed": [
+    "dedicated server resolves relative --config-path/-r names against its executable directory (/game, read-only); relative names yielded 'Specified file does not exist' and stalled at 'Input:'. Pass Windows-absolute Z:\\work\\... paths instead",
+    "command file used commands the WSE2 dedicated console rejects: set_game_type and set_num_bots_team_N are Unrecognized command and start failed with Invalid factions; replaced with set_mission multiplayer_bt, set_factions fac_kingdom_1 fac_kingdom_2 and set_bot_count <team> <amount>",
+    "dedicated server rewrites server.ini in normalized order on startup; generated configs are chmod 0444 so recorded bytes stay immutable and replayable"
+  ],
+  "profiles": {
+    "dedicated": {
+      "run_id": "wine-dedicated.Q52NLwyu",
+      "executable": "mb_warband_wse2_dedicated.exe",
+      "executable_sha256": "922c55e3d5e4fdd15facbdc32227d392da29b02f7bc6bc7bf4593ed5d0cb65dc",
+      "scene": "Modules/Native/SceneObj/scn_multi_scene_1.sco",
+      "scene_sha256": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f",
+      "config": {
+        "server.ini": {
+          "path": "/work/server.ini",
+          "sha256": "1e08f266e0d81671ba9be612b54e1b12e64d7ecf39505d7cd32ac501da9a2497"
+        },
+        "Native.txt": {
+          "path": "/work/Native.txt",
+          "sha256": "3e8b094acfa803ecdf9847c15ccf47bfcce477784a5faa244053b6ac93241039"
+        }
+      },
+      "processes": [
+        {
+          "pid": 134,
+          "image": "mb_warband_wse2_dedicated.exe"
+        }
+      ],
+      "launcher_exit": null,
+      "udp_7240": [
+        "0100007F:1C48"
+      ],
+      "map_messages": [
+        "03:39:42 - Starting map multi_scene_1 in mode multiplayer_bt"
+      ],
+      "server_bind_observed": true,
+      "engine_lines": 310,
+      "files": [
+        "engine.txt",
+        "screen.png",
+        "udp.txt",
+        "windows.txt",
+        "wine.txt"
+      ],
+      "gates": {
+        "G1_reparse_exported_files": "NOT VERIFIED",
+        "G2_warband_map_load": "NOT VERIFIED",
+        "G3_battle_and_both_teams": "NOT VERIFIED",
+        "G4_dedicated_server": "NOT VERIFIED",
+        "G5_native_or_wse2_battle": "NOT VERIFIED"
+      }
+    },
+    "dedicated_x64": {
+      "run_id": "wine-dedicated_x64.uQTyLJSt",
+      "executable": "mb_warband_wse2_dedicated_x64.exe",
+      "executable_sha256": "da7df590a44c6baedddefbf08dfbb5e338675180a67873a665308bac164faffd",
+      "scene": "Modules/Native/SceneObj/scn_multi_scene_1.sco",
+      "scene_sha256": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f",
+      "config": {
+        "server.ini": {
+          "path": "/work/server.ini",
+          "sha256": "1e08f266e0d81671ba9be612b54e1b12e64d7ecf39505d7cd32ac501da9a2497"
+        },
+        "Native.txt": {
+          "path": "/work/Native.txt",
+          "sha256": "3e8b094acfa803ecdf9847c15ccf47bfcce477784a5faa244053b6ac93241039"
+        }
+      },
+      "processes": [
+        {
+          "pid": 131,
+          "image": "mb_warband_wse2_dedicated_x64.exe"
+        }
+      ],
+      "launcher_exit": null,
+      "udp_7240": [
+        "0100007F:1C48"
+      ],
+      "map_messages": [
+        "03:39:56 - Starting map multi_scene_1 in mode multiplayer_bt"
+      ],
+      "server_bind_observed": true,
+      "engine_lines": 310,
+      "files": [
+        "engine.txt",
+        "screen.png",
+        "udp.txt",
+        "windows.txt",
+        "wine.txt"
+      ],
+      "gates": {
+        "G1_reparse_exported_files": "NOT VERIFIED",
+        "G2_warband_map_load": "NOT VERIFIED",
+        "G3_battle_and_both_teams": "NOT VERIFIED",
+        "G4_dedicated_server": "NOT VERIFIED",
+        "G5_native_or_wse2_battle": "NOT VERIFIED"
+      }
+    }
+  },
+  "replay": {
+    "command": "python3 -B tools/compatibility/wine_acceptance.py RUN PROFILE",
+    "result": "PASS for both dedicated profiles"
+  },
+  "gates": {
+    "G1_reparse_exported_files": "NOT VERIFIED",
+    "G2_warband_map_load": "NOT VERIFIED",
+    "G3_battle_and_both_teams": "NOT VERIFIED",
+    "G4_dedicated_server": "NOT VERIFIED",
+    "G5_native_or_wse2_battle": "NOT VERIFIED"
+  },
+  "boundary": "Technical prerequisite evidence for G4 dedicated server environment only. All G1-G5 gates stay NOT VERIFIED; G4 human playtesting (#73) remains separate. Evidence directories stay in the private cache; manifests are replayable from the host."
+}

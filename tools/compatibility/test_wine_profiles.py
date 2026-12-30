@@ -14,7 +14,9 @@ from PIL import Image
 import wine_acceptance as probe
 
 
-SERVER_ARGS = ["--config-path", "server.ini", "-r", "Native.txt", "--module", "Native"]
+SERVER_ARGS = [
+    "--config-path", "Z:\\work\\server.ini", "-r", "Z:\\work\\Native.txt", "--module", "Native",
+]
 CASES = {
     "native": ("mb_warband.exe", ["-m", "Native"]),
     "wse2": ("mb_warband_wse2.exe", ["--module", "Native", "--no-intro"]),

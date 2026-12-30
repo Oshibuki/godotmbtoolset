@@ -35,11 +35,12 @@ bHttpServerQueries=false
 """
 BATTLE = """set_server_name GMBT_Local
 set_add_to_game_servers_list 0
-set_game_type battle
+set_mission multiplayer_bt
 set_map multi_scene_1
+set_factions fac_kingdom_1 fac_kingdom_2
 set_max_players 32 32
-set_num_bots_team_1 16
-set_num_bots_team_2 16
+set_bot_count 1 16
+set_bot_count 2 16
 set_port 7240
 start
 """
@@ -60,11 +61,17 @@ class Profile:
         return WORK if self.configs else GAME_ROOT
 
 
+# The dedicated server resolves relative config paths against the executable
+# directory (/game is read-only), so pass Windows-absolute paths under Z:.
 def dedicated(executable):
     ini, script = "server.ini", "Native.txt"
+    config = (
+        "--config-path", "Z:" + str(WORK / ini).replace("/", "\\"),
+        "-r", "Z:" + str(WORK / script).replace("/", "\\"),
+    )
     return Profile(
         executable,
-        ("--config-path", ini, "-r", script, "--module", "Native"),
+        (*config, "--module", "Native"),
         ((ini, SERVER), (script, BATTLE)),
     )
 
@@ -237,6 +244,9 @@ def capture(profile):
         path = spec.cwd / name
         with path.open("xb") as stream:
             stream.write(text.encode())
+        # Make the generated config read-only so the server's startup
+        # normalization cannot change the bytes recorded in the manifest.
+        path.chmod(0o444)
         config[name] = {"path": str(path), "sha256": digest(path)}
     run = {
         "runner": "wine_acceptance",
