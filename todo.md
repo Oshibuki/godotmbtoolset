@@ -186,7 +186,7 @@ the next specification.
 - [x] Add deterministic advisory terrain-code height baseline with explicit confirmation and canonical-state isolation (#74).
 - [x] Add transactional AI mesh vertex/edge/face editing with LIFO undo, stale marking and unknown-byte export block (#75).
 - [x] Add offline advisory route checks keyed to revision and stable object IDs, including blocked_entry, outside_bounds and unreachable_spawn (#76).
-- [ ] G4 human playtesting staged-export Battle checklist (#73) — HITL, remains ready-for-human.
+- [x] Complete the G4 human playtesting staged-export Battle checklist (#73): staged export `f0bc6094` (revision 1) played live in the isolated no-steam WSE2 client; team A (player) and team B (bot) spawns, infantry/cavalry routes, terrain/collision and 32-slot bot fill all checked with no blocking defects. [Human checklist](docs/evidence/human-acceptance/g4-human-acceptance-f0bc6094-4c7dcc0c.md) · [G4 evidence](docs/evidence/g4-human-playtesting.json)
 
 ## Godot map GUI prototype
 

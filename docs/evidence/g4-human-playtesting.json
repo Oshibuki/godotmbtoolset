@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-30",
+  "ticket": 73,
+  "gate": "G4_dedicated_server",
+  "result": "PASS",
+  "kind": "staged_export_human_playtesting",
+  "operator": "chjlxxc",
+  "export": {
+    "run_id": "f0bc6094-abf7-4307-8a6b-42f018b4f9d8",
+    "project_sha256": "864dd97e9927b4f4655357eccf250711eaa35491d30c17688cc6407613b658fb",
+    "source_sha256": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f",
+    "revision": 1,
+    "staged_sha256": "53c464f884bb54f13f49b74746815a97a78b7efd176e27533e95267ff98624f5",
+    "g1": "PASS"
+  },
+  "run": {
+    "profile": "wse2",
+    "capture_kind": "live",
+    "run_id": "4c7dcc0c-d9d8-4b85-a9b0-72f543aec2ec",
+    "manifest_sha256": "76c340274820f3a4d5189a2f3f22a2ce793ee4c2d39ea09bef13bd75e3494309",
+    "actions_sha256": "715432d18323385af0f29ab824d596215511d02d6f105d324cd7afa428eff5ce",
+    "engine_sha256": "74436e1e4ec9bf94926981330a4ebfc163f20399d4eb6c6b77e8ea23bee71fda",
+    "scene_revision": 1,
+    "scene_sha256": "53c464f884bb54f13f49b74746815a97a78b7efd176e27533e95267ff98624f5",
+    "map_lines": [
+      "12:56:21 - Starting map multi_scene_1 in mode multiplayer_bt"
+    ],
+    "process_observed": true,
+    "udp_7240": [
+      "00000000:1C48"
+    ],
+    "runtime_identity": {
+      "proton_sha256": "bcdb5f5d7de094975a879a509c9f35921d20bc2351fb7ffa742dc67d84455dd3",
+      "runtime_sha256": "4f24792cf0342f416a5d37087c2b448a41d25fb6412c02db5e109b2f0b9a3c1f",
+      "dlls": {
+        "steam_api.dll": "cae4372bceda997d6c73cebc1c14eb27d39b74a7999d8f28384bdfd8d746a79c",
+        "steam_api64.dll": "70d9826a402d3a78b0c07e9f7ea7c6832468a1113013f31ea570fccaa5445ea9",
+        "steam_api_wse2.dll": "cae4372bceda997d6c73cebc1c14eb27d39b74a7999d8f28384bdfd8d746a79c"
+      },
+      "no_steam": true
+    },
+    "wine": "wine-8.0"
+  },
+  "human_checks": {
+    "team_a_spawn": {
+      "checked": true,
+      "actor": "player",
+      "shot": "shot_advance5.png",
+      "observation": "Faction troops and equipment identify the team 1 spawned player in the world."
+    },
+    "team_b_spawn": {
+      "checked": true,
+      "actor": "bot",
+      "shot": "shot_advance5.png",
+      "observation": "Opposing team bot is visible in the world with distinct opposing-team appearance."
+    },
+    "infantry_routes": true,
+    "cavalry_routes": true,
+    "terrain_collision": true,
+    "bots_filled_slots": true,
+    "blocking_defects": false,
+    "defects_note": "none",
+    "verdict": "PASS"
+  },
+  "checklist_file": "docs/evidence/human-acceptance/g4-human-acceptance-f0bc6094-4c7dcc0c.md",
+  "spawn_review": {
+    "path": "/home/chjlxxc/.t3/projects/godotmbtoolset/docs/evidence/g4-spawn-review.json",
+    "strict_replay_valid": true
+  },
+  "dedicated_server_prerequisite": {
+    "issue": 69,
+    "evidence": "docs/evidence/wine-dedicated-capture.json",
+    "note": "Dedicated server loopback bind evidence is recorded separately; this record owns the #73 human playtesting checks."
+  },
+  "gates": {
+    "G1_reparse_exported_files": "PASS",
+    "G2_warband_map_load": "NOT VERIFIED (this record)",
+    "G3_battle_and_both_teams": "NOT VERIFIED (this record)",
+    "G4_dedicated_server": "PASS",
+    "G5_native_or_wse2_battle": "NOT VERIFIED"
+  },
+  "boundary": "Live staged-export no-steam WSE2 capture under wined3d software rendering; human checklist recorded separately from automated probe evidence. This record gives G4 human playtesting credit only when all human checks are complete in the checklist."
+}

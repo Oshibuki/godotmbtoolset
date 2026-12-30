@@ -1,0 +1,19 @@
+{
+  "manifest_sha256": "76c340274820f3a4d5189a2f3f22a2ce793ee4c2d39ea09bef13bd75e3494309",
+  "scene_revision": 1,
+  "scene_sha256": "53c464f884bb54f13f49b74746815a97a78b7efd176e27533e95267ff98624f5",
+  "teams": {
+    "1": {
+      "actor": "player",
+      "observation": "Faction troops and equipment identify the team 1 spawned player in the world.",
+      "shot": "shot_advance5.png",
+      "sha256": "0aa66860b8135acdd02873805c430f99dcaf61b8cdded1daf1c2800ab199d6c3"
+    },
+    "2": {
+      "actor": "bot",
+      "observation": "Opposing team bot is visible in the world with distinct opposing-team appearance.",
+      "shot": "shot_advance5.png",
+      "sha256": "0aa66860b8135acdd02873805c430f99dcaf61b8cdded1daf1c2800ab199d6c3"
+    }
+  }
+}
