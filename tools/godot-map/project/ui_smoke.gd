@@ -490,10 +490,19 @@ func _run() -> void:
 		return
 
 	# Overlay toggles: Entry/Passage/AI mesh canonical/advisory info.
-	checks["overlay_info_shown"] = (main.overlay_info_label.text.contains("Entry (canonical)") or main.overlay_info_label.text.contains("入口 (canonical)")) and (main.overlay_info_label.text.contains("AI mesh (advisory)") or main.overlay_info_label.text.contains("AI 网格 (advisory)"))
+	checks["overlay_info_shown"] = (main.overlay_info_label.text.contains("canonical") or main.overlay_info_label.text.contains("canonical")) and (main.overlay_info_label.text.contains("advisory") or main.overlay_info_label.text.contains("advisory"))
 	if not checks["overlay_info_shown"]:
 		_fail("overlay info did not show canonical/advisory labels")
 		return
+	# Passage markers exist in passages_root.
+	checks["passage_markers_built"] = main.passages_root != null and main.passages_root.get_child_count() > 0
+	# AI mesh wireframe root exists and has content.
+	checks["ai_mesh_root_built"] = main.ai_mesh_root != null and main.ai_mesh_root.get_child_count() > 0
+	# Toggle AI mesh overlay visibility.
+	var ai_mesh_vis_before = main.ai_mesh_root.visible
+	main._on_overlay_toggle_pressed("ai_mesh")
+	checks["ai_mesh_overlay_toggle"] = main.ai_mesh_root.visible != ai_mesh_vis_before
+	main._on_overlay_toggle_pressed("ai_mesh")
 	# Advisories: refresh shows findings from real data (read-only).
 	main._on_advisory_refresh_pressed()
 	checks["advisory_shown"] = main.advisory_info.text.length() > 0

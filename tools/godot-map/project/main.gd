@@ -104,6 +104,8 @@ var terrain_mesh_instance: MeshInstance3D
 var terrain_mesh_present := false
 var object_root: Node3D
 var entry_points_root: Node3D
+var passages_root: Node3D = null
+var ai_mesh_root: Node3D = null
 var ground_node: MeshInstance3D
 var grid_node: MeshInstance3D
 var axes_root: Node3D
@@ -972,12 +974,13 @@ func _apply_overlay_visibility(which: String) -> void:
 			if entry_points_root != null:
 				entry_points_root.visible = bool(_overlay_toggle_state.get("entries", true))
 		"passages":
-			# Passage objects share the Entry layer; toggle the same root.
-			if entry_points_root != null:
-				entry_points_root.visible = bool(_overlay_toggle_state.get("passages", true)) or bool(_overlay_toggle_state.get("entries", true))
+			# Passage objects have their own root, independent of Entry beacons.
+			if passages_root != null:
+				passages_root.visible = bool(_overlay_toggle_state.get("passages", true))
 		"ai_mesh":
-			# AI mesh is advisory summary-only; toggle the info label emphasis.
-			pass
+			# AI mesh is advisory geometry overlay; toggle the wireframe root.
+			if ai_mesh_root != null:
+				ai_mesh_root.visible = bool(_overlay_toggle_state.get("ai_mesh", true))
 
 
 func _refresh_overlay_info() -> void:
@@ -992,11 +995,10 @@ func _refresh_overlay_info() -> void:
 	var entry_visible := bool(_overlay_toggle_state.get("entries", true))
 	var passage_visible := bool(_overlay_toggle_state.get("passages", true))
 	var aimesh_visible := bool(_overlay_toggle_state.get("ai_mesh", true))
-	overlay_info_label.text = _t("入口 (canonical): %d 物体 | 可见=%s
-通道 (canonical): %d 物体 | 可见=%s
-AI 网格 (advisory): %d 顶点, %d 边, %d 面 | 可见=%s", "Entry (canonical): %d objects | visible=%s
-Passage (canonical): %d objects | visible=%s
-AI mesh (advisory): %d verts, %d edges, %d faces | visible=%s") % [
+	overlay_info_label.text = _t(
+		"[canonical] 入口 (Entry): %d 物体 | 可见=%s\n[canonical] 通道 (Passage): %d 物体 | 可见=%s\n[advisory] AI 网格: %d 顶点, %d 边, %d 面 | 可见=%s\ncanonical = MapCore 状态 | advisory = 派生估算",
+		"[canonical] Entry (canonical): %d objects | visible=%s\n[canonical] Passage (canonical): %d objects | visible=%s\n[advisory] AI mesh (advisory): %d verts, %d edges, %d faces | visible=%s\ncanonical = MapCore state | advisory = derived estimate"
+	) % [
 		entry_count, _bool_text(entry_visible), passage_count, _bool_text(passage_visible),
 		ai_verts, ai_edges, ai_faces, _bool_text(aimesh_visible)]
 	overlay_info_label.add_theme_color_override("font_color", C_ACCENT)
@@ -3051,6 +3053,13 @@ func _build_world_scene() -> void:
 	entry_points_root = Node3D.new()
 	world_root.add_child(entry_points_root)
 
+	passages_root = Node3D.new()
+	world_root.add_child(passages_root)
+
+	ai_mesh_root = Node3D.new()
+	ai_mesh_root.visible = false
+	world_root.add_child(ai_mesh_root)
+
 	axes_root = Node3D.new()
 	world_root.add_child(axes_root)
 
@@ -3119,11 +3128,18 @@ func _setup_object_resources() -> void:
 	entry_mesh.height = ENTRY_HEIGHT
 	entry_mesh.radial_segments = 8
 	entry_mesh.rings = 1
-	kind_meshes = {"Prop": prop_mesh, "Plant": plant_mesh, "Entry": entry_mesh}
+	var passage_mesh := CylinderMesh.new()
+	passage_mesh.top_radius = 0.08
+	passage_mesh.bottom_radius = 0.20
+	passage_mesh.height = 1.2
+	passage_mesh.radial_segments = 6
+	passage_mesh.rings = 1
+	kind_meshes = {"Prop": prop_mesh, "Plant": plant_mesh, "Entry": entry_mesh, "Passage": passage_mesh}
 	kind_materials = {
 		"Prop": _kind_material(PROP_COLOR, 0.24),
 		"Plant": _kind_material(PLANT_COLOR, 0.18),
 		"Entry": _kind_material(ENTRY_COLOR, 0.95),
+		"Passage": _kind_material(Color("#e8c44a"), 0.80),
 	}
 
 	placeholder_material = _kind_material(PLACEHOLDER_COLOR, 0.6)
@@ -3920,6 +3936,105 @@ func _rebuild_objects() -> void:
 		beacon.set_meta("object_id", str(item.get("id", "")))
 		entry_points_root.add_child(beacon)
 
+	# Passage-point markers (canonical, independent of Entry beacons).
+	for child in passages_root.get_children():
+		passages_root.remove_child(child)
+		child.queue_free()
+	for item in objects:
+		if str(item.get("kind", "")) != "Passage":
+			continue
+		var passage_marker := MeshInstance3D.new()
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.04
+		cone.bottom_radius = 0.12
+		cone.height = 1.2
+		cone.radial_segments = 5
+		passage_marker.mesh = cone
+		passage_marker.material_override = _unshaded_material(Color("#e8c44a"))
+		passage_marker.position = _obj_base(item) + Vector3(0.0, 0.6, 0.0)
+		passage_marker.set_meta("object_id", str(item.get("id", "")))
+		passages_root.add_child(passage_marker)
+
+	# AI mesh advisory wireframe (derived from snapshot ai_mesh summary).
+	_rebuild_ai_mesh_wireframe()
+
+
+func _rebuild_ai_mesh_wireframe() -> void:
+	if ai_mesh_root == null:
+		return
+	for child in ai_mesh_root.get_children():
+		ai_mesh_root.remove_child(child)
+		child.queue_free()
+	var ai_mesh := ai_mesh_summary if typeof(ai_mesh_summary) == TYPE_DICTIONARY else {}
+	var ai_faces := int(ai_mesh.get("faces", 0))
+	var ai_verts := int(ai_mesh.get("vertices", 0))
+	if ai_faces == 0 and ai_verts == 0:
+		# No AI mesh geometry in snapshot; show advisory placeholder.
+		var label := Label3D.new()
+		label.text = _t("AI mesh: 无几何数据 (advisory)", "AI mesh: no geometry data (advisory)")
+		label.font_size = 24
+		label.pixel_size = 0.02
+		label.modulate = Color(0.5, 0.7, 1.0, 0.6)
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.no_depth_test = true
+		label.position = overview_center + Vector3(0.0, 3.0, 0.0)
+		ai_mesh_root.add_child(label)
+		return
+	# Render a bounded wireframe: sample up to 200 faces as line segments.
+	var vertices_data: Variant = ai_mesh.get("vertices", [])
+	var faces_data: Variant = ai_mesh.get("faces", [])
+	if typeof(vertices_data) == TYPE_ARRAY and typeof(faces_data) == TYPE_ARRAY:
+		var line_vertices: Array = []
+		var sampled := 0
+		for face_value in faces_data:
+			if sampled >= 200:
+				break
+			if typeof(face_value) != TYPE_DICTIONARY:
+				continue
+			var face: Dictionary = face_value
+			var indices: Variant = face.get("vertex_indices", [])
+			if typeof(indices) != TYPE_ARRAY or indices.size() < 3:
+				continue
+			for i in range(indices.size()):
+				var idx_a := int(indices[i])
+				var idx_b := int(indices[(i + 1) % indices.size()])
+				if idx_a < 0 or idx_a >= vertices_data.size() or idx_b < 0 or idx_b >= vertices_data.size():
+					continue
+				var va: Dictionary = vertices_data[idx_a] if typeof(vertices_data[idx_a]) == TYPE_DICTIONARY else {}
+				var vb: Dictionary = vertices_data[idx_b] if typeof(vertices_data[idx_b]) == TYPE_DICTIONARY else {}
+				var p_a := Vector3(
+					float(va.get("x", 0.0)) * NATIVE_SCALE,
+					float(va.get("z", 0.0)) * NATIVE_SCALE,
+					float(va.get("y", 0.0)) * NATIVE_SCALE)
+				var p_b := Vector3(
+					float(vb.get("x", 0.0)) * NATIVE_SCALE,
+					float(vb.get("z", 0.0)) * NATIVE_SCALE,
+					float(vb.get("y", 0.0)) * NATIVE_SCALE)
+				line_vertices.append(p_a)
+				line_vertices.append(p_b)
+				sampled += 1
+		if line_vertices.size() >= 2:
+			var arrays := []
+			arrays.resize(Mesh.ARRAY_MAX)
+			arrays[Mesh.ARRAY_VERTEX] = line_vertices
+			var wireframe_mesh := ArrayMesh.new()
+			wireframe_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, arrays)
+			var wireframe_instance := MeshInstance3D.new()
+			wireframe_instance.mesh = wireframe_mesh
+			wireframe_instance.material_override = _unshaded_material(Color(0.3, 0.6, 1.0, 0.25))
+			ai_mesh_root.add_child(wireframe_instance)
+			return
+	# Fallback: show summary text if geometry arrays are not available.
+	var label := Label3D.new()
+	label.text = _t("AI mesh: %d 顶点, %d 边, %d 面 (advisory)", "AI mesh: %d verts, %d edges, %d faces (advisory)") % [ai_verts, int(ai_mesh.get("edges", 0)), ai_faces]
+	label.font_size = 18
+	label.pixel_size = 0.015
+	label.modulate = Color(0.3, 0.6, 1.0, 0.5)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.position = overview_center + Vector3(0.0, 3.0, 0.0)
+	ai_mesh_root.add_child(label)
+
 
 func _update_highlight() -> void:
 	for object_id in object_nodes.keys():
@@ -4008,7 +4123,11 @@ func _apply_layer_visibility() -> void:
 		node.visible = visible
 	if entry_points_root != null:
 		entry_points_root.visible = bool(layer_state.get("entry_points", true))
-	# AI mesh is advisory summary-only (no geometry in the committed state); surface it honestly.
+	if passages_root != null:
+		passages_root.visible = bool(layer_state.get("entries", true))
+	# AI mesh is advisory geometry overlay; toggle the wireframe root.
+	if ai_mesh_root != null:
+		ai_mesh_root.visible = bool(layer_state.get("ai_mesh", true)) and ai_mesh_root.get_child_count() > 0
 	ai_mesh_available = not ai_mesh_summary.is_empty()
 	ai_mesh_diagnostic = "" if ai_mesh_available else "AI mesh summary is not present in this snapshot."
 
