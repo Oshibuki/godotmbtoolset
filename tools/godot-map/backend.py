@@ -688,8 +688,10 @@ def command_prepare(options, project, source):
                 before = {name: digest_file(parent / name) for name in names}
                 for name in names:
                     shutil.copy2(parent / name, staging / name)
-                if any(digest_file(parent / name) != before[name] or digest_file(staging / name) != before[name]
-                       for name in names):
+                current = session.call_tool("read")
+                if (current["revision"] != state["revision"] or current["content_hash"] != state["content_hash"]
+                        or any(digest_file(parent / name) != before[name] or digest_file(staging / name) != before[name]
+                               for name in names)):
                     raise BackendError("inconsistent_read", "The parent changed during the fork; retry when editing is idle.")
             write_local_json(staging / "launch.json", {
                 "schema_version": 1, "source_path": str(source),

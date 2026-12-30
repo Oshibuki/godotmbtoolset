@@ -1866,6 +1866,11 @@ func _switch_prototype(new_snapshot: Dictionary, path: String) -> void:
 	selected_object = {}
 	_ai_plan = {}
 	_ai_history.clear()
+	last_export = {}
+	_staged_runs = []
+	_layout_plan_entries = []
+	if layout_plan_list != null:
+		layout_plan_list.clear()
 	if ai_objects_list != null:
 		ai_objects_list.clear()
 	if ai_history_list != null:
@@ -1884,6 +1889,8 @@ func _switch_prototype(new_snapshot: Dictionary, path: String) -> void:
 		question_next_button.disabled = true
 		question_detail.text = _t("已切换原型。手动刷新读取此原型的问题。", "Prototype changed. Refresh manually to read this prototype's questions.")
 	_apply_snapshot(new_snapshot, true)
+	var prototype: Dictionary = new_snapshot.get("prototype", {})
+	import_source_input.text = str(prototype.get("source_path", path.path_join("source.sco")))
 
 
 func _build_help_section(parent: VBoxContainer) -> void:
@@ -3024,6 +3031,7 @@ func _refresh_project_info() -> void:
 		var prototype: Dictionary = snapshot.get("prototype", {})
 		var brief := str(prototype.get("brief", ""))
 		prototype_info.text = _t("当前原型：%s\n目标：%s", "Current prototype: %s\nBrief: %s") % [project_path, brief if brief != "" else _t("尚未记录目标", "No brief recorded")]
+		prototype_info.text += _t("\n交给 agent：%s\n连接配置：%s", "\nAgent brief: %s\nConnection config: %s") % [project_path.path_join("AGENT_BRIEF.md"), project_path.path_join("agent.mcp.json")]
 		var parent := str(prototype.get("parent_project", ""))
 		if parent != "":
 			prototype_info.text += _t("\n分支来源：%s", "\nBranched from: %s") % parent

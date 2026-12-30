@@ -598,7 +598,7 @@ func _run() -> void:
 	if not checks["prototype_fork_preserves_map"] or not checks["prototype_new_brief_visible"] or not checks["prototype_questions_isolated"]:
 		_fail("prototype fork lost map/brief or inherited old questions: " + main.import_status.text)
 		return
-	var parent_index := main.recent_list.add_item("Parent prototype")
+	var parent_index: int = main.recent_list.add_item("Parent prototype")
 	main.recent_list.set_item_metadata(parent_index, parent_project)
 	main._on_recent_selected(parent_index)
 	checks["prototype_continue_preserves_parent"] = main.project_path == parent_project and main.revision == parent_revision and main.content_hash == parent_hash

@@ -5,6 +5,24 @@
 An AI-agent MCP toolset for editing Mount & Blade: Warband scene maps in
 Godot. Multiplayer Battle is the first end-to-end target.
 
+## 用它做自己的地图原型
+
+新用户先读[快速上手与原型迭代](docs/getting-started.md)。本项目目前编辑
+Warband 模组地图，Godot 提供界面；普通 Godot 游戏项目尚不支持。
+
+```bash
+# 创建自己的持久原型
+bash tools/godot-map/run.sh --project "$PWD/maps/arena-v1" --source "/path/to/SceneObj/scn_arena.sco" --brief "先试中央开阔交战区"
+# 继续同一个原型
+bash tools/godot-map/run.sh --project "$PWD/maps/arena-v1"
+# 保留已提交几何，换一个方向，旧原型不变
+bash tools/godot-map/run.sh --project "$PWD/maps/arena-v2" --fork-from "$PWD/maps/arena-v1" --brief "推翻中央布局，试两条侧翼路线"
+```
+
+若要完全从源地图重来，为新目录使用 `--source`。每个原型生成自己的
+`AGENT_BRIEF.md` 与 `agent.mcp.json`，把新任务书交给 agent 后再开始编辑。
+关闭场景写连接后才能分叉；已有目标目录不会被覆盖。
+
 ## Project status
 
 The headless workflow edits and exports a Native Battle scene. A staged

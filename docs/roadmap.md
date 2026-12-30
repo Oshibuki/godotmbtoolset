@@ -30,6 +30,12 @@ approve edits. The agent host schedules resumption. Automated MCP concurrency,
 GUI response, and unchanged scene revision/hash checks pass; this adds no G-gate
 or M1 human acceptance credit.
 
+New users can [create, continue, or fork a map prototype](getting-started.md).
+A fork preserves committed geometry and history, uses a new brief, and excludes
+the parent question inbox and exports. The launcher generates project-specific
+agent configuration and a task brief. Real create/fork/reopen and Godot workspace
+checks pass; agent scheduling and requested human approval stay in the host.
+
 ## Production milestones
 
 Decision recorded on ticket [#88](https://github.com/Oshibuki/godotmbtoolset/issues/88)
