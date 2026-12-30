@@ -120,8 +120,9 @@ current G1 evidence to that milestone at G4.
   mounted the verified staged bytes read-only before launch and recorded the
   expected Battle map-start line and a post-load view. The AI mesh stayed
   stale. The MCP export report itself leaves G2 through G5 NOT VERIFIED;
-  separate live records establish G2 and, for one staged export, G3, while
-  G4 and G5 remain unverified.
+  separate live records establish G2 and, for one staged export, G3. G4 human
+  playtesting passed on staged export run `f0bc6094`; G5 release checks remain
+  open.
 - The [headless C# map core](design/map-core.md) imports a scene, previews
   and commits prop moves, resumes saved edits, and persists LIFO undo.
   The [Native sample replay](evidence/map-core.json) restored the original
@@ -136,9 +137,10 @@ current G1 evidence to that milestone at G4.
   Warband executable and dedicated-server binaries. An isolated no-steam WSE2
   probe reached `Starting map multi_scene_1 in mode multiplayer_bt` and bound
   UDP 7240 under wined3d software rendering. This probe used a stock map
-  and satisfies no acceptance gate. Native client, dedicated server, and
-  G4/G5 evidence are still open; G3 is separately recorded for one staged
-  no-steam WSE2 export with both-team observer review.
+  and satisfies no acceptance gate. G4 human playtesting passed on staged
+  export run `f0bc6094`; G5 release checks and Steam-DLL evidence remain open.
+  G3 is separately recorded for one staged no-steam WSE2 export with both-team
+  observer review.
 - The [standard Wine replay](evidence/wine-acceptance-replay.json) passed
   offline checks on synthetic captures for all four profiles. A real
   positive record in the standard format remains pending. The stock WSE2

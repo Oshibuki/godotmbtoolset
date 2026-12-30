@@ -67,7 +67,7 @@ semantics from `oh-my-scene` v0.1.4 as independently implemented C# modules;
 [ADR 0006](adr/0006-keep-csharp-map-core.md) keeps the C# core and gates any
 native compute on measured P2 hotspots. This track builds offline capability
 and grants **no G1–G5 credit**. It does not replace the live Warband run and
-can advance while G4 live playtesting remains pending.
+can advance while G5 release playtesting remains pending.
 
 | Phase | Scope | Completion predicate | Gate impact |
 | --- | --- | --- | --- |

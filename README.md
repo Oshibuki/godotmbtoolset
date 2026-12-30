@@ -11,9 +11,10 @@ The headless workflow edits and exports a Native Battle scene. A staged
 revision 1 export passed G1 and then loaded in an isolated no-steam WSE2
 client for [G2](docs/design/staged-battle-load.md#live-g2-result).
 G3 is verified for one staged no-steam WSE2 Battle export by separate human observer review
-([G3 evidence](docs/evidence/g3-battle-and-both-teams.json)); G4 and G5 remain
-unverified. See the [roadmap](docs/roadmap.md) for the work needed to reach the
-first playable milestone at G4.
+([G3 evidence](docs/evidence/g3-battle-and-both-teams.json)); G4 human playtesting
+passed on staged export run `f0bc6094` ([G4 evidence](docs/evidence/g4-human-playtesting.json));
+G5 release checks remain open. See the [roadmap](docs/roadmap.md) for the work
+needed to reach the release milestone at G5.
 A [Godot map GUI prototype](docs/design/godot-map-gui.md) now projects the
 actual Native scene objects, SCO terrain heightfield and resolved real BRF
 meshes with their DDS diffuse textures, and commits, undoes and exports edits
@@ -104,8 +105,10 @@ The edit marked the AI mesh stale. The MCP export report leaves G2 through G5
 NOT VERIFIED; the separate live G2 result is recorded under
 [staged Battle load](docs/design/staged-battle-load.md#live-g2-result). A
 separate staged-export live run with an observer-reviewed both-team spawn
-record established [G3](docs/evidence/g3-battle-and-both-teams.json); G4 and
-G5 remain unverified.
+record established [G3](docs/evidence/g3-battle-and-both-teams.json); G4 human
+playtesting passed on staged export run `f0bc6094`
+([G4 evidence](docs/evidence/g4-human-playtesting.json)); G5 release checks
+remain open.
 
 ## Open the map in the Godot GUI prototype
 
