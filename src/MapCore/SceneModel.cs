@@ -18,6 +18,8 @@ internal sealed class SceneModel
     private readonly string initialTerrainFingerprint;
     private readonly string initialAiMeshFingerprint;
     private readonly string initialObjectDigest;
+    private readonly (ObjectKind Kind, uint NativeId)[] initialSlots;
+    private readonly Dictionary<Guid, (uint Garbage, byte[] NameBytes)> originalRecords;
 
     internal SceneSnapshot Initial { get; }
     internal SceneGeometry Geometry => GeometryFor(Initial);
@@ -31,11 +33,13 @@ internal sealed class SceneModel
             throw new InvalidDataException("SCO round trip or identity map mismatch.");
 
         var objects = ImmutableArray.CreateBuilder<SceneObject>(ids.Length);
+        originalRecords = new Dictionary<Guid, (uint, byte[])>(ids.Length);
         for (var i = 0; i < ids.Length; i++)
         {
             if (ids[i] == Guid.Empty || !slots.TryAdd(ids[i], i))
                 throw new InvalidDataException("Missing or duplicate object identity.");
             var obj = file.MissionObjects[i];
+            originalRecords[ids[i]] = (obj.Garbage, [.. obj.NameBytes]);
             var position = NativePosition.From(obj.Position);
             position.Validate();
             objects.Add(new SceneObject(ids[i], (ObjectKind)obj.Type, obj.Id, obj.Name, obj.EntryNo,
@@ -57,6 +61,7 @@ internal sealed class SceneModel
 
         fixedContentHash = HashFixedContent(file);
         var initial = objects.MoveToImmutable();
+        initialSlots = [.. initial.Select(o => (o.Kind, o.NativeId))];
         initialObjectDigest = ObjectDigest(initial);
         Initial = new SceneSnapshot(0, Hash(initial), file.Version, initial,
             terrain is null ? null : new(terrain.Width, terrain.Height, terrain.Layers.Count),
@@ -514,6 +519,8 @@ internal sealed class SceneModel
     {
         if (!state.Validation.CanExport)
             throw new ExportBlockedException();
+        if (HasStructuralChange(state.Objects))
+            return SerializeStructural(state);
 
         var file = BuildStateFile(state);
         var bytes = ScoFormat.Serialize(file);
@@ -522,6 +529,17 @@ internal sealed class SceneModel
         if (!HashFixedContent(encoded).AsSpan().SequenceEqual(expected))
             throw new ExportBlockedException();
         return bytes;
+    }
+
+    private bool HasStructuralChange(ImmutableArray<SceneObject> objects)
+    {
+        if (objects.Length != initialSlots.Length) return true;
+        for (var i = 0; i < objects.Length; i++)
+        {
+            if (objects[i].Kind != initialSlots[i].Kind || objects[i].NativeId != initialSlots[i].NativeId)
+                return true;
+        }
+        return false;
     }
 
     private ScoFile BuildStateFile(SceneSnapshot state)
@@ -552,34 +570,76 @@ internal sealed class SceneModel
     {
         if (!state.Validation.CanExport)
             throw new ExportBlockedException();
+        return SerializeStructural(state);
+    }
 
+    private ScoFile BuildObjectsFile(SceneSnapshot state)
+    {
         var original = ScoFormat.Parse(source);
-        var file = new ScoFile
+        return new ScoFile
         {
             Magic = original.Magic,
             Version = original.Version,
-            MissionObjects = state.Objects.Select(obj => new MissionObject
+            MissionObjects = state.Objects.Select(obj =>
             {
-                Type = (uint)obj.Kind,
-                Id = obj.NativeId,
-                Garbage = 0,
-                RotationMatrix = obj.Rotation.Select(x => (float)x).ToArray(),
-                Position = [(float)obj.Position.X, (float)obj.Position.Y, (float)obj.Position.Z],
-                NameBytes = Encoding.UTF8.GetBytes(obj.Name),
-                EntryNo = obj.EntryNo,
-                MenuEntryNo = obj.MenuEntryNo,
-                Scale = obj.Scale.Select(x => (float)x).ToArray(),
+                var record = originalRecords.TryGetValue(obj.Id, out var kept) ? kept : (0u, new byte[0]);
+                return new MissionObject
+                {
+                    Type = (uint)obj.Kind,
+                    Id = obj.NativeId,
+                    Garbage = record.Item1,
+                    RotationMatrix = obj.Rotation.Select(x => (float)x).ToArray(),
+                    Position = [(float)obj.Position.X, (float)obj.Position.Y, (float)obj.Position.Z],
+                    NameBytes = record.Item2.Length > 0 ? [.. record.Item2] : Encoding.UTF8.GetBytes(obj.Name),
+                    EntryNo = obj.EntryNo,
+                    MenuEntryNo = obj.MenuEntryNo,
+                    Scale = obj.Scale.Select(x => (float)x).ToArray(),
+                };
             }).ToList(),
             AiMesh = state.AiMeshOverride ?? original.AiMesh,
             Terrain = state.TerrainOverride ?? original.Terrain,
             Layout = original.Layout,
         };
+    }
 
+    private byte[] SerializeStructural(SceneSnapshot state)
+    {
+        var file = BuildObjectsFile(state);
         var bytes = ScoFormat.Serialize(file);
-        // Structural add/remove legitimately changes the object list; the fixed-
-        // content hash guard does not apply. AI mesh and terrain sections use the
-        // state override when present and are otherwise written verbatim.
+        var encoded = ScoFormat.Parse(bytes);
+        if (!ScoFormat.Serialize(encoded).AsSpan().SequenceEqual(bytes)
+            || encoded.Version != state.ScoVersion
+            || encoded.MissionObjects.Count != state.Objects.Length
+            || !StructuralSectionsMatch(encoded, state))
+            throw new ExportBlockedException();
+        for (var i = 0; i < state.Objects.Length; i++)
+        {
+            var obj = state.Objects[i];
+            var record = encoded.MissionObjects[i];
+            var expectedName = originalRecords.TryGetValue(obj.Id, out var kept) && kept.NameBytes.Length > 0
+                ? kept.NameBytes : Encoding.UTF8.GetBytes(obj.Name);
+            var position = new[] { (float)obj.Position.X, (float)obj.Position.Y, (float)obj.Position.Z };
+            var rotation = obj.Rotation.Select(x => (float)x).ToArray();
+            var scale = obj.Scale.Select(x => (float)x).ToArray();
+            if (record.Type != (uint)obj.Kind || record.Id != obj.NativeId
+                || record.EntryNo != obj.EntryNo || record.MenuEntryNo != obj.MenuEntryNo
+                || !record.NameBytes.AsSpan().SequenceEqual(expectedName)
+                || !record.RotationMatrix.AsSpan().SequenceEqual(rotation)
+                || !record.Position.AsSpan().SequenceEqual(position)
+                || (encoded.Version > 2 && !record.Scale.AsSpan().SequenceEqual(scale)))
+                throw new ExportBlockedException();
+        }
         return bytes;
+    }
+
+    private bool StructuralSectionsMatch(ScoFile encoded, SceneSnapshot state)
+    {
+        var terrain = state.TerrainOverride ?? originalTerrain;
+        var mesh = state.AiMeshOverride ?? originalAiMesh;
+        return SectionFingerprint(SectionBytes(encoded.Terrain, null))
+                == SectionFingerprint(SectionBytes(terrain, null))
+            && SectionFingerprint(SectionBytes(null, encoded.AiMesh))
+                == SectionFingerprint(SectionBytes(null, mesh));
     }
 
     // Only prop positions can change. Keep even the other object positions in the digest.

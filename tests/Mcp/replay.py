@@ -1622,7 +1622,7 @@ def main():
         resumed = server.call("resume", expected_revision=7, savepoint_id=point["savepoint_id"])
         assert resumed["savepoint_id"] == point["savepoint_id"] and resumed["object_count"] == 624
 
-    # Duplicate and delete through the real MCP seam.
+    # Duplicate and delete through the real MCP seam, with structural export validation.
     with Client(PROJECT) as server:
         server.initialize()
         prop = server.call("read_objects", kind="Prop", limit=1)["objects"][0]
@@ -1631,6 +1631,29 @@ def main():
                           object_id=prop["id"], position=prop["position"])
         assert dup["object_count"] == before_count + 1 and dup["object_id"] != prop["id"]
         assert len(server.call("read_objects", object_ids=[dup["object_id"]], expected_revision=8)["objects"]) == 1
+        add_report = server.write("export", 8)
+        assert add_report["revision"] == 8 and add_report["object_count"] == before_count + 1
+        assert add_report["content_hash"] == dup["content_hash"] and add_report["gates"] == GATES
+        assert add_report["validation"] == dup["validation"]
+        assert server.verify(add_report) == add_report
+        deleted = server.call("delete", session_id=server.owner, expected_revision=8,
+                              object_id=dup["object_id"])
+        assert deleted["revision"] == 9 and deleted["content_hash"] != dup["content_hash"]
+        assert server.call("read")["object_count"] == before_count
+        assert server.call("read_objects", object_ids=[dup["object_id"]], expected_revision=9)["objects"] == []
+        delete_report = server.write("export", 9)
+        assert delete_report["revision"] == 9 and delete_report["object_count"] == before_count
+        assert delete_report["content_hash"] == deleted["content_hash"] and delete_report["gates"] == GATES
+        assert delete_report["validation"] == deleted["validation"]
+        assert server.verify(delete_report) == delete_report
+        structural_export = {
+            "afterAdd": {"revision": add_report["revision"], "object_count": add_report["object_count"],
+                         "validation": add_report["validation"], "gates": add_report["gates"],
+                         "verified": True},
+            "afterDelete": {"revision": delete_report["revision"], "object_count": delete_report["object_count"],
+                            "validation": delete_report["validation"], "gates": delete_report["gates"],
+                            "verified": True},
+        }
 
     with Client(PROJECT) as server:
         server.initialize()
@@ -1668,6 +1691,7 @@ def main():
         },
         "resourceRead": RESOURCE_EVIDENCE,
         "searchRead": SEARCH_EVIDENCE,
+        "structuralExport": structural_export,
         "verified": [
 "stdio handshake and tool allowlist", "side-effect-free reads and previews",
             "session-free read seam, scene inspection and resource catalog",
@@ -1682,7 +1706,8 @@ def main():
             "exclusive process owner", "session and preview ownership", "stale revision rejection",
             "interrupted journal publication", "persistent LIFO undo", "unknown-byte export block",
             "fresh staging and failed write cleanup", "disk parse, structure, hash and manifest failures",
-            "same content at wrong revision or project", "non-Native gate exclusion"
+            "same content at wrong revision or project", "non-Native gate exclusion",
+            "object duplicate and delete with structural staging export and validation"
         ],
     }, indent=2))
 
