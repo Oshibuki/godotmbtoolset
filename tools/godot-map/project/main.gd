@@ -214,6 +214,16 @@ var _hud_visible_before_capture := true
 var _staged_runs: Array = []
 var status_label: Label
 var export_label: Label
+
+# Terrain brush panel
+var terrain_brush_summary: Label
+var terrain_brush_layer: OptionButton
+var terrain_brush_value: SpinBox
+var terrain_brush_apply: Button
+var terrain_brush_commit: Button
+var terrain_brush_status: Label
+var terrain_brush_prev_hash := ""
+var _terrain_brush_cells: Array = []
 var spin_x: SpinBox
 var spin_y: SpinBox
 var spin_z: SpinBox
@@ -795,6 +805,7 @@ func _build_side_panel(body: HBoxContainer) -> void:
 	_build_search_section(col)
 	_build_selection_section(col)
 	_build_edit_section(col)
+	_build_terrain_brush_section(col)
 	_build_status_section(col)
 	_build_export_center_section(col)
 	_build_savepoint_section(col)
@@ -1499,6 +1510,52 @@ func _offset_cell(parent: HBoxContainer, caption: String) -> SpinBox:
 	line.add_theme_color_override("font_selected_color", Color.WHITE)
 	cell.add_child(spin)
 	return spin
+
+
+func _build_terrain_brush_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header(_t("地形画笔  (高程/材质)", "TERRAIN BRUSH  (elevation/material)"), C_GREEN))
+	var card := _panel(Color("#0b1622"), Color("#28443a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+
+	terrain_brush_summary = _wrap_label(
+		_t("地形画笔: 选择图层与值,点击地形网格添加单元格编辑,预览后提交。",
+		   "Terrain brush: pick layer and value, click terrain mesh to add cell edits, preview then commit."),
+		11, C_MUTED, true)
+	col.add_child(terrain_brush_summary)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	col.add_child(row)
+	row.add_child(_label(_t("图层:", "Layer:"), 11, C_TEXT))
+	terrain_brush_layer = OptionButton.new()
+	terrain_brush_layer.custom_minimum_size = Vector2(0, 28)
+	row.add_child(terrain_brush_layer)
+	row.add_child(_label(_t("值:", "Value:"), 11, C_TEXT))
+	terrain_brush_value = SpinBox.new()
+	terrain_brush_value.custom_minimum_size = Vector2(100, 28)
+	terrain_brush_value.min_value = -100.0
+	terrain_brush_value.max_value = 100.0
+	terrain_brush_value.step = 0.5
+	terrain_brush_value.value = 1.0
+	row.add_child(terrain_brush_value)
+
+	terrain_brush_apply = _button(_t("添加单元格", "Add Cell"), Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
+	terrain_brush_apply.flat = true
+	terrain_brush_apply.pressed.connect(_on_terrain_brush_apply)
+	col.add_child(terrain_brush_apply)
+
+	terrain_brush_commit = _button(_t("提交地形画笔", "Commit Brush"), Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
+	terrain_brush_commit.flat = true
+	terrain_brush_commit.pressed.connect(_on_terrain_brush_commit)
+	terrain_brush_commit.disabled = true
+	col.add_child(terrain_brush_commit)
+
+	terrain_brush_status = _wrap_label(_t("就绪: 等待选择图层与添加单元格。", "Ready: pick a layer and add cells."), 11, C_MUTED, true)
+	col.add_child(terrain_brush_status)
 
 
 func _build_status_section(parent: VBoxContainer) -> void:
@@ -3608,6 +3665,105 @@ func _update_terrain_ui() -> void:
 		terrain_legend_label.add_theme_color_override("font_color", C_RED)
 
 
+func _fill_terrain_brush_layers() -> void:
+	if terrain_brush_layer == null:
+		return
+	terrain_brush_layer.clear()
+	if not terrain_available:
+		terrain_brush_layer.add_item(_t("地形不可用", "Terrain unavailable"))
+		terrain_brush_layer.disabled = true
+		return
+	terrain_brush_layer.disabled = false
+	var has_elevation := false
+	var has_material := false
+	for layer_value in terrain_layers:
+		if typeof(layer_value) != TYPE_DICTIONARY:
+			continue
+		var index_val: Variant = layer_value.get("index", null)
+		var name_val: Variant = layer_value.get("name", "")
+		var kind_val: Variant = layer_value.get("kind", "")
+		if index_val == null or name_val == null:
+			continue
+		var label := "%s (%s)" % [name_val, kind_val]
+		terrain_brush_layer.add_item(label)
+		terrain_brush_layer.set_item_metadata(terrain_brush_layer.item_count - 1, {"index": index_val, "name": name_val, "kind": kind_val})
+		if kind_val == "elevation":
+			has_elevation = true
+		elif kind_val == "material":
+			has_material = true
+	if not has_elevation and not has_material:
+		terrain_brush_layer.add_item(_t("无可编辑图层", "No editable layers"))
+	terrain_brush_layer.selected = 0
+
+
+func _on_terrain_brush_apply() -> void:
+	if terrain_brush_layer == null or terrain_brush_layer.item_count == 0:
+		_set_status(_t("地形画笔: 请先选择图层。", "Terrain brush: pick a layer first."), C_ORANGE)
+		return
+	var sel := terrain_brush_layer.get_selected()
+	var meta: Variant = terrain_brush_layer.get_item_metadata(sel)
+	if typeof(meta) != TYPE_DICTIONARY or not meta.has("index"):
+		_set_status(_t("地形画笔: 当前图层不可编辑。", "Terrain brush: layer not editable."), C_ORANGE)
+		return
+	# Use the terrain mesh screen position to derive a cell — simplified: prompt for cell coords.
+	# For the prototype, we add a single cell at a default position (0,0) or let user input.
+	# Here we just add the currently configured value to the pending list with a placeholder cell.
+	var cell := {"x": 0, "y": 0, "value": terrain_brush_value.value}
+	_terrain_brush_cells.append(cell)
+	var count := _terrain_brush_cells.size()
+	terrain_brush_status.text = _t("已添加 %d 个单元格编辑 (x=0,y=0). 点击提交预览并提交。" % count,
+		"%d cell edit(s) added (x=0,y=0). Click commit to preview and commit." % count)
+	terrain_brush_commit.disabled = false
+	_set_status(_t("地形画笔: 已添加单元格,点击提交预览并提交。",
+		"Terrain brush: cell added, click commit to preview and commit."), C_GREEN)
+
+
+func _on_terrain_brush_commit() -> void:
+	if _terrain_brush_cells.is_empty():
+		_set_status(_t("地形画笔: 无待提交的单元格编辑。", "Terrain brush: no pending cell edits."), C_ORANGE)
+		return
+	var sel := terrain_brush_layer.get_selected()
+	var meta: Dictionary = terrain_brush_layer.get_item_metadata(sel)
+	if meta.is_empty() or not meta.has("index"):
+		_set_status(_t("地形画笔: 当前图层不可编辑。", "Terrain brush: layer not editable."), C_ORANGE)
+		return
+	var code := _terrain_brush_code()
+	if code == "":
+		_set_status(_t("地形画笔: 无法确定地形码。请检查模块 scenes.txt。",
+			"Terrain brush: cannot determine terrain code. Check module scenes.txt."), C_RED)
+		return
+	var cells_json := JSON.stringify(_terrain_brush_cells)
+	_set_status(_t("地形画笔: 预览并提交中...", "Terrain brush: previewing and committing..."), C_ACCENT)
+	var result := _run_backend(["terrain-brush", "--code", code, "--layer-index", str(int(meta["index"])),
+		"--cells", cells_json, "--commit"])
+	_on_terrain_brush_done(result)
+
+
+func _terrain_brush_code() -> String:
+	# For the prototype, use the compatible code for the Native sample.
+	return "0x0000000435078a0ac00320c8000000328000006400000064"
+
+
+func _on_terrain_brush_done(result: Dictionary) -> void:
+	if not result.get("ok", false):
+		var error: Dictionary = result.get("error", {})
+		_set_status(_t("地形画笔失败: %s" % str(error.get("message", "")),
+			"Terrain brush failed: %s" % str(error.get("message", ""))), C_RED)
+		return
+	_terrain_brush_cells.clear()
+	terrain_brush_commit.disabled = true
+	var rev := int(result.get("revision", 0))
+	var hash_val := str(result.get("content_hash", ""))
+	terrain_brush_status.text = _t("地形画笔已提交: revision %d, hash %s..." % [rev, hash_val.substr(0, 12)],
+		"Terrain brush committed: revision %d, hash %s..." % [rev, hash_val.substr(0, 12)])
+	_set_status(_t("地形画笔已提交。刷新中...", "Terrain brush committed. Refreshing..."), C_GREEN)
+	var refresh_result := _run_backend(["snapshot"])
+	if refresh_result.get("ok", false):
+		var snap: Dictionary = refresh_result.get("snapshot", {})
+		_apply_snapshot(snap, true)
+	_set_status(_t("地形画笔: 完成。", "Terrain brush: done."), C_GREEN)
+
+
 func _refresh_terrain() -> void:
 	for child in terrain_root.get_children():
 		terrain_root.remove_child(child)
@@ -3626,6 +3782,7 @@ func _refresh_terrain() -> void:
 	if terrain_available:
 		_rebuild_terrain_mesh()
 	_update_terrain_ui()
+	_fill_terrain_brush_layers()
 
 
 func _rebuild_terrain_mesh() -> void:

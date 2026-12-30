@@ -816,6 +816,55 @@ def command_redo(options, project, source):
         }
 
 
+def command_terrain_brush(options, project, source):
+    """Preview or commit a terrain elevation/material brush edit through MCP."""
+    import json as _json
+    try:
+        cells_data = _json.loads(options.cells)
+        if not isinstance(cells_data, list) or not cells_data:
+            raise BackendError("invalid_cells", "Cells must be a non-empty JSON array.")
+        cells = []
+        for item in cells_data:
+            if not isinstance(item, dict):
+                raise BackendError("invalid_cells", "Each cell must be an object with x, y, value.")
+            if not all(k in item for k in ("x", "y", "value")):
+                raise BackendError("invalid_cells", "Each cell needs x, y, and value fields.")
+            cells.append({"x": int(item["x"]), "y": int(item["y"]), "value": float(item["value"])})
+    except (ValueError, TypeError) as error:
+        raise BackendError("invalid_cells", f"Invalid cells JSON: {error}")
+    with McpSession(options.mcp_dll, project, options.sdk, module_root=module_root_for(source)) as session:
+        session.initialize()
+        scene = session.call_tool("read")
+        owner = scene["session_id"]
+        revision = scene["revision"]
+        preview = session.call_tool("terrain_brush", {
+            "session_id": owner, "expected_revision": revision,
+            "code": options.code, "layer_index": options.layer_index, "cells": cells,
+        })
+        if not options.commit:
+            return {
+                "preview_id": preview["preview_id"],
+                "preview_revision": preview["revision"],
+                "preview_hash": preview["content_hash"],
+                "preview_validation": preview["validation"],
+                "layer_index": preview["layer_index"],
+                "cell_count": preview["cell_count"],
+                "flow": "preview-only; commit via terrain-brush --commit",
+            }
+        committed = session.call_tool("commit", {
+            "session_id": owner, "expected_revision": revision,
+            "preview_id": preview["preview_id"],
+        })
+        return {
+            "revision": committed["revision"],
+            "content_hash": committed["content_hash"],
+            "validation": committed["validation"],
+            "layer_index": preview["layer_index"],
+            "cell_count": preview["cell_count"],
+            "flow": "committed",
+        }
+
+
 def command_list_runs(options, project, source):
     """Read-only listing of this private project's published staged runs.
 
@@ -1241,6 +1290,11 @@ def build_parser():
     resume.add_argument("--savepoint-id", required=True, help="Savepoint UUID")
     commands.add_parser("undo", help="Undo the latest remaining commit through MCP")
     commands.add_parser("redo", help="Redo the latest undone commit through MCP")
+    tb = commands.add_parser("terrain-brush", help="Preview/commit a terrain elevation or material brush edit through MCP")
+    tb.add_argument("--code", required=True, help="Terrain code from scenes.txt (0x...)")
+    tb.add_argument("--layer-index", type=int, required=True, help="Terrain layer index (e.g. -7793 for ground_elevation)")
+    tb.add_argument("--cells", required=True, help="JSON array of {x,y,value} cell edits")
+    tb.add_argument("--commit", action="store_true", help="Commit the preview instead of leaving it pending")
     commands.add_parser("export", help="Export and validate the staged SCO through MCP")
     list_runs = commands.add_parser("list-runs", help="List this private project's published staged runs (read-only)")
     revalidate = commands.add_parser("revalidate-run", help="Revalidate an existing staged run through MCP")
@@ -1259,6 +1313,7 @@ def main():
         "preview-move": command_preview_move,
         "undo": command_undo,
         "redo": command_redo,
+        "terrain-brush": command_terrain_brush,
         "export": command_export,
         "list-runs": command_list_runs,
         "revalidate-run": command_revalidate_run,
