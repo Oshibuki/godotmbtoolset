@@ -1,9 +1,10 @@
 set_server_name GMBT_Local
 set_add_to_game_servers_list 0
-set_game_type battle
+set_mission multiplayer_bt
 set_map multi_scene_1
+set_factions fac_kingdom_1 fac_kingdom_2
 set_max_players 32 32
-set_num_bots_team_1 16
-set_num_bots_team_2 16
+set_bot_count 1 16
+set_bot_count 2 16
 set_port 7240
 start
