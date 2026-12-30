@@ -2,7 +2,7 @@
 # Run one Windows executable with only the Steam Native assets and a fresh prefix.
 set -euo pipefail
 src=$(cd "$(dirname "$0")" && pwd)
-game="$HOME/.steam/steam/steamapps/common/MountBlade Warband"
+game="$HOME/.local/share/Steam/steamapps/common/MountBlade Warband"
 cache="$HOME/.cache/godotmbtoolset/spike-451"
 wine=/opt/deepin-wine11-stable
 case ${1:-} in

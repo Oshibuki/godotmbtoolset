@@ -27,9 +27,13 @@ dll_names=(
 
 orig_suffix=".steam_orig"
 
-profiles=("${@:-native wse2}")
-if [[ "${1:-}" == "native" || "${1:-}" == "wse2" ]]; then
+if [[ $# -eq 0 ]]; then
+    profiles=("native" "wse2")
+elif [[ "${1:-}" == "native" || "${1:-}" == "wse2" ]]; then
     profiles=("$1")
+else
+    echo "Usage: bash tools/compatibility/g5_steam_capture.sh [native|wse2]" >&2
+    exit 2
 fi
 
 echo "=== G5 Steam DLL capture ==="
