@@ -503,5 +503,12 @@ func _run() -> void:
 		_fail("advisory/comparison/performance panels did not show data")
 		return
 
+	# Layout plan: generate from Entry objects (apply covered by duplicate smoke).
+	main._on_layout_plan_generate_pressed()
+	checks["layout_plan_generated"] = main.layout_plan_list.item_count > 0
+	if not checks["layout_plan_generated"]:
+		_fail("layout plan did not generate from Entry objects")
+		return
+
 	print("UI_SMOKE_PASS=" + JSON.stringify(checks))
 	quit(0)

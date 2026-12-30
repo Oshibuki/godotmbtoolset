@@ -261,6 +261,9 @@ var comparison_info: Label
 var performance_info: Label
 var compare_a_spin: SpinBox
 var compare_b_spin: SpinBox
+var layout_plan_info: Label
+var layout_plan_list: ItemList
+var _layout_plan_entries: Array = []
 var minimap_dirty := true
 
 
@@ -786,6 +789,7 @@ func _build_side_panel(body: HBoxContainer) -> void:
 	_build_test_launcher_section(col)
 	_build_advisory_section(col)
 	_build_comparison_section(col)
+	_build_layout_plan_section(col)
 	_build_performance_section(col)
 
 
@@ -2246,6 +2250,103 @@ func _on_compare_pressed() -> void:
 		text += "No structural changes between these revisions."
 	comparison_info.text = text
 	comparison_info.add_theme_color_override("font_color", C_ACCENT)
+
+
+func _build_layout_plan_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("LAYOUT PLAN  (spawns / routes / cover)", C_ACCENT))
+	var card := _panel(Color("#0b1622"), Color("#22364b"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	layout_plan_info = _wrap_label("Layout plan: generate spawn/routes/cover plan from Entry objects.", 11, C_MUTED, true)
+	col.add_child(layout_plan_info)
+	var plan_row := HBoxContainer.new()
+	plan_row.add_theme_constant_override("separation", 8)
+	col.add_child(plan_row)
+	var gen_btn := _button("生成计划  Generate", Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
+	gen_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gen_btn.pressed.connect(_on_layout_plan_generate_pressed)
+	plan_row.add_child(gen_btn)
+	var apply_btn := _button("应用计划  Apply", Color("#1f6b45"), Color("#288c59"), Color.WHITE, Color("#3aa870"))
+	apply_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	apply_btn.pressed.connect(_on_layout_plan_apply_pressed)
+	plan_row.add_child(apply_btn)
+	layout_plan_list = ItemList.new()
+	layout_plan_list.custom_minimum_size = Vector2(0, 100)
+	layout_plan_list.select_mode = ItemList.SELECT_SINGLE
+	col.add_child(layout_plan_list)
+
+
+func _on_layout_plan_generate_pressed() -> void:
+	layout_plan_list.clear()
+	var entries := []
+	for item in objects:
+		if str(item.get("kind", "")) == "Entry":
+			entries.append(item)
+	if entries.is_empty():
+		layout_plan_info.text = "Layout plan: no Entry objects to plan spawns/routes."
+		return
+	# Plan spawn points at each Entry; cover = duplicate nearest Prop near each Entry.
+	var count := 0
+	for entry_value in entries:
+		if typeof(entry_value) != TYPE_DICTIONARY:
+			continue
+		var entry: Dictionary = entry_value
+		var pos: Dictionary = entry.get("position", {})
+		var x := float(pos.get("x", 0.0))
+		var y := float(pos.get("y", 0.0))
+		var z := float(pos.get("z", 0.0))
+		layout_plan_list.add_item("spawn at Entry (%.1f, %.1f, %.1f) | cover: duplicate nearest Prop" % [x, y, z])
+		count += 1
+	_layout_plan_entries = entries
+	layout_plan_info.text = "Layout plan: %d spawn point(s) generated from Entry objects. Click Apply to duplicate Props as cover." % count
+	layout_plan_info.add_theme_color_override("font_color", C_ACCENT)
+
+
+func _on_layout_plan_apply_pressed() -> void:
+	if _layout_plan_entries.is_empty():
+		_set_status("Apply plan: generate a plan first.", C_ORANGE)
+		return
+	var committed := 0
+	for entry_value in _layout_plan_entries:
+		if typeof(entry_value) != TYPE_DICTIONARY:
+			continue
+		var entry: Dictionary = entry_value
+		var pos: Dictionary = entry.get("position", {})
+		var ex := float(pos.get("x", 0.0))
+		var ey := float(pos.get("y", 0.0))
+		var ez := float(pos.get("z", 0.0))
+		# Find nearest Prop to duplicate as cover.
+		var nearest_id := ""
+		var nearest_dist := 1e9
+		for item in objects:
+			if str(item.get("kind", "")) != "Prop":
+				continue
+			var base := _obj_base(item)
+			var dx := float(base.x) - ex
+			var dy := float(base.y) - ey
+			var dz := float(base.z) - ez
+			var dist := dx * dx + dy * dy + dz * dz
+			if dist < nearest_dist:
+				nearest_dist = dist
+				nearest_id = str(item.get("id", ""))
+		if nearest_id == "":
+			continue
+		var response := _run_backend([
+			"duplicate", "--object-id", nearest_id,
+			"--dx", "%.6f" % (ex - float(_obj_base(_find_object(nearest_id)).x)),
+			"--dy", "%.6f" % (ey - float(_obj_base(_find_object(nearest_id)).y)),
+			"--dz", "%.6f" % (ez - float(_obj_base(_find_object(nearest_id)).z)),
+		])
+		if response.get("ok", false) != true:
+			_set_status("Plan apply stopped: %s" % _friendly_error(response), C_RED)
+			return
+		_after_backend_response(response, "duplicate")
+		committed += 1
+	_refresh_selection_panel()
+	_set_status("Layout plan applied: %d cover Prop(s) placed near Entry spawn points | revision %d." % [committed, revision], C_GREEN)
 
 
 func _build_performance_section(parent: VBoxContainer) -> void:
