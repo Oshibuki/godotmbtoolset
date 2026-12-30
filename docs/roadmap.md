@@ -21,6 +21,33 @@ feeds canonical state and staged exports.
 | S1 read-only capability | Done. `inspect`, `catalog`, `decode_terrain`, `lookup_terrain_code`, `height_baseline`, `probe`, `route_check`, and `risk_report` replay over all 20 Native scenes with no exported byte change; preview-only and missing-source cases stay explicit. [Read-only replay evidence](evidence/sco-native-multiplayer-read-replay.json) |
 | S2 capability | Done. Placement resolver and bounded Edit request operations (#71), plus compatible-grid terrain elevation/material/leveling brushes (#72) inside MapCore transactions with expected revision, savepoints, durable journal, LIFO undo, preserved RLE structure, byte-identical unedited round trip, and export block for risky unknown-byte edits. |
 | S3 capability | Done at the offline advisory layer. Deterministic terrain-code height baseline with explicit confirmation (#74), transactional AI mesh vertex/edge/face editing with stale marking and unknown-byte export block (#75), and offline advisory route findings keyed to revision and stable object IDs (#76). Advisory results never enter canonical SCO state or claim G2-G5 credit. |
+| Production milestones | Defined in [Production milestones](#production-milestones): M1 Linux production editor loop and M2 Windows portable release. Both are **pending**; G1–G5 stay closed and are not reopened. |
+
+## Production milestones
+
+Decision recorded on ticket [#88](https://github.com/Oshibuki/godotmbtoolset/issues/88)
+「生产化阶段的完成谓词与下一里程碑」. Production milestones replace the vague
+"production phase" with falsifiable predicates. They are not new G gates:
+G1–G5 stay closed, and milestone status is derived only from committed
+evidence, never from UI state or logs.
+
+| Milestone | Falsifiable completion predicate | Evidence | State |
+| --- | --- | --- | --- |
+| M1 — Linux production editor loop | Production Godot Editor plugin (EditorPlugin dock: projection, inspector, export) loads under Godot 4.5.1 + .NET 8 and completes one real edit → preview → commit → staged export; native coordinate, rotation and unit mapping verified against a golden sample in-engine and captured as tests. | `tools/check.sh --fast/--native/--godot` pass; an M1 acceptance script produces replayable evidence JSON (extending `tools/godot-map/accept.py` or a new checker) with tamper rejection; a human checklist records plugin load, dock availability and the edit-export loop in a real Godot window; roadmap/todo/product-scope/README synced in the same delivery. | Pending (next milestone) |
+| M2 — Windows portable release | Portable Windows package starts on a real Windows host and completes the same edit-to-export loop. | Windows operator checklist and evidence record; automated portions replayed; unexecuted platform items explicitly recorded NOT VERIFIED. | Pending (after M1; #94 waits on #93) |
+
+Sequence and judgment:
+
+- **M1 is the next deliverable.** Coordinate/rotation mapping verification
+  (#92) starts in parallel with the production plugin shape decision (#93);
+  plugin implementation starts after #93 settles.
+- Document reconciliation (#89) and the issue #4 Wine closeout (#91) may run
+  in parallel at any time and do not block M1.
+- Windows packaging (#94) follows M1; design may start after #93, but not
+  implementation before M1.
+- The executing session produces automated evidence and replay verification;
+  the operator signs human checklist items. Milestone status changes only
+  through evidence records.
 
 ## Proposed sequence
 
@@ -31,6 +58,8 @@ feeds canonical state and staged exports.
 | 3. Collect G2 on the exported scene | Step 2 and an authorized isolated run | Tie the project, export run ID, scene revision, staged SCO hash and tested profile to runtime evidence showing that Warband loaded the intended scene. Verify that the installation and source module remain intact. | Done: G2 PASS ([#20](https://github.com/Oshibuki/godotmbtoolset/issues/20)) |
 | 4. Verify G3 and record G4 | G2 and authorized playtesting | Independent in-world observations of both teams established G3 for the staged no-steam export run. G4 human playtesting passed on staged export run `f0bc6094`: both-team spawns, routes, terrain and collision checks recorded with no blocking defects. [G3 evidence](evidence/g3-battle-and-both-teams.json) · [Both-team spawn issue](https://github.com/Oshibuki/godotmbtoolset/issues/9) · [Human checklist](design/human-acceptance-checklist.md) | G3 PASS; G4 PASS |
 | 5. Verify G5 | G4 evidence and release playtesting | G5 **PASS**: original Steam DLLs, standard Wine captures (native + wse2), human operator completed 3-minute multiplayer_bt Battle with no blocking defects. [G5 captures](evidence/g5-steam-captures.json) | G5 PASS |
+| 6. Production milestone M1 | Coordinate mapping verification ([#92](https://github.com/Oshibuki/godotmbtoolset/issues/92)), plugin shape decision ([#93](https://github.com/Oshibuki/godotmbtoolset/issues/93)) | Godot 4.5.1 + .NET 8 production EditorPlugin completes the real edit → preview → commit → staged export loop with engine-verified mapping and replayable evidence. See [Production milestones](#production-milestones). | Pending |
+| 7. Production milestone M2 | M1 and #93 | Portable Windows package completes the same loop on a real Windows host, with unexecuted platform items recorded NOT VERIFIED. See [Production milestones](#production-milestones). | Pending |
 
 The standard Wine launch offline contract is repaired; a real positive capture
 in the standard format remains open. Check the recorded inputs against

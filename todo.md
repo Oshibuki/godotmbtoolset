@@ -119,6 +119,19 @@ the next specification.
 - [ ] Update the design, README, evidence record, and handoff with measured Wine results.
 - [x] G5 release verification: original Steam DLLs, standard Wine captures (native + wse2), human operator completed 3-minute multiplayer_bt Battle on `scn_multi_scene_1` with both-team spawns, infantry/cavalry routes, terrain/collision, 32-slot bot fill and no blocking defects. [G5 captures](docs/evidence/g5-steam-captures.json)
 
+## Production milestones M1–M2 (ticket #88)
+
+Decision: [issue #88](https://github.com/Oshibuki/godotmbtoolset/issues/88), recorded in
+[roadmap](docs/roadmap.md#production-milestones). Production completion = M1 + M2;
+no new G gates, G1–G5 stay closed, status derives only from evidence.
+
+- [ ] Decide production Godot Editor plugin shape and boundary (#93).
+- [ ] Verify engine-level coordinate/rotation/unit mapping with a golden sample and tests (#92).
+- [ ] Build the production Godot Editor plugin (EditorPlugin dock: projection, inspector, export).
+- [ ] Run M1 acceptance: `check.sh --fast/--native/--godot`, replayable evidence JSON with tamper rejection, operator checklist for the real Godot window, docs synced in the same delivery.
+- [ ] Design Windows portable packaging (#94, after #93).
+- [ ] Run M2 acceptance on a real Windows host; record evidence and any NOT VERIFIED items.
+
 ## Isolated no-steam WSE2 probe
 
 - [x] Run the no-steam WSE2 client in an isolated bwrap/Xvfb/Proton 8.0 environment with a private prefix.
