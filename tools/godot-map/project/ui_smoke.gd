@@ -453,6 +453,15 @@ func _run() -> void:
 	if not checks["ai_commit_advanced"]:
 		_fail("AI approve did not commit through MCP")
 		return
+	# AI history records the approved operation.
+	checks["ai_history_recorded"] = main._ai_history.size() >= 1 and main._ai_history[-1].get("outcome", "") == "approved"
+	# AI edit plan loads offsets into input for regeneration.
+	main.ai_input.text = "move %s by dY=3" % first_prop_name
+	main._on_ai_generate_pressed()
+	main._on_ai_edit_pressed()
+	checks["ai_edit_loads_offsets"] = main.ai_input.text.contains("dY=")
+	# Stale revision check: plan basis revision should be recorded.
+	checks["ai_plan_has_basis_revision"] = not main._ai_plan.is_empty() and main._ai_plan.has("basis_revision")
 
 	# Evidence dashboard: reads G1-G5 status from docs/evidence (read-only).
 	checks["evidence_gates_listed"] = main.evidence_gates_list.item_count >= 1

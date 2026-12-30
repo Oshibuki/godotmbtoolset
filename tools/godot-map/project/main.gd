@@ -234,8 +234,10 @@ var batch_ghosts: Array = []
 var ai_input: LineEdit
 var ai_plan_text: Label
 var ai_objects_list: ItemList
+var ai_history_list: ItemList = null
 var ai_ghosts: Array = []
 var _ai_plan: Dictionary = {}
+var _ai_history: Array = []
 var evidence_gates_list: ItemList
 var evidence_summary: Label
 var test_launcher_status: Label
@@ -1804,6 +1806,10 @@ func _build_ai_section(parent: VBoxContainer) -> void:
 	var ai_actions := HBoxContainer.new()
 	ai_actions.add_theme_constant_override("separation", 8)
 	col.add_child(ai_actions)
+	var ai_edit := _button(_t("编辑计划  Edit Plan", "编辑计划  Edit Plan"), Color("#3a2a12"), Color("#5a4322"), C_TEXT, Color("#6d5326"))
+	ai_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ai_edit.pressed.connect(_on_ai_edit_pressed)
+	ai_actions.add_child(ai_edit)
 	var ai_approve := _button("批准  Approve", Color("#1f6b45"), Color("#288c59"), Color.WHITE, Color("#3aa870"))
 	ai_approve.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ai_approve.pressed.connect(_on_ai_approve_pressed)
@@ -1812,6 +1818,10 @@ func _build_ai_section(parent: VBoxContainer) -> void:
 	ai_reject.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ai_reject.pressed.connect(_on_ai_reject_pressed)
 	ai_actions.add_child(ai_reject)
+	ai_history_list = ItemList.new()
+	ai_history_list.custom_minimum_size = Vector2(0, 60)
+	ai_history_list.select_mode = ItemList.SELECT_SINGLE
+	col.add_child(ai_history_list)
 
 
 func _on_ai_generate_pressed() -> void:
@@ -1852,13 +1862,16 @@ func _show_ai_diff_ghosts(plan: Dictionary) -> void:
 	var objects_value: Variant = plan.get("objects", [])
 	if typeof(objects_value) != TYPE_ARRAY:
 		return
-	var dy := float(plan.get("params", {}).get("dy", 0.0)) if typeof(plan.get("params", {})) == TYPE_DICTIONARY else 0.0
 	for index in range(ai_ghosts.size()):
 		if index < objects_value.size():
 			var obj: Dictionary = objects_value[index]
 			var base := _obj_base(obj)
 			ai_ghosts[index].visible = true
-			ai_ghosts[index].position = Vector3(base.x, base.y, base.z + dy)
+			# Use full after-position from the plan (dx/dy/dz all applied).
+			ai_ghosts[index].position = Vector3(
+				float(obj.get("after_x", base.x / NATIVE_SCALE)) * NATIVE_SCALE,
+				float(obj.get("after_z", base.z / NATIVE_SCALE)) * NATIVE_SCALE,
+				float(obj.get("after_y", base.y / NATIVE_SCALE)) * NATIVE_SCALE)
 		else:
 			ai_ghosts[index].visible = false
 
@@ -1868,6 +1881,14 @@ func _on_ai_approve_pressed() -> void:
 		_set_status(_t("AI: 无可批准的计划。", "AI: no plan to approve."), C_ORANGE)
 		return
 	var plan: Dictionary = _ai_plan
+	# Stale revision check: if the plan's basis revision no longer matches
+	# the current revision, the plan is stale and must be regenerated.
+	var basis_rev := int(plan.get("basis_revision", -1))
+	if basis_rev >= 0 and basis_rev != revision:
+		ai_plan_text.text = _t("AI 计划已过期 (计划基于版本 %d,当前版本 %d)。\n请重新生成计划。", "AI plan is stale (plan based on revision %d, current revision %d).\nPlease regenerate the plan.") % [basis_rev, revision]
+		ai_plan_text.add_theme_color_override("font_color", C_RED)
+		_set_status(_t("AI 计划已过期,请重新生成。", "AI plan is stale; please regenerate."), C_RED)
+		return
 	var action := str(plan.get("action", ""))
 	var params: Dictionary = plan.get("params", {}) if typeof(plan.get("params", {})) == TYPE_DICTIONARY else {}
 	var objects_value: Variant = plan.get("objects", [])
@@ -1897,6 +1918,15 @@ func _on_ai_approve_pressed() -> void:
 	ai_plan_text.text = _t("AI: 已通过 MCP 提交 %d 次操作 | 版本 %d。", "AI: committed %d operation(s) through MCP | revision %d.") % [count, revision]
 	ai_plan_text.add_theme_color_override("font_color", C_GREEN)
 	_set_status(_t("AI 助手已提交 %d 次操作 | 版本 %d。", "AI assistant committed %d operation(s) | revision %d.") % [count, revision], C_GREEN)
+	# Record AI operation in history.
+	_ai_history.append({
+		"action": action, "count": count, "revision": revision,
+		"text": ai_input.text.strip_edges() if ai_input != null else "",
+		"outcome": "approved",
+	})
+	if ai_history_list != null:
+		ai_history_list.add_item(_t("AI 批准: %s | %d 物体 | 版本 %d", "AI approve: %s | %d objects | revision %d") % [
+			action, count, revision])
 
 
 func _on_ai_reject_pressed() -> void:
@@ -1906,6 +1936,38 @@ func _on_ai_reject_pressed() -> void:
 	ai_plan_text.text = _t("AI 计划已拒绝。无 canonical 变更 (版本 %d)。", "AI plan rejected. No canonical mutation (revision %d).") % revision
 	ai_plan_text.add_theme_color_override("font_color", C_ORANGE)
 	_set_status(_t("AI 计划已拒绝; 无 canonical 变更 (版本 %d, 哈希 %s)。", "AI plan rejected; no canonical mutation (revision %d, hash %s).") % [revision, _short_hash()], C_MUTED)
+	# Record rejected plan in history.
+	if not _ai_plan.is_empty():
+		_ai_history.append({
+			"action": str(_ai_plan.get("action", "")),
+			"count": int(_ai_plan.get("objects", []).size()) if typeof(_ai_plan.get("objects", [])) == TYPE_ARRAY else 0,
+			"revision": revision, "text": ai_input.text.strip_edges() if ai_input != null else "",
+			"outcome": "rejected",
+		})
+		if ai_history_list != null:
+			ai_history_list.add_item(_t("AI 拒绝: 版本 %d", "AI reject: revision %d") % revision)
+
+
+func _on_ai_edit_pressed() -> void:
+	if _ai_plan.is_empty():
+		_set_status(_t("AI: 无可编辑的计划。", "AI: no plan to edit."), C_ORANGE)
+		return
+	# Show editable offset fields for the current plan params.
+	var params: Dictionary = _ai_plan.get("params", {}) if typeof(_ai_plan.get("params", {})) == TYPE_DICTIONARY else {}
+	var dx := float(params.get("dx", 0.0))
+	var dy := float(params.get("dy", 0.0))
+	var dz := float(params.get("dz", 0.0))
+	var count := int(_ai_plan.get("objects", []).size()) if typeof(_ai_plan.get("objects", [])) == TYPE_ARRAY else 0
+	ai_plan_text.text = _t(
+		"AI 计划编辑: dX=%.2f dY=%.2f dZ=%.2f | %d 物体\n输入新偏移 (格式: dX=1 dY=5 dZ=0) 后点击生成计划重新生成。",
+		"AI plan edit: dX=%.2f dY=%.2f dZ=%.2f | %d objects\nEnter new offsets (format: dX=1 dY=5 dZ=0) then click Generate Plan to regenerate."
+	) % [dx, dy, dz, count]
+	ai_plan_text.add_theme_color_override("font_color", C_ACCENT)
+	# Auto-fill the input with the current params for easy editing.
+	if ai_input != null:
+		ai_input.text = "dX=%.1f dY=%.1f dZ=%.1f" % [dx, dy, dz]
+		ai_input.grab_focus()
+	_set_status(_t("AI 计划已载入偏移量到输入框,修改后点击生成计划。", "AI plan offsets loaded into input; edit then click Generate Plan."), C_MUTED)
 
 
 func _parse_ai_request(text: String) -> Dictionary:
@@ -1940,7 +2002,7 @@ func _parse_ai_request(text: String) -> Dictionary:
 					"after_y": float(item.get("position", {}).get("y", 0.0)) + dy,
 					"after_z": float(item.get("position", {}).get("z", 0.0)) + dz,
 				})
-		return {"action": "batch_move", "params": params, "objects": props}
+		return {"action": "batch_move", "params": params, "objects": props, "basis_revision": revision}
 	# Try to find a named object.
 	for item in objects:
 		var name := str(item.get("name", "")).to_lower()
@@ -1952,7 +2014,7 @@ func _parse_ai_request(text: String) -> Dictionary:
 				"after_x": float(item.get("position", {}).get("x", 0.0)) + dx,
 				"after_y": float(item.get("position", {}).get("y", 0.0)) + dy,
 				"after_z": float(item.get("position", {}).get("z", 0.0)) + dz,
-			}]}
+			}], "basis_revision": revision}
 	return {}
 
 
