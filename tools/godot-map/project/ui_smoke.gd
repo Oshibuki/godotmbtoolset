@@ -56,7 +56,7 @@ func _run() -> void:
 	main.search_input.text = "destroy_castle_b"
 	main._apply_search_filters()
 	checks["search_name_total"] = main.search_filtered_ids.size() == 7 and main.search_list.item_count == 7
-	checks["search_summary_has_total"] = main.search_summary_label.text.contains("7 matching stable IDs")
+	checks["search_summary_has_total"] = main.search_summary_label.text.contains("7 matching stable IDs") or main.search_summary_label.text.contains("7 个匹配")
 	var kind_index := 1
 	for index in range(main.kind_filter.item_count):
 		if main.kind_filter.get_item_text(index) == "Prop":
@@ -318,14 +318,14 @@ func _run() -> void:
 	main._select_object(prop_id)
 	main._on_savepoint_create_pressed()
 	await _wait(2)
-	checks["savepoint_created"] = main.savepoint_id_input.text.length() == 36 and main.savepoint_status.text.contains("created")
+	checks["savepoint_created"] = main.savepoint_id_input.text.length() == 36 and main.savepoint_status.text.contains("created") or main.savepoint_status.text.contains("已创建")
 	if not checks["savepoint_created"]:
 		_fail("savepoint was not created")
 		return
 	var saved_id: String = main.savepoint_id_input.text
 	main._on_savepoint_resume_pressed()
 	await _wait(2)
-	checks["savepoint_resume_status"] = main.savepoint_status.text.contains("inspection only")
+	checks["savepoint_resume_status"] = main.savepoint_status.text.contains("inspection only") or main.savepoint_status.text.contains("仅检查")
 	if not checks["savepoint_resume_status"]:
 		_fail("savepoint resume did not report the candidate")
 		return
@@ -348,14 +348,14 @@ func _run() -> void:
 		return
 	main.command_search.text = "undo"
 	main._on_command_search_changed("undo")
-	checks["palette_filtered"] = main.command_list.item_count == 1 and main.command_list.get_item_text(0).contains("Undo")
+	checks["palette_filtered"] = main.command_list.item_count == 1 and main.command_list.get_item_text(0).contains("Undo") or main.command_list.get_item_text(0).contains("撤销")
 	if not checks["palette_filtered"]:
 		_fail("command palette did not filter to Undo")
 		return
 	main.command_list.select(0)
 	main._on_command_selected(0)
 	checks["palette_hidden_after_select"] = not main.command_palette.visible
-	checks["palette_undo_status"] = main.status_label.text.contains("Undo")
+	checks["palette_undo_status"] = main.status_label.text.contains("Undo") or main.status_label.text.contains("撤销")
 	if not checks["palette_hidden_after_select"] or not checks["palette_undo_status"]:
 		_fail("command palette did not execute Undo")
 		return
@@ -463,7 +463,7 @@ func _run() -> void:
 
 	# Test launcher: shows the test script path.
 	main._on_test_launch_pressed()
-	checks["test_launcher_shows_path"] = main.test_launcher_status.text.contains("Test flow script")
+	checks["test_launcher_shows_path"] = main.test_launcher_status.text.contains("Test flow script") or main.test_launcher_status.text.contains("测试流程脚本")
 	if not checks["test_launcher_shows_path"]:
 		_fail("test launcher did not show the script path")
 		return
@@ -481,7 +481,7 @@ func _run() -> void:
 		return
 
 	# Overlay toggles: Entry/Passage/AI mesh canonical/advisory info.
-	checks["overlay_info_shown"] = main.overlay_info_label.text.contains("Entry (canonical)") and main.overlay_info_label.text.contains("AI mesh (advisory)")
+	checks["overlay_info_shown"] = (main.overlay_info_label.text.contains("Entry (canonical)") or main.overlay_info_label.text.contains("入口 (canonical)")) and (main.overlay_info_label.text.contains("AI mesh (advisory)") or main.overlay_info_label.text.contains("AI 网格 (advisory)"))
 	if not checks["overlay_info_shown"]:
 		_fail("overlay info did not show canonical/advisory labels")
 		return
@@ -493,11 +493,11 @@ func _run() -> void:
 	main.compare_a_spin.value = 0
 	main.compare_b_spin.value = 1
 	main._on_compare_pressed()
-	checks["comparison_shown"] = main.comparison_info.text.contains("Comparison:")
+	checks["comparison_shown"] = main.comparison_info.text.contains("Comparison:") or main.comparison_info.text.contains("对比:")
 
 	# Performance: refresh shows metrics (read-only).
 	main._on_performance_refresh_pressed()
-	checks["performance_shown"] = main.performance_info.text.contains("Objects:") and main.performance_info.text.contains("MCP round-trip")
+	checks["performance_shown"] = (main.performance_info.text.contains("Objects:") or main.performance_info.text.contains("物体数:")) and (main.performance_info.text.contains("MCP round-trip") or main.performance_info.text.contains("MCP 往返"))
 
 	if not checks["advisory_shown"] or not checks["comparison_shown"] or not checks["performance_shown"]:
 		_fail("advisory/comparison/performance panels did not show data")

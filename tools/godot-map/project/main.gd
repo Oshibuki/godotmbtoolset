@@ -266,6 +266,19 @@ var layout_plan_list: ItemList
 var _layout_plan_entries: Array = []
 var minimap_dirty := true
 
+# Language toggle (zh default, en fallback) for #52 Chinese UI.
+var _lang := "zh"
+var lang_toggle_button: Button = null
+
+func _t(zh: String, en: String) -> String:
+	return zh if _lang == "zh" else en
+
+func _toggle_lang() -> void:
+	_lang = "en" if _lang == "zh" else "zh"
+	if lang_toggle_button != null:
+		lang_toggle_button.text = _t("中文", "English")
+	_set_status(_t("语言已切换为中文 / Language switched to Chinese", "Language switched to English"), C_ACCENT)
+
 
 func _ready() -> void:
 	_parse_args()
@@ -277,7 +290,7 @@ func _ready() -> void:
 	if loaded:
 		_apply_snapshot(snapshot, true)
 	else:
-		_set_status("ERROR [snapshot_unavailable]: Could not load a real backend snapshot.", C_RED)
+		_set_status(_t("错误 [snapshot_unavailable]: 无法加载真实后端快照。", "ERROR [snapshot_unavailable]: Could not load a real backend snapshot."), C_RED)
 
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -658,7 +671,7 @@ func _on_command_selected(index: int) -> void:
 		"redo":
 			_on_redo_pressed()
 		"refresh":
-			_set_status("Refreshing snapshot...", C_MUTED)
+			_set_status(_t("刷新快照...", "Refreshing snapshot..."), C_MUTED)
 			var response := _run_backend(["snapshot"])
 			_after_backend_response(response, "snapshot")
 		"export":
@@ -804,15 +817,20 @@ func _build_banner(parent: VBoxContainer) -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
 	col.add_child(head)
-	head.add_child(_label("PROJECTION PROTOTYPE", 11, C_ORANGE))
-	head.add_child(_label("|  not a production adapter", 11, Color("#c9a27d")))
+	head.add_child(_label(_t("投影原型", "PROJECTION PROTOTYPE"), 11, C_ORANGE))
+	head.add_child(_label(_t("|  非生产适配器", "|  not a production adapter"), 11, Color("#c9a27d")))
+	var lang_btn := _button(_t("中文", "English"), Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
+	lang_btn.flat = true
+	lang_btn.pressed.connect(_toggle_lang)
+	head.add_child(lang_btn)
+	lang_toggle_button = lang_btn
 	col.add_child(_wrap_label(
 		"Native X,Y = ground axes; Z = height. SCO terrain heightfield and real BRF meshes/textures are projected from bounded MCP reads; unresolved resources use explicit diagnostic placeholders.",
 		11, Color("#ddcfc0")))
 
 
 func _build_layer_toggles(parent: VBoxContainer) -> void:
-	parent.add_child(_section_header("LAYERS  (presentation-only toggles)", C_CYAN))
+	parent.add_child(_section_header(_t("图层  (仅展示开关)", "LAYERS  (presentation-only toggles)"), C_CYAN))
 	var card := _panel(C_PANEL_2, Color("#2a425a"), 7, 9)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(card)
@@ -820,12 +838,12 @@ func _build_layer_toggles(parent: VBoxContainer) -> void:
 	col.add_theme_constant_override("separation", 4)
 	card.add_child(col)
 	var toggles: Array = [
-		["terrain", "Terrain heightfield"],
-		["props", "Props (BRF/placeholder)"],
-		["plants", "Plants"],
-		["entries", "Entries"],
-		["ai_mesh", "AI mesh"],
-		["entry_points", "Entry points"],
+		["terrain", _t("地形高度场", "Terrain heightfield")],
+		["props", _t("物体 (BRF/占位符)", "Props (BRF/placeholder)")],
+		["plants", _t("植物", "Plants")],
+		["entries", _t("入口", "Entries")],
+		["ai_mesh", _t("AI 网格", "AI mesh")],
+		["entry_points", _t("入口点", "Entry points")],
 	]
 	for entry in toggles:
 		var key: String = str(entry[0])
@@ -845,22 +863,22 @@ func _on_layer_toggled(pressed: bool, key: String) -> void:
 
 
 func _build_scene_section(parent: VBoxContainer) -> void:
-	parent.add_child(_section_header("SCENE STATE  (MapCore via MCP)", C_ACCENT))
+	parent.add_child(_section_header(_t("场景状态  (MapCore via MCP)", "SCENE STATE  (MapCore via MCP)"), C_ACCENT))
 	var grid := VBoxContainer.new()
 	grid.add_theme_constant_override("separation", 2)
 	parent.add_child(grid)
 
-	source_label = _info_row(grid, "SOURCE", "--")
-	objects_label = _info_row(grid, "OBJECTS", "--")
-	terrain_label = _info_row(grid, "TERRAIN", "--")
-	resource_label = _info_row(grid, "RESOURCES", "--")
-	revision_label = _info_row(grid, "REVISION", "--")
-	hash_label = _info_row(grid, "CONTENT HASH", "--")
-	validation_label = _info_row(grid, "VALIDATION", "--")
+	source_label = _info_row(grid, _t("来源", "SOURCE"), "--")
+	objects_label = _info_row(grid, _t("物体数", "OBJECTS"), "--")
+	terrain_label = _info_row(grid, _t("地形", "TERRAIN"), "--")
+	resource_label = _info_row(grid, _t("资源", "RESOURCES"), "--")
+	revision_label = _info_row(grid, _t("版本", "REVISION"), "--")
+	hash_label = _info_row(grid, _t("内容哈希", "CONTENT HASH"), "--")
+	validation_label = _info_row(grid, _t("验证", "VALIDATION"), "--")
 
 
 func _build_camera_section(parent: VBoxContainer) -> void:
-	parent.add_child(_section_header("CAMERA PRESETS  /  BOOKMARKS  /  SCREENSHOT", C_CYAN))
+	parent.add_child(_section_header(_t("摄像机预设 / 书签 / 截图", "CAMERA PRESETS  /  BOOKMARKS  /  SCREENSHOT"), C_CYAN))
 	var card := _panel(Color("#0b1622"), Color("#2a425a"), 7, 9)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(card)
@@ -910,14 +928,14 @@ func _build_camera_section(parent: VBoxContainer) -> void:
 
 
 func _build_overlay_section(parent: VBoxContainer) -> void:
-	parent.add_child(_section_header("ENTRY / PASSAGE / AI MESH OVERLAYS  (canonical vs advisory)", C_CYAN))
+	parent.add_child(_section_header(_t("入口/通道/AI 网格叠加层  (canonical vs advisory)", "ENTRY / PASSAGE / AI MESH OVERLAYS  (canonical vs advisory)"), C_CYAN))
 	var card := _panel(Color("#0b1622"), Color("#2a425a"), 7, 9)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(card)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	card.add_child(col)
-	overlay_info_label = _wrap_label("Loading overlay status...", 11, C_MUTED, true)
+	overlay_info_label = _wrap_label(_t("加载叠加层状态...", "Loading overlay status..."), 11, C_MUTED, true)
 	col.add_child(overlay_info_label)
 	var toggle_row := HBoxContainer.new()
 	toggle_row.add_theme_constant_override("separation", 8)
@@ -972,23 +990,25 @@ func _refresh_overlay_info() -> void:
 	var entry_visible := bool(_overlay_toggle_state.get("entries", true))
 	var passage_visible := bool(_overlay_toggle_state.get("passages", true))
 	var aimesh_visible := bool(_overlay_toggle_state.get("ai_mesh", true))
-	overlay_info_label.text = "Entry (canonical): %d objects | visible=%s
+	overlay_info_label.text = _t("入口 (canonical): %d 物体 | 可见=%s
+通道 (canonical): %d 物体 | 可见=%s
+AI 网格 (advisory): %d 顶点, %d 边, %d 面 | 可见=%s", "Entry (canonical): %d objects | visible=%s
 Passage (canonical): %d objects | visible=%s
-AI mesh (advisory): %d verts, %d edges, %d faces | visible=%s" % [
+AI mesh (advisory): %d verts, %d edges, %d faces | visible=%s") % [
 		entry_count, _bool_text(entry_visible), passage_count, _bool_text(passage_visible),
 		ai_verts, ai_edges, ai_faces, _bool_text(aimesh_visible)]
 	overlay_info_label.add_theme_color_override("font_color", C_ACCENT)
 
 
 func _build_preflight_section(parent: VBoxContainer) -> void:
-	parent.add_child(_section_header("PREFLIGHT  (read-only export eligibility)", C_ORANGE))
+	parent.add_child(_section_header(_t("预检  (只读导出资格)", "PREFLIGHT  (read-only export eligibility)"), C_ORANGE))
 	var card := _panel(Color("#0b1622"), Color("#5a3a1a"), 7, 9)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(card)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	card.add_child(col)
-	preflight_summary = _wrap_label("Preflight: evaluating...", 11, C_MUTED, true)
+	preflight_summary = _wrap_label(_t("预检: 评估中...", "Preflight: evaluating..."), 11, C_MUTED, true)
 	col.add_child(preflight_summary)
 	preflight_findings = ItemList.new()
 	preflight_findings.custom_minimum_size = Vector2(0, 120)
@@ -1004,7 +1024,7 @@ func _on_preflight_finding_selected(index: int) -> void:
 	if code == "":
 		return
 	if code.begins_with("terrain:"):
-		_set_status("Preflight finding: %s | terrain overlay selected for review; no canonical mutation." % code, C_ORANGE)
+		_set_status(_t("预检发现: %s | 地形叠加层已选中审查;无 canonical 变更。", "Preflight finding: %s | terrain overlay selected for review; no canonical mutation.") % code, C_ORANGE)
 		return
 	_auto_select_diagnostic(code)
 
@@ -1053,14 +1073,14 @@ func _on_history_selected(index: int) -> void:
 	var moves_value: Variant = entry.get("moves", [])
 	var moves: Array = moves_value if typeof(moves_value) == TYPE_ARRAY else []
 	if moves.is_empty():
-		_set_status("History jump: revision %d | no position changes (inspection only, no canonical mutation)." % revision, C_MUTED)
+		_set_status(_t("历史跳转: 版本 %d | 无位置变更 (仅检查,无 canonical 变更)。", "History jump: revision %d | no position changes (inspection only, no canonical mutation).") % revision, C_MUTED)
 		return
 	var first_move: Dictionary = moves[0]
 	var object_id := str(first_move.get("object_id", ""))
 	if object_id != "":
 		_select_object(object_id)
 	_focus_selected()
-	_set_status("History jump: revision %d | inspection view only, no canonical mutation (revision %d, hash %s)." % [
+	_set_status(_t("历史跳转: 版本 %d | 仅检查视图,无 canonical 变更 (版本 %d, 哈希 %s)。", "History jump: revision %d | inspection view only, no canonical mutation (revision %d, hash %s).") % [
 		revision, revision, _short_hash()], C_MUTED)
 
 
@@ -1197,7 +1217,7 @@ func _info_row(parent: VBoxContainer, caption: String, value: String) -> Label:
 
 
 func _build_search_section(parent: VBoxContainer) -> void:
-	parent.add_child(_section_header("FIND OBJECTS  (bounded snapshot)", C_ACCENT))
+	parent.add_child(_section_header(_t("查找物体  (有界快照)", "FIND OBJECTS  (bounded snapshot)"), C_ACCENT))
 	var card := _panel(C_PANEL_2, Color("#2a425a"), 7, 9)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(card)
@@ -1206,7 +1226,7 @@ func _build_search_section(parent: VBoxContainer) -> void:
 	card.add_child(col)
 
 	search_input = LineEdit.new()
-	search_input.placeholder_text = "Name, stable ID or kind"
+	search_input.placeholder_text = _t("名称、稳定 ID 或类型", "Name, stable ID or kind")
 	search_input.clear_button_enabled = true
 	search_input.custom_minimum_size = Vector2(0, 30)
 	search_input.text_changed.connect(_on_search_text_changed)
@@ -1216,25 +1236,25 @@ func _build_search_section(parent: VBoxContainer) -> void:
 	filter_row.add_theme_constant_override("separation", 6)
 	col.add_child(filter_row)
 	kind_filter = OptionButton.new()
-	kind_filter.add_item("All kinds")
+	kind_filter.add_item(_t("全部类型", "All kinds"))
 	for kind_name in ["Prop", "Entry", "Item", "Unused", "Plant", "Passage"]:
 		kind_filter.add_item(kind_name)
 	kind_filter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	kind_filter.item_selected.connect(_on_search_filter_changed)
 	filter_row.add_child(kind_filter)
 	status_filter = OptionButton.new()
-	for status_name in ["Any entry/passage", "Entry objects", "Passage objects", "Has EntryNo", "No EntryNo", "Has MenuEntryNo"]:
+	for status_name in [_t("任意入口/通道", "Any entry/passage"), _t("入口物体", "Entry objects"), _t("通道物体", "Passage objects"), _t("有 EntryNo", "Has EntryNo"), _t("无 EntryNo", "No EntryNo"), _t("有 MenuEntryNo", "Has MenuEntryNo")]:
 		status_filter.add_item(status_name)
 	status_filter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status_filter.item_selected.connect(_on_search_filter_changed)
 	filter_row.add_child(status_filter)
 
 	region_filter_check = CheckBox.new()
-	region_filter_check.text = "Native region filter"
+	region_filter_check.text = _t("原生区域过滤", "Native region filter")
 	region_filter_check.toggled.connect(_on_region_filter_toggled)
 	col.add_child(region_filter_check)
-	region_min_spins = _build_region_row(col, "Min X/Y/Z")
-	region_max_spins = _build_region_row(col, "Max X/Y/Z")
+	region_min_spins = _build_region_row(col, _t("最小 X/Y/Z", "Min X/Y/Z"))
+	region_max_spins = _build_region_row(col, _t("最大 X/Y/Z", "Max X/Y/Z"))
 
 	search_summary_label = _wrap_label("0 matching stable IDs", 11, C_MUTED)
 	col.add_child(search_summary_label)
@@ -1246,14 +1266,14 @@ func _build_search_section(parent: VBoxContainer) -> void:
 	var paging := HBoxContainer.new()
 	paging.add_theme_constant_override("separation", 6)
 	col.add_child(paging)
-	search_prev_button = _button("Prev", Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
+	search_prev_button = _button(_t("上一页", "Prev"), Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
 	search_prev_button.pressed.connect(_on_search_prev_pressed)
 	paging.add_child(search_prev_button)
 	search_page_label = _label("Page 1/1 | 0 matches", 11, C_MUTED)
 	search_page_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	search_page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	paging.add_child(search_page_label)
-	search_next_button = _button("Next", Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
+	search_next_button = _button(_t("下一页", "Next"), Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
 	search_next_button.pressed.connect(_on_search_next_pressed)
 	paging.add_child(search_next_button)
 
@@ -1288,7 +1308,7 @@ func _build_region_row(parent: VBoxContainer, caption: String) -> Array:
 
 
 func _build_selection_section(parent: VBoxContainer) -> void:
-	parent.add_child(_section_header("SELECTION", C_CYAN))
+	parent.add_child(_section_header(_t("选择", "SELECTION"), C_CYAN))
 	var card := _panel(C_PANEL_2, Color("#2a425a"), 7, 9)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(card)
@@ -1297,44 +1317,44 @@ func _build_selection_section(parent: VBoxContainer) -> void:
 	col.add_theme_constant_override("separation", 5)
 	card.add_child(col)
 
-	sel_title = _label("No object selected", 13, C_MUTED)
+	sel_title = _label(_t("未选择物体", "No object selected"), 13, C_MUTED)
 	col.add_child(sel_title)
-	sel_id_label = _wrap_label("Left-click a marker in the 3D view.", 11, C_MUTED, true)
+	sel_id_label = _wrap_label(_t("在 3D 视图中左键点击标记。", "Left-click a marker in the 3D view."), 11, C_MUTED, true)
 	col.add_child(sel_id_label)
-	sel_resource_label = _wrap_label("Resource: --", 11, C_MUTED, true)
+	sel_resource_label = _wrap_label(_t("资源: --", "Resource: --"), 11, C_MUTED, true)
 	col.add_child(sel_resource_label)
 
 	var xyz := HBoxContainer.new()
 	xyz.add_theme_constant_override("separation", 8)
 	col.add_child(xyz)
-	sel_x_value = _coord_cell(xyz, "Native X")
-	sel_y_value = _coord_cell(xyz, "Native Y")
-	sel_z_value = _coord_cell(xyz, "Native Z")
+	sel_x_value = _coord_cell(xyz, _t("原生 X", "Native X"))
+	sel_y_value = _coord_cell(xyz, _t("原生 Y", "Native Y"))
+	sel_z_value = _coord_cell(xyz, _t("原生 Z", "Native Z"))
 
 	var detail := VBoxContainer.new()
 	detail.add_theme_constant_override("separation", 2)
 	col.add_child(detail)
-	sel_name_value = _detail_row(detail, "Name")
-	sel_entry_no_value = _detail_row(detail, "EntryNo")
-	sel_menu_entry_no_value = _detail_row(detail, "MenuEntryNo")
-	sel_rotation_value = _detail_row(detail, "Rotation (3x3)")
-	sel_scale_value = _detail_row(detail, "Scale (x,y,z)")
+	sel_name_value = _detail_row(detail, _t("名称", "Name"))
+	sel_entry_no_value = _detail_row(detail, _t("EntryNo", "EntryNo"))
+	sel_menu_entry_no_value = _detail_row(detail, _t("MenuEntryNo", "MenuEntryNo"))
+	sel_rotation_value = _detail_row(detail, _t("旋转 (3x3)", "Rotation (3x3)"))
+	sel_scale_value = _detail_row(detail, _t("缩放 (x,y,z)", "Scale (x,y,z)"))
 
 	var hint := HBoxContainer.new()
 	hint.add_theme_constant_override("separation", 8)
 	parent.add_child(hint)
-	var help := _wrap_label("LMB pick | RMB orbit | wheel zoom | F focus | Home overview", 11, C_MUTED)
+	var help := _wrap_label(_t("左键选择 | 右键旋转 | 滚轮缩放 | F 聚焦 | Home 总览", "LMB pick | RMB orbit | wheel zoom | F focus | Home overview"), 11, C_MUTED)
 	help.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hint.add_child(help)
 
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 8)
 	parent.add_child(buttons)
-	var focus_button := _button("Focus Selected (F)", Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
+	var focus_button := _button(_t("聚焦选中 (F)", "Focus Selected (F)"), Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
 	focus_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	focus_button.pressed.connect(_on_focus_pressed)
 	buttons.add_child(focus_button)
-	var overview_button := _button("Overview (Home)", Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
+	var overview_button := _button(_t("总览 (Home)", "Overview (Home)"), Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
 	overview_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	overview_button.pressed.connect(_on_overview_pressed)
 	buttons.add_child(overview_button)
@@ -1365,19 +1385,19 @@ func _detail_row(parent: VBoxContainer, caption: String) -> Label:
 
 
 func _build_edit_section(parent: VBoxContainer) -> void:
-	parent.add_child(_section_header("EDIT  (real preview -> commit via MCP)", C_ORANGE))
+	parent.add_child(_section_header(_t("编辑  (真实预览 -> 通过 MCP 提交)", "EDIT  (real preview -> commit via MCP)"), C_ORANGE))
 
 	var offsets := HBoxContainer.new()
 	offsets.add_theme_constant_override("separation", 8)
 	parent.add_child(offsets)
-	spin_x = _offset_cell(offsets, "dX (native X)")
-	spin_y = _offset_cell(offsets, "dY (native Y)")
-	spin_z = _offset_cell(offsets, "dZ (native Z height)")
+	spin_x = _offset_cell(offsets, _t("dX (原生 X)", "dX (native X)"))
+	spin_y = _offset_cell(offsets, _t("dY (原生 Y)", "dY (native Y)"))
+	spin_z = _offset_cell(offsets, _t("dZ (原生 Z 高度)", "dZ (native Z height)"))
 
 	var drag_row := HBoxContainer.new()
 	drag_row.add_theme_constant_override("separation", 8)
 	parent.add_child(drag_row)
-	var drag_caption := _label("Drag snap:", 11, C_MUTED)
+	var drag_caption := _label(_t("拖拽吸附:", "Drag snap:"), 11, C_MUTED)
 	drag_caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	drag_row.add_child(drag_caption)
 	snap_select = OptionButton.new()
@@ -1386,7 +1406,7 @@ func _build_edit_section(parent: VBoxContainer) -> void:
 	snap_select.selected = 2
 	snap_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	drag_row.add_child(snap_select)
-	var pending_label := _label("no pending drag", 11, C_MUTED)
+	var pending_label := _label(_t("无待提交拖拽", "no pending drag"), 11, C_MUTED)
 	pending_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	drag_row.add_child(pending_label)
 	pending_drag_label = pending_label
@@ -1394,19 +1414,19 @@ func _build_edit_section(parent: VBoxContainer) -> void:
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 8)
 	parent.add_child(actions)
-	var commit_button := _button("Commit Move", Color("#1769aa"), Color("#227fd0"), Color.WHITE, Color("#3b91d8"))
+	var commit_button := _button(_t("提交移动", "Commit Move"), Color("#1769aa"), Color("#227fd0"), Color.WHITE, Color("#3b91d8"))
 	commit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	commit_button.pressed.connect(_on_commit_pressed)
 	actions.add_child(commit_button)
-	var undo_button := _button("Undo", Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
+	var undo_button := _button(_t("撤销", "Undo"), Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
 	undo_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	undo_button.pressed.connect(_on_undo_pressed)
 	actions.add_child(undo_button)
-	var redo_button := _button("Redo", Color("#3a2a12"), Color("#5a4322"), C_TEXT, Color("#6d5326"))
+	var redo_button := _button(_t("重做", "Redo"), Color("#3a2a12"), Color("#5a4322"), C_TEXT, Color("#6d5326"))
 	redo_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	redo_button.pressed.connect(_on_redo_pressed)
 	actions.add_child(redo_button)
-	var export_button := _button("Export", Color("#1f6b45"), Color("#288c59"), Color.WHITE, Color("#3aa870"))
+	var export_button := _button(_t("导出", "Export"), Color("#1f6b45"), Color("#288c59"), Color.WHITE, Color("#3aa870"))
 	export_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	export_button.pressed.connect(_on_export_pressed)
 	actions.add_child(export_button)
@@ -1414,14 +1434,14 @@ func _build_edit_section(parent: VBoxContainer) -> void:
 	var quick := HBoxContainer.new()
 	quick.add_theme_constant_override("separation", 8)
 	parent.add_child(quick)
-	var quick_caption := _label("Quick Y move:", 11, C_MUTED)
+	var quick_caption := _label(_t("快速 Y 移动:", "Quick Y move:"), 11, C_MUTED)
 	quick_caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	quick.add_child(quick_caption)
-	var plus_y := _button("Y +5", Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
+	var plus_y := _button(_t("Y +5", "Y +5"), Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
 	plus_y.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	plus_y.pressed.connect(_on_plus_y_pressed)
 	quick.add_child(plus_y)
-	var minus_y := _button("Y -5", Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
+	var minus_y := _button(_t("Y -5", "Y -5"), Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
 	minus_y.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	minus_y.pressed.connect(_on_minus_y_pressed)
 	quick.add_child(minus_y)
@@ -1429,7 +1449,7 @@ func _build_edit_section(parent: VBoxContainer) -> void:
 	var batch := HBoxContainer.new()
 	batch.add_theme_constant_override("separation", 8)
 	parent.add_child(batch)
-	var batch_caption := _label("Batch dY:", 11, C_MUTED)
+	var batch_caption := _label(_t("批量 dY:", "Batch dY:"), 11, C_MUTED)
 	batch_caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	batch.add_child(batch_caption)
 	batch_spin_y = SpinBox.new()
@@ -1447,7 +1467,7 @@ func _build_edit_section(parent: VBoxContainer) -> void:
 	batch_commit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	batch_commit.pressed.connect(_on_batch_commit_pressed)
 	batch.add_child(batch_commit)
-	batch_status_label = _wrap_label("Multi-select: Shift+click or Shift+drag marquee on Props. Selected: 0.", 11, C_MUTED, true)
+	batch_status_label = _wrap_label(_t("多选: Shift+点击或 Shift+拖拽框选物体。已选: 0。", "Multi-select: Shift+click or Shift+drag marquee on Props. Selected: 0."), 11, C_MUTED, true)
 	parent.add_child(batch_status_label)
 
 
@@ -1478,21 +1498,21 @@ func _offset_cell(parent: HBoxContainer, caption: String) -> SpinBox:
 
 
 func _build_status_section(parent: VBoxContainer) -> void:
-	parent.add_child(_section_header("BACKEND STATUS  /  STAGED EXPORT", C_GREEN))
+	parent.add_child(_section_header(_t("后端状态 / 暂存导出", "BACKEND STATUS  /  STAGED EXPORT"), C_GREEN))
 	var card := _panel(Color("#0b1622"), Color("#28443a"), 7, 9)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(card)
-	status_label = _wrap_label("Connecting to backend...", 12, C_MUTED, true)
+	status_label = _wrap_label(_t("连接后端中...", "Connecting to backend..."), 12, C_MUTED, true)
 	card.add_child(status_label)
 
 	export_label = _wrap_label(
-		"No staged export yet. Export validates and stages only inside the private project directory.",
+		_t("尚无暂存导出。导出仅在私有项目目录内验证和暂存。", "No staged export yet. Export validates and stages only inside the private project directory."),
 		11, C_MUTED, true)
 	parent.add_child(export_label)
 
 
 func _build_export_center_section(parent: VBoxContainer) -> void:
-	parent.add_child(_section_header("EXPORT CENTER  (staged runs, read-only)", C_GREEN))
+	parent.add_child(_section_header(_t("导出中心  (暂存运行,只读)", "EXPORT CENTER  (staged runs, read-only)"), C_GREEN))
 	var card := _panel(Color("#0b1622"), Color("#28443a"), 7, 9)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(card)
@@ -1502,15 +1522,15 @@ func _build_export_center_section(parent: VBoxContainer) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	col.add_child(row)
-	var refresh_button := _button("Refresh runs", Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
+	var refresh_button := _button(_t("刷新运行", "Refresh runs"), Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
 	refresh_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	refresh_button.pressed.connect(_on_export_center_refresh_pressed)
 	row.add_child(refresh_button)
-	var revalidate_button := _button("Revalidate selected", Color("#3a2a12"), Color("#5a4322"), C_TEXT, Color("#6d5326"))
+	var revalidate_button := _button(_t("重新验证选中", "Revalidate selected"), Color("#3a2a12"), Color("#5a4322"), C_TEXT, Color("#6d5326"))
 	revalidate_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	revalidate_button.pressed.connect(_on_export_center_revalidate_pressed)
 	row.add_child(revalidate_button)
-	export_center_summary = _wrap_label("Export center: no staged runs listed yet.", 11, C_MUTED, true)
+	export_center_summary = _wrap_label(_t("导出中心: 暂无暂存运行。", "Export center: no staged runs listed yet."), 11, C_MUTED, true)
 	col.add_child(export_center_summary)
 	export_center_list = ItemList.new()
 	export_center_list.custom_minimum_size = Vector2(0, 96)
@@ -1521,7 +1541,7 @@ func _build_export_center_section(parent: VBoxContainer) -> void:
 
 
 func _build_savepoint_section(parent: VBoxContainer) -> void:
-	parent.add_child(_section_header("SAVEPOINTS  (create / resume / browser)", C_CYAN))
+	parent.add_child(_section_header(_t("保存点  (创建 / 恢复 / 浏览器)", "SAVEPOINTS  (create / resume / browser)"), C_CYAN))
 	var card := _panel(Color("#0b1622"), Color("#2a425a"), 7, 9)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(card)
@@ -1531,11 +1551,11 @@ func _build_savepoint_section(parent: VBoxContainer) -> void:
 	var create_row := HBoxContainer.new()
 	create_row.add_theme_constant_override("separation", 8)
 	col.add_child(create_row)
-	var create_button := _button("Create savepoint (selected Prop)", Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
+	var create_button := _button(_t("创建保存点 (选中物体)", "Create savepoint (selected Prop)"), Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
 	create_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	create_button.pressed.connect(_on_savepoint_create_pressed)
 	create_row.add_child(create_button)
-	savepoint_status = _wrap_label("No savepoints yet.", 11, C_MUTED, true)
+	savepoint_status = _wrap_label(_t("暂无保存点。", "No savepoints yet."), 11, C_MUTED, true)
 	col.add_child(savepoint_status)
 	var resume_row := HBoxContainer.new()
 	resume_row.add_theme_constant_override("separation", 8)
@@ -1547,7 +1567,7 @@ func _build_savepoint_section(parent: VBoxContainer) -> void:
 	savepoint_id_input.placeholder_text = "paste savepoint UUID"
 	savepoint_id_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	resume_row.add_child(savepoint_id_input)
-	var resume_button := _button("Resume", Color("#3a2a12"), Color("#5a4322"), C_TEXT, Color("#6d5326"))
+	var resume_button := _button(_t("恢复", "Resume"), Color("#3a2a12"), Color("#5a4322"), C_TEXT, Color("#6d5326"))
 	resume_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	resume_button.pressed.connect(_on_savepoint_resume_pressed)
 	resume_row.add_child(resume_button)
@@ -1568,10 +1588,10 @@ func _build_savepoint_section(parent: VBoxContainer) -> void:
 
 func _on_savepoint_create_pressed() -> void:
 	if selected_object.is_empty() or str(selected_object.get("kind", "")) != "Prop":
-		_set_status("Create savepoint: select a Prop first.", C_ORANGE)
+		_set_status(_t("创建保存点: 先选择一个物体。", "Create savepoint: select a Prop first."), C_ORANGE)
 		return
 	var pos: Dictionary = selected_object.get("position", {})
-	_set_status("Creating savepoint for %s at (%s, %s, %s)..." % [
+	_set_status(_t("正在为 %s 在 (%s, %s, %s) 创建保存点...", "Creating savepoint for %s at (%s, %s, %s)...") % [
 		selected_id.substr(0, 8), pos.get("x", ""), pos.get("y", ""), pos.get("z", "")], C_MUTED)
 	var response := _run_backend([
 		"savepoint", "--object-id", selected_id,
@@ -1587,18 +1607,18 @@ func _on_savepoint_create_pressed() -> void:
 	var id := str(result.get("savepoint_id", ""))
 	if savepoint_id_input != null:
 		savepoint_id_input.text = id
-	savepoint_status.text = "Savepoint %s created at revision %s (hash %s). Paste its ID to resume." % [
+	savepoint_status.text = _t("保存点 %s 已在版本 %s (哈希 %s) 创建。粘贴其 ID 以恢复。", "Savepoint %s created at revision %s (hash %s). Paste its ID to resume.") % [
 		id.substr(0, 8), result.get("revision", "?"), str(result.get("candidate_hash", "")).substr(0, 12)]
 	savepoint_status.add_theme_color_override("font_color", C_GREEN)
-	_set_status("Savepoint created: %s | revision %s | no canonical mutation yet." % [id.substr(0, 8), result.get("revision", "?")], C_GREEN)
+	_set_status(_t("保存点已创建: %s | 版本 %s | 尚无 canonical 变更。", "Savepoint created: %s | revision %s | no canonical mutation yet.") % [id.substr(0, 8), result.get("revision", "?")], C_GREEN)
 	_refresh_savepoint_browser()
 
 
 func _on_savepoint_resume_pressed() -> void:
 	if savepoint_id_input == null or savepoint_id_input.text.strip_edges() == "":
-		_set_status("Resume: paste a savepoint ID first.", C_ORANGE)
+		_set_status(_t("恢复: 先粘贴保存点 ID。", "Resume: paste a savepoint ID first."), C_ORANGE)
 		return
-	_set_status("Resuming savepoint %s..." % savepoint_id_input.text.strip_edges(), C_MUTED)
+	_set_status(_t("正在恢复保存点 %s...", "Resuming savepoint %s...") % savepoint_id_input.text.strip_edges(), C_MUTED)
 	var response := _run_backend(["resume", "--savepoint-id", savepoint_id_input.text.strip_edges()])
 	if response.get("ok", false) != true:
 		savepoint_status.text = _friendly_error(response)
@@ -1609,7 +1629,7 @@ func _on_savepoint_resume_pressed() -> void:
 		str(result.get("savepoint_id", "")).substr(0, 8), result.get("candidate_revision", "?"),
 		str(result.get("candidate_hash", "")).substr(0, 12), result.get("object_count", "?")]
 	savepoint_status.add_theme_color_override("font_color", C_ACCENT)
-	_set_status("Resume inspected the savepoint candidate; canonical state unchanged (revision %d)." % revision, C_MUTED)
+	_set_status(_t("恢复已检查保存点候选;canonical 状态未变 (版本 %d)。", "Resume inspected the savepoint candidate; canonical state unchanged (revision %d).") % revision, C_MUTED)
 
 
 func _on_savepoint_refresh_pressed() -> void:
@@ -1646,11 +1666,11 @@ func _on_savepoint_browser_selected(index: int) -> void:
 		return
 	if savepoint_id_input != null:
 		savepoint_id_input.text = id
-	_set_status("Selected savepoint %s. Click Resume to inspect its candidate (no canonical mutation)." % id.substr(0, 8), C_MUTED)
+	_set_status(_t("已选保存点 %s。点击恢复以检查其候选 (无 canonical 变更)。", "Selected savepoint %s. Click Resume to inspect its candidate (no canonical mutation).") % id.substr(0, 8), C_MUTED)
 
 
 func _build_import_section(parent: VBoxContainer) -> void:
-	parent.add_child(_section_header("IMPORT / RECENT  (private projects)", C_ORANGE))
+	parent.add_child(_section_header(_t("导入 / 最近  (私有项目)", "IMPORT / RECENT  (private projects)"), C_ORANGE))
 	var card := _panel(Color("#0b1622"), Color("#5a3a1a"), 7, 9)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(card)
@@ -1660,23 +1680,23 @@ func _build_import_section(parent: VBoxContainer) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	col.add_child(row)
-	var caption := _label("Source SCO path:", 11, C_MUTED)
+	var caption := _label(_t("源 SCO 路径:", "Source SCO path:"), 11, C_MUTED)
 	caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(caption)
 	import_source_input = LineEdit.new()
-	import_source_input.placeholder_text = "/path/to/scene.sco"
+	import_source_input.placeholder_text = _t("/路径/到/scene.sco", "/path/to/scene.sco")
 	import_source_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(import_source_input)
-	var import_button := _button("Import new project", Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
+	var import_button := _button(_t("导入新项目", "Import new project"), Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
 	import_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	import_button.pressed.connect(_on_import_pressed)
 	col.add_child(import_button)
-	import_status = _wrap_label("Import creates a fresh private project from a read-only source.", 11, C_MUTED, true)
+	import_status = _wrap_label(_t("导入从只读源创建新的私有项目。", "Import creates a fresh private project from a read-only source."), 11, C_MUTED, true)
 	col.add_child(import_status)
 	var recent_row := HBoxContainer.new()
 	recent_row.add_theme_constant_override("separation", 8)
 	col.add_child(recent_row)
-	var recent_caption := _label("Recent private projects:", 11, C_MUTED)
+	var recent_caption := _label(_t("最近私有项目:", "Recent private projects:"), 11, C_MUTED)
 	recent_caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	recent_row.add_child(recent_caption)
 	recent_list = ItemList.new()
@@ -1690,10 +1710,10 @@ func _build_import_section(parent: VBoxContainer) -> void:
 func _on_import_pressed() -> void:
 	var source_text := import_source_input.text.strip_edges() if import_source_input != null else ""
 	if source_text == "":
-		import_status.text = "Import: paste a source SCO path first."
+		import_status.text = _t("导入: 先粘贴源 SCO 路径。", "Import: paste a source SCO path first.")
 		import_status.add_theme_color_override("font_color", C_ORANGE)
 		return
-	_set_status("Importing a fresh private project from %s..." % source_text, C_MUTED)
+	_set_status(_t("正在从 %s 导入新的私有项目...", "Importing a fresh private project from %s...") % source_text, C_MUTED)
 	# Create a sibling project directory under the current project's parent.
 	var new_project := project_path.get_base_dir() + "/project.import.%d" % Time.get_unix_time_from_system()
 	var saved_project := project_path
@@ -1704,24 +1724,24 @@ func _on_import_pressed() -> void:
 	project_path = saved_project
 	source_path = saved_source
 	if response.get("ok", false) != true:
-		import_status.text = "Import failed: " + _friendly_error(response)
+		import_status.text = _t("导入失败: ", "Import failed: ") + _friendly_error(response)
 		import_status.add_theme_color_override("font_color", C_RED)
 		_set_status(_friendly_error(response), C_RED)
 		return
 	var new_snapshot: Dictionary = response.get("snapshot", {}) if typeof(response.get("snapshot", {})) == TYPE_DICTIONARY else {}
 	if new_snapshot.is_empty():
-		import_status.text = "Import returned no snapshot."
+		import_status.text = _t("导入未返回快照。", "Import returned no snapshot.")
 		import_status.add_theme_color_override("font_color", C_RED)
 		return
 	project_path = str(new_snapshot.get("project", new_project))
 	source_path = source_text
 	_apply_snapshot(new_snapshot, true)
 	_refresh_recent()
-	import_status.text = "Imported %s | revision %d | %d objects | fresh private project." % [
+	import_status.text = _t("已导入 %s | 版本 %d | %d 物体 | 新的私有项目。", "Imported %s | revision %d | %d objects | fresh private project.") % [
 		str(new_snapshot.get("source", {}).get("name", "")), new_snapshot.get("revision", -1),
 		int(new_snapshot.get("object_count", 0))]
 	import_status.add_theme_color_override("font_color", C_GREEN)
-	_set_status("Imported a fresh private project; source SCO is read-only.", C_GREEN)
+	_set_status(_t("已导入新的私有项目; 源 SCO 为只读。", "Imported a fresh private project; source SCO is read-only."), C_GREEN)
 
 
 func _build_help_section(parent: VBoxContainer) -> void:
@@ -1759,7 +1779,7 @@ func _build_help_section(parent: VBoxContainer) -> void:
 
 
 func _build_ai_section(parent: VBoxContainer) -> void:
-	parent.add_child(_section_header("AI ASSISTANT  (plan -> preview -> approve)", C_ACCENT))
+	parent.add_child(_section_header(_t("AI 助手  (计划 -> 预览 -> 批准)", "AI ASSISTANT  (plan -> preview -> approve)"), C_ACCENT))
 	var card := _panel(Color("#0b1622"), Color("#22364b"), 7, 9)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(card)
@@ -1775,7 +1795,7 @@ func _build_ai_section(parent: VBoxContainer) -> void:
 	generate_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	generate_btn.pressed.connect(_on_ai_generate_pressed)
 	col.add_child(generate_btn)
-	ai_plan_text = _wrap_label("AI plan: describe a change and click Generate Plan.", 11, C_MUTED, true)
+	ai_plan_text = _wrap_label(_t("AI 计划: 描述变更并点击生成计划。", "AI plan: describe a change and click Generate Plan."), 11, C_MUTED, true)
 	col.add_child(ai_plan_text)
 	ai_objects_list = ItemList.new()
 	ai_objects_list.custom_minimum_size = Vector2(0, 80)
@@ -1799,12 +1819,12 @@ func _on_ai_generate_pressed() -> void:
 		return
 	var text := ai_input.text.strip_edges()
 	if text == "":
-		ai_plan_text.text = "AI plan: enter a description first."
+		ai_plan_text.text = _t("AI 计划: 先输入描述。", "AI plan: enter a description first.")
 		ai_plan_text.add_theme_color_override("font_color", C_ORANGE)
 		return
 	var plan := _parse_ai_request(text)
 	if plan.is_empty():
-		ai_plan_text.text = "AI plan: could not parse the request. Try 'move all Props by dY=5' or 'move <name> by dY=5'."
+		ai_plan_text.text = _t("AI 计划: 无法解析请求。尝试 '移动所有物体 dY=5' 或 '移动 <名称> dY=5'。", "AI plan: could not parse the request. Try 'move all Props by dY=5' or 'move <name> by dY=5'.")
 		ai_plan_text.add_theme_color_override("font_color", C_RED)
 		return
 	_ai_plan = plan
@@ -1819,7 +1839,7 @@ func _on_ai_generate_pressed() -> void:
 					float(obj.get("after_x", 0.0)), float(obj.get("after_y", 0.0)), float(obj.get("after_z", 0.0))])
 	var action_label := str(plan.get("action", ""))
 	var param_text := str(plan.get("params", {}))
-	ai_plan_text.text = "AI plan: action=%s | %d object(s) | params=%s\nApprove to commit through MCP, or Reject to discard." % [
+	ai_plan_text.text = _t("AI 计划: 操作=%s | %d 物体 | 参数=%s\n批准通过 MCP 提交,或拒绝丢弃。", "AI plan: action=%s | %d object(s) | params=%s\nApprove to commit through MCP, or Reject to discard.") % [
 		action_label, objects_value.size() if typeof(objects_value) == TYPE_ARRAY else 0, param_text]
 	ai_plan_text.add_theme_color_override("font_color", C_ACCENT)
 	_show_ai_diff_ghosts(plan)
@@ -1845,14 +1865,14 @@ func _show_ai_diff_ghosts(plan: Dictionary) -> void:
 
 func _on_ai_approve_pressed() -> void:
 	if _ai_plan.is_empty():
-		_set_status("AI: no plan to approve.", C_ORANGE)
+		_set_status(_t("AI: 无可批准的计划。", "AI: no plan to approve."), C_ORANGE)
 		return
 	var plan: Dictionary = _ai_plan
 	var action := str(plan.get("action", ""))
 	var params: Dictionary = plan.get("params", {}) if typeof(plan.get("params", {})) == TYPE_DICTIONARY else {}
 	var objects_value: Variant = plan.get("objects", [])
 	if typeof(objects_value) != TYPE_ARRAY:
-		_set_status("AI: plan has no objects.", C_RED)
+		_set_status(_t("AI: 计划无物体。", "AI: plan has no objects."), C_RED)
 		return
 	var count := 0
 	for obj_value in objects_value:
@@ -1867,25 +1887,25 @@ func _on_ai_approve_pressed() -> void:
 			"--dz", "%.6f" % float(params.get("dz", 0.0)),
 		])
 		if response.get("ok", false) != true:
-			_set_status("AI commit stopped: %s" % _friendly_error(response), C_RED)
+			_set_status(_t("AI 提交停止: %s", "AI commit stopped: %s") % _friendly_error(response), C_RED)
 			return
 		_after_backend_response(response, "commit")
 		count += 1
 	for node in ai_ghosts:
 		if node != null:
 			node.visible = false
-	ai_plan_text.text = "AI: committed %d operation(s) through MCP | revision %d." % [count, revision]
+	ai_plan_text.text = _t("AI: 已通过 MCP 提交 %d 次操作 | 版本 %d。", "AI: committed %d operation(s) through MCP | revision %d.") % [count, revision]
 	ai_plan_text.add_theme_color_override("font_color", C_GREEN)
-	_set_status("AI assistant committed %d operation(s) | revision %d." % [count, revision], C_GREEN)
+	_set_status(_t("AI 助手已提交 %d 次操作 | 版本 %d。", "AI assistant committed %d operation(s) | revision %d.") % [count, revision], C_GREEN)
 
 
 func _on_ai_reject_pressed() -> void:
 	for node in ai_ghosts:
 		if node != null:
 			node.visible = false
-	ai_plan_text.text = "AI plan rejected. No canonical mutation (revision %d)." % revision
+	ai_plan_text.text = _t("AI 计划已拒绝。无 canonical 变更 (版本 %d)。", "AI plan rejected. No canonical mutation (revision %d).") % revision
 	ai_plan_text.add_theme_color_override("font_color", C_ORANGE)
-	_set_status("AI plan rejected; no canonical mutation (revision %d, hash %s)." % [revision, _short_hash()], C_MUTED)
+	_set_status(_t("AI 计划已拒绝; 无 canonical 变更 (版本 %d, 哈希 %s)。", "AI plan rejected; no canonical mutation (revision %d, hash %s).") % [revision, _short_hash()], C_MUTED)
 
 
 func _parse_ai_request(text: String) -> Dictionary:
@@ -1937,7 +1957,7 @@ func _parse_ai_request(text: String) -> Dictionary:
 
 
 func _build_duplicate_section(parent: VBoxContainer) -> void:
-	parent.add_child(_section_header("DUPLICATE / DELETE  /  ARRAY", C_ORANGE))
+	parent.add_child(_section_header(_t("复制 / 删除 / 阵列", "DUPLICATE / DELETE  /  ARRAY"), C_ORANGE))
 	var card := _panel(Color("#0b1622"), Color("#5a3a1a"), 7, 9)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(card)
@@ -1984,16 +2004,16 @@ func _build_duplicate_section(parent: VBoxContainer) -> void:
 	array_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	array_btn.pressed.connect(_on_array_pressed)
 	col.add_child(array_btn)
-	duplicate_status = _wrap_label("Duplicate: select a Prop, click Duplicate. Array: select a Prop, set dY + count, click Array Place.", 11, C_MUTED, true)
+	duplicate_status = _wrap_label(_t("复制: 选择物体,点击复制。阵列: 选择物体,设置 dY + 数量,点击阵列放置。", "Duplicate: select a Prop, click Duplicate. Array: select a Prop, set dY + count, click Array Place."), 11, C_MUTED, true)
 	col.add_child(duplicate_status)
 
 
 func _on_duplicate_pressed() -> void:
 	if selected_object.is_empty() or str(selected_object.get("kind", "")) != "Prop":
-		_set_status("Duplicate: select a Prop first.", C_ORANGE)
+		_set_status(_t("复制: 先选择一个物体。", "Duplicate: select a Prop first."), C_ORANGE)
 		return
 	var pos: Dictionary = selected_object.get("position", {})
-	_set_status("Duplicating %s via MCP..." % selected_id.substr(0, 8), C_MUTED)
+	_set_status(_t("正在通过 MCP 复制 %s...", "Duplicating %s via MCP...") % selected_id.substr(0, 8), C_MUTED)
 	var response := _run_backend(["duplicate", "--object-id", selected_id])
 	if response.get("ok", false) != true:
 		duplicate_status.text = "Duplicate failed: " + _friendly_error(response)
@@ -2003,18 +2023,18 @@ func _on_duplicate_pressed() -> void:
 	var result: Dictionary = response.get("result", {}) if typeof(response.get("result", {})) == TYPE_DICTIONARY else {}
 	var new_id := str(result.get("new_object_id", ""))
 	_refresh_selection_panel()
-	_set_status("Duplicated %s -> %s | revision %d." % [selected_id.substr(0, 8), new_id.substr(0, 8), revision], C_GREEN)
+	_set_status(_t("已复制 %s -> %s | 版本 %d。", "Duplicated %s -> %s | revision %d.") % [selected_id.substr(0, 8), new_id.substr(0, 8), revision], C_GREEN)
 
 
 func _on_delete_pressed() -> void:
 	if selected_object.is_empty() or str(selected_object.get("kind", "")) != "Prop":
-		_set_status("Delete: select a Prop first.", C_ORANGE)
+		_set_status(_t("删除: 先选择一个物体。", "Delete: select a Prop first."), C_ORANGE)
 		return
 	if confirm_delete_check == null or not confirm_delete_check.button_pressed:
-		_set_status("Delete: tick the confirm checkbox first.", C_ORANGE)
+		_set_status(_t("删除: 先勾选确认框。", "Delete: tick the confirm checkbox first."), C_ORANGE)
 		return
 	var object_id := selected_id
-	_set_status("Deleting %s via MCP..." % object_id.substr(0, 8), C_MUTED)
+	_set_status(_t("正在通过 MCP 删除 %s...", "Deleting %s via MCP...") % object_id.substr(0, 8), C_MUTED)
 	var response := _run_backend(["delete", "--object-id", object_id])
 	if response.get("ok", false) != true:
 		duplicate_status.text = "Delete failed: " + _friendly_error(response)
@@ -2025,19 +2045,19 @@ func _on_delete_pressed() -> void:
 	selected_object = {}
 	selected_objects.clear()
 	_refresh_selection_panel()
-	_set_status("Deleted %s | revision %d." % [object_id.substr(0, 8), revision], C_GREEN)
+	_set_status(_t("已删除 %s | 版本 %d。", "Deleted %s | revision %d.") % [object_id.substr(0, 8), revision], C_GREEN)
 
 
 func _on_array_pressed() -> void:
 	if selected_object.is_empty() or str(selected_object.get("kind", "")) != "Prop":
-		_set_status("Array: select a Prop first.", C_ORANGE)
+		_set_status(_t("阵列: 先选择一个物体。", "Array: select a Prop first."), C_ORANGE)
 		return
 	var base_pos: Dictionary = selected_object.get("position", {})
 	var dy := array_spin_y.value if array_spin_y != null else 0.0
 	var count := int(array_count_spin.value) if array_count_spin != null else 3
 	var base_x := float(base_pos.get("x", 0.0))
 	var base_y := float(base_pos.get("y", 0.0))
-	_set_status("Array placing %d copies at dY=%+.1f via MCP..." % [count, dy], C_MUTED)
+	_set_status(_t("正在通过 MCP 在 dY=%+.1f 阵列放置 %d 个副本...", "Array placing %d copies at dY=%+.1f via MCP...") % [count, dy], C_MUTED)
 	var committed := 0
 	for index in range(count):
 		var new_x := base_x + float(index)
@@ -2046,23 +2066,23 @@ func _on_array_pressed() -> void:
 			"--dx", "%.6f" % (new_x - base_x), "--dy", "%.6f" % dy, "--dz", "0.000000",
 		])
 		if response.get("ok", false) != true:
-			_set_status("Array stopped at copy %d/%d: %s" % [index + 1, count, _friendly_error(response)], C_RED)
+			_set_status(_t("阵列在副本 %d/%d 停止: %s", "Array stopped at copy %d/%d: %s") % [index + 1, count, _friendly_error(response)], C_RED)
 			return
 		_after_backend_response(response, "duplicate")
 		committed += 1
 	_refresh_selection_panel()
-	_set_status("Array placed %d copies | revision %d." % [committed, revision], C_GREEN)
+	_set_status(_t("阵列已放置 %d 个副本 | 版本 %d。", "Array placed %d copies | revision %d.") % [committed, revision], C_GREEN)
 
 
 func _build_evidence_section(parent: VBoxContainer) -> void:
-	parent.add_child(_section_header("EVIDENCE DASHBOARD  (G1-G5)", C_GREEN))
+	parent.add_child(_section_header(_t("证据面板  (G1-G5)", "EVIDENCE DASHBOARD  (G1-G5)"), C_GREEN))
 	var card := _panel(Color("#0b1622"), Color("#28443a"), 7, 9)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(card)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	card.add_child(col)
-	evidence_summary = _wrap_label("Loading G1-G5 evidence...", 11, C_MUTED, true)
+	evidence_summary = _wrap_label(_t("加载 G1-G5 证据...", "Loading G1-G5 evidence..."), 11, C_MUTED, true)
 	col.add_child(evidence_summary)
 	evidence_gates_list = ItemList.new()
 	evidence_gates_list.custom_minimum_size = Vector2(0, 120)
@@ -2106,14 +2126,14 @@ func _on_evidence_refresh_pressed() -> void:
 
 
 func _build_advisory_section(parent: VBoxContainer) -> void:
-	parent.add_child(_section_header("ADVISORIES  (connectivity / risk / nature)", C_ORANGE))
+	parent.add_child(_section_header(_t("建议  (连通性 / 风险 / 自然)", "ADVISORIES  (connectivity / risk / nature)"), C_ORANGE))
 	var card := _panel(Color("#0b1622"), Color("#5a3a1a"), 7, 9)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(card)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	card.add_child(col)
-	advisory_info = _wrap_label("Advisories: evaluating...", 11, C_MUTED, true)
+	advisory_info = _wrap_label(_t("建议: 评估中...", "Advisories: evaluating..."), 11, C_MUTED, true)
 	col.add_child(advisory_info)
 	var refresh_btn := _button("刷新  Refresh", Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
 	refresh_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2168,14 +2188,14 @@ func _on_advisory_refresh_pressed() -> void:
 
 
 func _build_comparison_section(parent: VBoxContainer) -> void:
-	parent.add_child(_section_header("COMPARISON  (revision diff)", C_CYAN))
+	parent.add_child(_section_header(_t("对比  (版本差异)", "COMPARISON  (revision diff)"), C_CYAN))
 	var card := _panel(Color("#0b1622"), Color("#2a425a"), 7, 9)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(card)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	card.add_child(col)
-	comparison_info = _wrap_label("Comparison: load two snapshots to compare.", 11, C_MUTED, true)
+	comparison_info = _wrap_label(_t("对比: 加载两个快照进行对比。", "Comparison: load two snapshots to compare."), 11, C_MUTED, true)
 	col.add_child(comparison_info)
 	var compare_row := HBoxContainer.new()
 	compare_row.add_theme_constant_override("separation", 8)
@@ -2253,14 +2273,14 @@ func _on_compare_pressed() -> void:
 
 
 func _build_layout_plan_section(parent: VBoxContainer) -> void:
-	parent.add_child(_section_header("LAYOUT PLAN  (spawns / routes / cover)", C_ACCENT))
+	parent.add_child(_section_header(_t("布局计划  (出生点 / 路线 / 掩体)", "LAYOUT PLAN  (spawns / routes / cover)"), C_ACCENT))
 	var card := _panel(Color("#0b1622"), Color("#22364b"), 7, 9)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(card)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	card.add_child(col)
-	layout_plan_info = _wrap_label("Layout plan: generate spawn/routes/cover plan from Entry objects.", 11, C_MUTED, true)
+	layout_plan_info = _wrap_label(_t("布局计划: 从入口物体生成出生点/路线/掩体计划。", "Layout plan: generate spawn/routes/cover plan from Entry objects."), 11, C_MUTED, true)
 	col.add_child(layout_plan_info)
 	var plan_row := HBoxContainer.new()
 	plan_row.add_theme_constant_override("separation", 8)
@@ -2307,7 +2327,7 @@ func _on_layout_plan_generate_pressed() -> void:
 
 func _on_layout_plan_apply_pressed() -> void:
 	if _layout_plan_entries.is_empty():
-		_set_status("Apply plan: generate a plan first.", C_ORANGE)
+		_set_status(_t("应用计划: 先生成计划。", "Apply plan: generate a plan first."), C_ORANGE)
 		return
 	var committed := 0
 	for entry_value in _layout_plan_entries:
@@ -2341,23 +2361,23 @@ func _on_layout_plan_apply_pressed() -> void:
 			"--dz", "%.6f" % (ez - float(_obj_base(_find_object(nearest_id)).z)),
 		])
 		if response.get("ok", false) != true:
-			_set_status("Plan apply stopped: %s" % _friendly_error(response), C_RED)
+			_set_status(_t("计划应用停止: %s", "Plan apply stopped: %s") % _friendly_error(response), C_RED)
 			return
 		_after_backend_response(response, "duplicate")
 		committed += 1
 	_refresh_selection_panel()
-	_set_status("Layout plan applied: %d cover Prop(s) placed near Entry spawn points | revision %d." % [committed, revision], C_GREEN)
+	_set_status(_t("布局计划已应用: %d 个掩体物体放置在入口出生点附近 | 版本 %d。", "Layout plan applied: %d cover Prop(s) placed near Entry spawn points | revision %d.") % [committed, revision], C_GREEN)
 
 
 func _build_performance_section(parent: VBoxContainer) -> void:
-	parent.add_child(_section_header("PERFORMANCE  (test / metrics)", C_GREEN))
+	parent.add_child(_section_header(_t("性能  (测试 / 指标)", "PERFORMANCE  (test / metrics)"), C_GREEN))
 	var card := _panel(Color("#0b1622"), Color("#28443a"), 7, 9)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(card)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	card.add_child(col)
-	performance_info = _wrap_label("Performance: loading metrics...", 11, C_MUTED, true)
+	performance_info = _wrap_label(_t("性能: 加载指标...", "Performance: loading metrics..."), 11, C_MUTED, true)
 	col.add_child(performance_info)
 	var refresh_perf := _button("刷新  Refresh", Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
 	refresh_perf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2384,14 +2404,14 @@ func _on_performance_refresh_pressed() -> void:
 	performance_info.add_theme_color_override("font_color", C_GREEN if frame_time < 0.033 else C_ORANGE)
 
 func _build_test_launcher_section(parent: VBoxContainer) -> void:
-	parent.add_child(_section_header("TEST LAUNCHER  (isolated Warband flow)", C_ORANGE))
+	parent.add_child(_section_header(_t("测试启动器  (隔离 Warband 流程)", "TEST LAUNCHER  (isolated Warband flow)"), C_ORANGE))
 	var card := _panel(Color("#0b1622"), Color("#5a3a1a"), 7, 9)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(card)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	card.add_child(col)
-	test_launcher_status = _wrap_label("Launch the isolated Warband test flow from an export entry.", 11, C_MUTED, true)
+	test_launcher_status = _wrap_label(_t("从导出入口启动隔离的 Warband 测试流程。", "Launch the isolated Warband test flow from an export entry."), 11, C_MUTED, true)
 	col.add_child(test_launcher_status)
 	var launch_btn := _button("启动测试  Launch Test Flow", Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
 	launch_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2404,14 +2424,14 @@ func _build_test_launcher_section(parent: VBoxContainer) -> void:
 
 
 func _on_test_launch_pressed() -> void:
-	_set_status("Launching isolated Warband test flow...", C_MUTED)
+	_set_status(_t("正在启动隔离的 Warband 测试流程...", "Launching isolated Warband test flow..."), C_MUTED)
 	var repo: String = get_script().resource_path.get_base_dir().get_base_dir().get_base_dir()
 	var script: String = repo + "/tools/compatibility/test_staged_battle.py"
 	if not FileAccess.file_exists(script):
 		script = repo + "/tests/Mcp/run.sh"
 	test_launcher_status.text = "Test flow script: %s\nRun it in a terminal to launch the isolated Warband test.\nG2 verification only; G3-G5 NOT VERIFIED." % script
 	test_launcher_status.add_theme_color_override("font_color", C_MUTED)
-	_set_status("Test flow script ready | G2 verification only; G3-G5 NOT VERIFIED.", C_MUTED)
+	_set_status(_t("测试流程脚本就绪 | 仅 G2 验证;G3-G5 未验证。", "Test flow script ready | G2 verification only; G3-G5 NOT VERIFIED."), C_MUTED)
 
 
 func _on_test_log_pressed() -> void:
@@ -2460,7 +2480,7 @@ func _on_recent_selected(index: int) -> void:
 	var path := str(recent_list.get_item_metadata(index))
 	if path == "" or path == project_path:
 		return
-	_set_status("Loading recent project %s..." % path.get_file(), C_MUTED)
+	_set_status(_t("正在加载最近项目 %s...", "Loading recent project %s...") % path.get_file(), C_MUTED)
 	var saved_project := project_path
 	project_path = path
 	var response := _run_backend(["snapshot"])
@@ -2470,17 +2490,17 @@ func _on_recent_selected(index: int) -> void:
 		if not snap_value.is_empty():
 			project_path = path
 			_apply_snapshot(snap_value, true)
-			_set_status("Loaded recent project %s | revision %d." % [path.get_file(), snap_value.get("revision", -1)], C_GREEN)
+			_set_status(_t("已加载最近项目 %s | 版本 %d。", "Loaded recent project %s | revision %d.") % [path.get_file(), snap_value.get("revision", -1)], C_GREEN)
 			return
 		_set_status(_friendly_error(response), C_RED)
 		return
 	var snapshot: Dictionary = response.get("snapshot", {}) if typeof(response.get("snapshot", {})) == TYPE_DICTIONARY else {}
 	if snapshot.is_empty():
-		_set_status("Recent project returned no snapshot.", C_RED)
+		_set_status(_t("最近项目未返回快照。", "Recent project returned no snapshot."), C_RED)
 		return
 	project_path = path
 	_apply_snapshot(snapshot, true)
-	_set_status("Loaded recent private project %s | revision %d | view-only; ownership is per-session." % [
+	_set_status(_t("已加载最近私有项目 %s | 版本 %d | 仅查看;所有权按会话。", "Loaded recent private project %s | revision %d | view-only; ownership is per-session.") % [
 		path.get_file(), snapshot.get("revision", -1)], C_GREEN)
 
 
@@ -2579,13 +2599,13 @@ func _apply_snapshot(snap: Dictionary, reset_view: bool) -> void:
 		terrain_note = "terrain %dx%d (%d vertices, %d pages)" % [
 			terrain_width, terrain_height, terrain_vertex_count, _terrain_page_count()]
 	else:
-		terrain_note = "terrain %s: %s" % [terrain_status, terrain_diagnostic]
-	var resource_note := "BRF unresolved (module_status=%s)" % resource_module_status
+		terrain_note = _t("地形 %s: %s", "terrain %s: %s") % [terrain_status, terrain_diagnostic]
+	var resource_note := _t("BRF 未解析 (module_status=%s)", "BRF unresolved (module_status=%s)") % resource_module_status
 	if resource_module_status == "available":
-		resource_note = "BRF %d resolved / %d placeholders (%d texture load failures)" % [
+		resource_note = _t("BRF %d 已解析 / %d 占位符 (%d 纹理加载失败)", "BRF %d resolved / %d placeholders (%d texture load failures)") % [
 			resource_resolved_count, resource_placeholder_count, texture_load_failures]
 	_set_status(
-		"Ready | loaded %d objects via MCP in %d bounded pages | %s | %s." % [
+		_t("就绪 | 通过 MCP 在 %d 个有界页面中加载 %d 个物体 | %s | %s。", "Ready | loaded %d objects via MCP in %d bounded pages | %s | %s.") % [
 			object_count, _page_count(), terrain_note, resource_note],
 		C_GREEN if terrain_available and resource_module_status == "available" and texture_load_failures == 0 and resource_unresolved_count == 0 else C_ORANGE)
 
@@ -2847,7 +2867,7 @@ func _refresh_export_label() -> void:
 
 
 func _on_export_center_refresh_pressed() -> void:
-	_set_status("Export center: listing staged runs...", C_MUTED)
+	_set_status(_t("导出中心: 列出暂存运行...", "Export center: listing staged runs..."), C_MUTED)
 	var response := _run_backend(["list-runs"])
 	if response.get("ok", false) != true:
 		_set_status(_friendly_error(response), C_RED)
@@ -2886,7 +2906,7 @@ func _on_export_center_selected(index: int) -> void:
 	for run_value in _staged_runs:
 		if typeof(run_value) == TYPE_DICTIONARY and str((run_value as Dictionary).get("run_id", "")) == run_id:
 			var staged_path := str((run_value as Dictionary).get("staged_path", ""))
-			_set_status("Staged run %s | revision %s | staged path:\n%s\nG1 PASS (fixed Native sample) | G2-G5 NOT VERIFIED" % [
+			_set_status(_t("暂存运行 %s | 版本 %s | 暂存路径:\n%s\nG1 通过 (固定 Native 样本) | G2-G5 未验证", "Staged run %s | revision %s | staged path:\n%s\nG1 PASS (fixed Native sample) | G2-G5 NOT VERIFIED") % [
 				run_id, (run_value as Dictionary).get("revision", "?"), staged_path], C_MUTED)
 			return
 
@@ -2896,10 +2916,10 @@ func _on_export_center_revalidate_pressed() -> void:
 		return
 	var selected := export_center_list.get_selected_items()
 	if selected.is_empty():
-		_set_status("Select a staged run to revalidate.", C_ORANGE)
+		_set_status(_t("选择一个暂存运行来重新验证。", "Select a staged run to revalidate."), C_ORANGE)
 		return
 	var run_id := str(export_center_list.get_item_metadata(selected[0]))
-	_set_status("Revalidating staged run %s via MCP..." % run_id, C_MUTED)
+	_set_status(_t("正在通过 MCP 重新验证暂存运行 %s...", "Revalidating staged run %s via MCP...") % run_id, C_MUTED)
 	var response := _run_backend(["revalidate-run", "--run-id", run_id])
 	if response.get("ok", false) != true:
 		_set_status(_friendly_error(response), C_RED)
@@ -3935,7 +3955,7 @@ func _on_minimap_jump(native_x: float, native_y: float) -> void:
 	orbit_center = Vector3(native_x * NATIVE_SCALE, orbit_center.y, native_y * NATIVE_SCALE)
 	orbit_distance = clampf(orbit_distance, 6.0, 60.0)
 	_update_camera()
-	_set_status("Mini-map jump: native (%.1f, %.1f) | revision %d | view-only, no canonical mutation." % [
+	_set_status(_t("小地图跳转: 原生 (%.1f, %.1f) | 版本 %d | 仅查看,无 canonical 变更。", "Mini-map jump: native (%.1f, %.1f) | revision %d | view-only, no canonical mutation.") % [
 		native_x, native_y, revision], C_MUTED)
 
 
@@ -4034,7 +4054,7 @@ func _overview() -> void:
 
 func _focus_selected() -> void:
 	if selected_object.is_empty():
-		_set_status("No target to focus. Select an object marker in the 3D view first.", C_ORANGE)
+		_set_status(_t("无聚焦目标。先在 3D 视图中选择物体标记。", "No target to focus. Select an object marker in the 3D view first."), C_ORANGE)
 		return
 	orbit_center = _marker_center(selected_object)
 	orbit_distance = 7.5
@@ -4095,7 +4115,7 @@ func _camera_preset(preset: String) -> void:
 				orbit_pitch = 0.62
 				orbit_distance = 9.0
 	_update_camera()
-	_set_status("Camera preset: %s | revision %d (view-only, no canonical mutation)." % [preset, revision], C_MUTED)
+	_set_status(_t("摄像机预设: %s | 版本 %d (仅查看,无 canonical 变更)。", "Camera preset: %s | revision %d (view-only, no canonical mutation).") % [preset, revision], C_MUTED)
 
 
 func _on_camera_preset_pressed(preset: String) -> void:
@@ -4114,11 +4134,11 @@ func _on_bookmark_add_pressed() -> void:
 
 func _on_bookmark_jump_pressed() -> void:
 	if bookmark_list_container == null or bookmark_list_container.item_count == 0:
-		_set_status("No bookmarks yet. Add one first.", C_ORANGE)
+		_set_status(_t("暂无书签。先添加一个。", "No bookmarks yet. Add one first."), C_ORANGE)
 		return
 	var selected := bookmark_list_container.get_selected_items()
 	if selected.is_empty():
-		_set_status("Select a bookmark to jump.", C_ORANGE)
+		_set_status(_t("选择一个书签来跳转。", "Select a bookmark to jump."), C_ORANGE)
 		return
 	_on_bookmark_selected(selected[0])
 
@@ -4130,7 +4150,7 @@ func _on_bookmark_selected(index: int) -> void:
 	orbit_pitch = bookmark["pitch"]
 	orbit_distance = bookmark["distance"]
 	_update_camera()
-	_set_status("Jumped to bookmark: %s (revision %d, view-only)." % [str(bookmark["name"]), revision], C_MUTED)
+	_set_status(_t("已跳转到书签: %s (版本 %d,仅查看)。", "Jumped to bookmark: %s (revision %d, view-only).") % [str(bookmark["name"]), revision], C_MUTED)
 
 
 func _refresh_bookmarks() -> void:
@@ -4158,11 +4178,11 @@ func _ensure_dir(path: String) -> void:
 func _on_screenshot_pressed(with_hud: bool) -> void:
 	var viewport_texture: Texture2D = get_viewport().get_texture()
 	if viewport_texture == null:
-		_set_status("Screenshot failed: viewport texture is null.", C_RED)
+		_set_status(_t("截图失败:视口纹理为空。", "Screenshot failed: viewport texture is null."), C_RED)
 		return
 	var image := viewport_texture.get_image()
 	if image == null:
-		_set_status("Screenshot failed: could not read viewport image.", C_RED)
+		_set_status(_t("截图失败:无法读取视口图像。", "Screenshot failed: could not read viewport image."), C_RED)
 		return
 	if not with_hud:
 		_hide_hud_for_capture()
@@ -4176,7 +4196,7 @@ func _on_screenshot_pressed(with_hud: bool) -> void:
 		dir_path, timestamp, revision, "hud" if with_hud else "nohud"]
 	var err := image.save_png(filename)
 	if err != OK:
-		_set_status("Screenshot save failed (code %d)." % err, C_RED)
+		_set_status(_t("截图保存失败 (代码 %d)。", "Screenshot save failed (code %d).") % err, C_RED)
 		return
 	var meta := {
 		"schema_version": 1, "revision": revision, "content_hash": content_hash,
@@ -4189,7 +4209,7 @@ func _on_screenshot_pressed(with_hud: bool) -> void:
 	if meta_file != null:
 		meta_file.store_string(JSON.stringify(meta, "", 2))
 		meta_file.close()
-	_set_status("Screenshot saved: %s | revision %d | HUD=%s | metadata: %s" % [
+	_set_status(_t("截图已保存: %s | 版本 %d | HUD=%s | 元数据: %s", "Screenshot saved: %s | revision %d | HUD=%s | metadata: %s") % [
 		filename, revision, _bool_text(with_hud), meta_path], C_GREEN)
 
 
@@ -4448,7 +4468,7 @@ func _finish_marquee() -> void:
 			_select_object(str(selected_objects[0]))
 	_update_highlight()
 	_refresh_selection_panel()
-	_set_status("Marquee selected %d Prop(s) | revision %d (selection only, no canonical mutation)." % [
+	_set_status(_t("框选已选 %d 个物体 | 版本 %d (仅选择,无 canonical 变更)。", "Marquee selected %d Prop(s) | revision %d (selection only, no canonical mutation).") % [
 		selected_objects.size(), revision], C_MUTED)
 
 
@@ -4494,7 +4514,7 @@ func _handle_shortcut(key: InputEventKey) -> void:
 		_on_redo_pressed()
 		return
 	if key.keycode == KEY_S and key.control:
-		_set_status("Refreshing snapshot...", C_MUTED)
+		_set_status(_t("刷新快照...", "Refreshing snapshot..."), C_MUTED)
 		var response := _run_backend(["snapshot"])
 		_after_backend_response(response, "snapshot")
 		return
@@ -4523,7 +4543,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			elif key.keycode == KEY_ESCAPE:
 				if dragging or (pending_drag_label != null and pending_drag_label.text.begins_with("pending")):
 					_cancel_pending_drag()
-					_set_status("Drag preview canceled. No canonical mutation (revision %d, hash %s)." % [revision, _short_hash()], C_MUTED)
+					_set_status(_t("拖拽预览已取消。无 canonical 变更 (版本 %d, 哈希 %s)。", "Drag preview canceled. No canonical mutation (revision %d, hash %s).") % [revision, _short_hash()], C_MUTED)
 					get_viewport().set_input_as_handled()
 
 
@@ -4656,10 +4676,10 @@ func _cancel_pending_drag() -> void:
 
 func _commit_pending_drag() -> void:
 	if selected_object.is_empty() or str(selected_object.get("kind", "")) != "Prop":
-		_set_status("ERROR [no_selection] Select a Prop to drag.", C_RED)
+		_set_status(_t("错误 [no_selection] 选择一个物体来拖拽。", "ERROR [no_selection] Select a Prop to drag."), C_RED)
 		return
 	if drag_pending_native == drag_start_native:
-		_set_status("ERROR [no_change] The drag did not move the object.", C_RED)
+		_set_status(_t("错误 [no_change] 拖拽未移动物体。", "ERROR [no_change] The drag did not move the object."), C_RED)
 		return
 	var dx := drag_pending_native.x - drag_start_native.x
 	var dy := drag_pending_native.y - drag_start_native.y
@@ -4771,19 +4791,19 @@ func _after_backend_response(response: Dictionary, action: String) -> void:
 		spin_y.value = 0.0
 		spin_z.value = 0.0
 		var stale_now := bool(validation.get("ai_mesh_stale", false))
-		_set_status(
-			"Committed move at revision %d.\nai_mesh_stale=%s | can_export=%s | flow: preview -> commit in one MCP session" % [
+		_set_status(_t("
+			已提交移动,版本 %d。\nai_mesh_stale=%s | can_export=%s | 流程: 预览 -> 在一个 MCP 会话中提交", "Committed move at revision %d.\nai_mesh_stale=%s | can_export=%s | flow: preview -> commit in one MCP session") % [
 				revision, _bool_text(stale_now), _bool_text(validation.get("can_export", false))],
 			C_GREEN)
 	elif action == "undo" or action == "redo":
 		_set_status(
 			"%s committed. Revision %d | restored content hash %s." % [
-				"Redo" if action == "redo" else "Undo", revision, _short_hash()],
+				_t("重做", "Redo") if action == "redo" else _t("撤销", "Undo"), revision, _short_hash()],
 			C_GREEN)
 	elif action == "duplicate" or action == "delete":
 		_set_status(
-			"%s done. Revision %d | content hash %s | %d objects." % [
-				"Duplicate" if action == "duplicate" else "Delete",
+			_t("%s 完成。版本 %d | 内容哈希 %s | %d 物体。", "%s done. Revision %d | content hash %s | %d objects.") % [
+				_t("复制", "Duplicate") if action == "duplicate" else _t("删除", "Delete"),
 				revision, _short_hash(), object_count],
 			C_GREEN)
 	elif action == "export":
@@ -4791,22 +4811,22 @@ func _after_backend_response(response: Dictionary, action: String) -> void:
 		_refresh_export_label()
 		_on_export_center_refresh_pressed()
 		_set_status(
-			"Export validated at revision %d.\nStaged SCO matches validation.json | G1 PASS (fixed Native sample) | G2-G5 NOT VERIFIED" % revision,
+			_t("导出已在版本 %d 验证。\n暂存 SCO 与 validation.json 匹配 | G1 通过 (固定 Native 样本) | G2-G5 未验证", "Export validated at revision %d.\nStaged SCO matches validation.json | G1 PASS (fixed Native sample) | G2-G5 NOT VERIFIED") % revision,
 			C_GREEN)
 	_refresh_export_label()
 
 
 func _commit_move(dx: float, dy: float, dz: float) -> void:
 	if selected_object.is_empty():
-		_set_status("ERROR [no_selection] Select an object in the 3D view first.", C_RED)
+		_set_status(_t("错误 [no_selection] 先在 3D 视图中选择物体。", "ERROR [no_selection] Select an object in the 3D view first."), C_RED)
 		return
 	if not is_finite(dx) or not is_finite(dy) or not is_finite(dz):
-		_set_status("ERROR [invalid_position] Offsets must be finite numbers.", C_RED)
+		_set_status(_t("错误 [invalid_position] 偏移量必须是有限数字。", "ERROR [invalid_position] Offsets must be finite numbers."), C_RED)
 		return
 	if dx == 0.0 and dy == 0.0 and dz == 0.0:
-		_set_status("ERROR [no_change] X, Y and Z offsets are all zero.", C_RED)
+		_set_status(_t("错误 [no_change] X, Y, Z 偏移量全为零。", "ERROR [no_change] X, Y and Z offsets are all zero."), C_RED)
 		return
-	_set_status("Commit Move: preview -> commit via MCP...", C_MUTED)
+	_set_status(_t("提交移动: 预览 -> 通过 MCP 提交...", "Commit Move: preview -> commit via MCP..."), C_MUTED)
 	var response := _run_backend([
 		"commit-move", "--object-id", selected_id,
 		"--dx", "%.6f" % dx, "--dy", "%.6f" % dy, "--dz", "%.6f" % dz,
@@ -4826,7 +4846,7 @@ func _selected_props() -> Array:
 func _on_batch_preview_pressed() -> void:
 	var props := _selected_props()
 	if props.is_empty():
-		_set_status("Batch preview: select Props first (Shift+click or marquee).", C_ORANGE)
+		_set_status(_t("批量预览: 先选择物体 (Shift+点击或框选)。", "Batch preview: select Props first (Shift+click or marquee)."), C_ORANGE)
 		return
 	var dy := batch_spin_y.value if batch_spin_y != null else 0.0
 	for index in range(batch_ghosts.size()):
@@ -4837,21 +4857,21 @@ func _on_batch_preview_pressed() -> void:
 			batch_ghosts[index].position = Vector3(base.x, base.y, base.z + dy)
 		else:
 			batch_ghosts[index].visible = false
-	_set_status("Batch preview: %d Prop(s) at dY=%+.2f | revision %d (preview only, no canonical mutation)." % [
+	_set_status(_t("批量预览: %d 个物体在 dY=%+.2f | 版本 %d (仅预览,无 canonical 变更)。", "Batch preview: %d Prop(s) at dY=%+.2f | revision %d (preview only, no canonical mutation).") % [
 		props.size(), dy, revision], C_ORANGE)
 
 
 func _on_batch_commit_pressed() -> void:
 	var props := _selected_props()
 	if props.is_empty():
-		_set_status("Batch commit: select Props first (Shift+click or marquee).", C_ORANGE)
+		_set_status(_t("批量提交: 先选择物体 (Shift+点击或框选)。", "Batch commit: select Props first (Shift+click or marquee)."), C_ORANGE)
 		return
 	if batch_spin_y == null or batch_spin_y.value == 0.0:
-		_set_status("Batch commit: set a non-zero dY first.", C_RED)
+		_set_status(_t("批量提交: 先设置非零 dY。", "Batch commit: set a non-zero dY first."), C_RED)
 		return
 	var dy := batch_spin_y.value
 	var count := props.size()
-	_set_status("Batch commit: committing %d Prop(s) at dY=%+.2f via MCP..." % [count, dy], C_MUTED)
+	_set_status(_t("批量提交: 通过 MCP 提交 %d 个物体在 dY=%+.2f...", "Batch commit: committing %d Prop(s) at dY=%+.2f via MCP...") % [count, dy], C_MUTED)
 	for index in range(count):
 		var obj: Dictionary = props[index]
 		var object_id := str(obj.get("id", ""))
@@ -4860,14 +4880,14 @@ func _on_batch_commit_pressed() -> void:
 			"--dx", "0.000000", "--dy", "%.6f" % dy, "--dz", "0.000000",
 		])
 		if response.get("ok", false) != true:
-			_set_status("Batch commit stopped at object %d/%d: %s" % [
+			_set_status(_t("批量提交在物体 %d/%d 停止: %s", "Batch commit stopped at object %d/%d: %s") % [
 				index + 1, count, _friendly_error(response)], C_RED)
 			return
 		_after_backend_response(response, "commit")
 	for node in batch_ghosts:
 		if node != null:
 			node.visible = false
-	_set_status("Batch commit done: %d Prop(s) committed at dY=%+.2f | revision %d." % [
+	_set_status(_t("批量提交完成: %d 个物体已在 dY=%+.2f 提交 | 版本 %d。", "Batch commit done: %d Prop(s) committed at dY=%+.2f | revision %d.") % [
 		count, dy, revision], C_GREEN)
 
 
@@ -4884,19 +4904,19 @@ func _on_minus_y_pressed() -> void:
 
 
 func _on_undo_pressed() -> void:
-	_set_status("Undo: requesting MapCore undo via MCP...", C_MUTED)
+	_set_status(_t("撤销: 通过 MCP 请求 MapCore 撤销...", "Undo: requesting MapCore undo via MCP..."), C_MUTED)
 	var response := _run_backend(["undo"])
 	_after_backend_response(response, "undo")
 
 
 func _on_redo_pressed() -> void:
-	_set_status("Redo: requesting MapCore redo via MCP...", C_MUTED)
+	_set_status(_t("重做: 通过 MCP 请求 MapCore 重做...", "Redo: requesting MapCore redo via MCP..."), C_MUTED)
 	var response := _run_backend(["redo"])
 	_after_backend_response(response, "redo")
 
 
 func _on_export_pressed() -> void:
-	_set_status("Export: validating and staging via MCP...", C_MUTED)
+	_set_status(_t("导出: 通过 MCP 验证和暂存...", "Export: validating and staging via MCP..."), C_MUTED)
 	var response := _run_backend(["export"])
 	_after_backend_response(response, "export")
 
@@ -4990,7 +5010,7 @@ func _capture_and_quit(path: String) -> void:
 		"viewport_size": [subviewport.size.x, subviewport.size.y],
 		"window_size": [get_window().size.x, get_window().size.y],
 		"auto_select_kind": auto_select_kind,
-		"ui_language": "English",
+		"ui_language": "Chinese",
 	}
 	print("GODOT_CAPTURE_JSON=" + JSON.stringify(info))
 	get_tree().quit(0)
