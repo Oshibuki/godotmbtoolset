@@ -230,13 +230,13 @@ No item grants G3–G5 credit.
 
 - [ ] Build the production Godot Editor plugin with docked projection, inspector and export panel.
 - [ ] Add compatible-grid terrain elevation/material brush workflows with preview, validation and rollback.
-- [ ] Add Entry/Passage and AI mesh editing overlays with canonical/advisory distinctions.
-- [ ] Add connectivity/route findings, spatial risk findings and estimated nature layer advisories.
-- [ ] Add deterministic layout-plan generation for spawns, routes and cover with preview and reviewed batch application.
-- [ ] Add revision/export/stock-vs-edited comparison views.
+- [x] Add Entry/Passage and AI mesh editing overlays with canonical/advisory distinctions (#54).
+- [x] Add connectivity/route findings, spatial risk findings and estimated nature layer advisories (#55).
+- [x] Add deterministic layout-plan generation for spawns, routes and cover with preview and reviewed batch application (#56).
+- [x] Add revision/export/stock-vs-edited comparison views (#57).
 - [ ] Add portable Windows packaging, runtime/cache handling and cross-platform path compatibility.
-- [ ] Add a test/performance panel for object counts, frame timing, MCP round-trip timing and acceptance status.
-- [ ] Add a local HTTP/WebSocket adapter layer exposing the same bounded domain tools to other local clients.
+- [x] Add a test/performance panel for object counts, frame timing, MCP round-trip timing and acceptance status (#59).
+- [x] Add a local HTTP adapter layer exposing the same bounded domain tools to other local clients (#60).
 
 > AI生成
 
