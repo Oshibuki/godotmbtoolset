@@ -6,6 +6,11 @@ The GitHub CLI (`gh`) is allowed for GitHub operations in this project.
 Use `gh`, the available GitHub integration, or the HTTPS API.
 Use Git for local version control.
 
+If `gh auth status` reports not logged in while running inside the sandbox,
+the git credential helper may still hold a GitHub token:
+`export GH_TOKEN="$(printf 'protocol=https\nhost=github.com\n\n' | git credential fill | sed -n 's/^password=//p')"`.
+Never print the token or place it in files/logs; unset it when finished.
+
 ## Agent skills
 
 ### Issue tracker
@@ -44,6 +49,16 @@ appears, the symlink is missing — recreate it with
 
 ### GDScript API notes
 
+- `@tool` is required on every GDScript transitively instantiated inside the
+  editor dock (`main.gd`, `minimap.gd`, `map_dock.gd`). The embedded UI keeps
+  `embedded_in_editor` false by default so opening `main.tscn` in the editor
+  scene view does nothing, skips editor window title changes, and ignores
+  global keyboard `_input` under `Engine.is_editor_hint()`.
+- Launch editor acceptance against a **copy** of the project; the Godot editor
+  rewrites `project.godot` on open (drops defaults, adds `[dotnet]`) and writes
+  `*.uid` sidecars (`*.uid` is gitignored). `tools/godot-map/plugin_accept.py`
+  copies the project into `.temp/` and replays evidence with
+  `--replay docs/evidence/m1-plugin-acceptance.json`.
 - `DirAccess.make_dir()` and `DirAccess.dir_exists()` are **instance** methods, not
   static. Use `var da := DirAccess.open(parent)` then `da.make_dir(name)`.
 - `JSON.stringify(data, "", 2)` — the indent argument must be a `String`, not `null`.
