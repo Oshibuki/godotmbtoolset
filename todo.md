@@ -256,13 +256,11 @@ so P1 is 16/16 and P2 is 8/9 (only portable Windows packaging open). MapCore
 structural add/remove is implemented at state/journal level
 (`MapProject.AddObject/AddObjects/RemoveObject/DuplicateObject/DeleteObject`,
 `SceneModel.ApplyObjects`, `SerializeObjects`) — no ScoFormat extension is
-missing. Known gaps recorded in `AGENTS.md`: `DeleteObject` double-locks
-`.writer` (Prop delete throws `IOException`), and staging export is slot-indexed
-so add throws `ArgumentOutOfRangeException` in `Serialize` while remove fails
-`InvalidDataException("Staged structure does not match the scene")`. Follow-up
-tickets needed before claiming structural export or MCP `delete` support.
-`check.sh --godot` now runs GUI acceptance with `--no-write` and replays
-`docs/evidence/godot-map-gui.json`, leaving the worktree clean.
+missing. The two gaps found during the #90 check are fixed and covered by
+evidence: `DeleteObject` now removes under one writer lock (`39acc22`), and
+`Serialize` switches to a validated full-object structural path for add/remove
+states (`6688680`). `check.sh --godot` runs GUI acceptance with `--no-write` and
+replays `docs/evidence/godot-map-gui.json`, leaving the worktree clean.
 
 ### P2: production editor, domain depth and platform
 
@@ -305,5 +303,7 @@ tickets needed before claiming structural export or MCP `delete` support.
 - [x] Shared mutable state. Each prototype owns its canonical state, brief, questions and exports.
 - [x] Smallest safe decomposition. Two owners coordinate the prepare command and snapshot prototype metadata.
 - [x] Delegate code-writing with named launch metadata shape and behavioral acceptance.
-- [ ] Verify on the matching surface. Real create/edit/fork/reopen and Godot callbacks; source/parent bytes unchanged.
-- [ ] Review and report the supported Warband scope and agent host responsibilities.
+- [x] Verify on the matching surface. Real launcher create/fork/reopen and 4 backend workflow tests passed; full `tools/check.sh --godot` passed with 74 compatibility tests and real GUI/plugin acceptance. Source/parent canonical bytes unchanged.
+- [x] Review and report the supported Warband scope and agent host responsibilities in docs/getting-started.md and generated AGENT_BRIEF.md.
+
+> AI生成

@@ -18,7 +18,7 @@ internal sealed class SceneModel
     private readonly string initialTerrainFingerprint;
     private readonly string initialAiMeshFingerprint;
     private readonly string initialObjectDigest;
-    private readonly (ObjectKind Kind, uint NativeId)[] initialSlots;
+    private readonly (ObjectKind Kind, uint NativeId, string Name)[] initialSlots;
     private readonly Dictionary<Guid, (uint Garbage, byte[] NameBytes)> originalRecords;
 
     internal SceneSnapshot Initial { get; }
@@ -61,7 +61,7 @@ internal sealed class SceneModel
 
         fixedContentHash = HashFixedContent(file);
         var initial = objects.MoveToImmutable();
-        initialSlots = [.. initial.Select(o => (o.Kind, o.NativeId))];
+        initialSlots = [.. initial.Select(o => (o.Kind, o.NativeId, o.Name))];
         initialObjectDigest = ObjectDigest(initial);
         Initial = new SceneSnapshot(0, Hash(initial), file.Version, initial,
             terrain is null ? null : new(terrain.Width, terrain.Height, terrain.Layers.Count),
@@ -536,7 +536,8 @@ internal sealed class SceneModel
         if (objects.Length != initialSlots.Length) return true;
         for (var i = 0; i < objects.Length; i++)
         {
-            if (objects[i].Kind != initialSlots[i].Kind || objects[i].NativeId != initialSlots[i].NativeId)
+            if (objects[i].Kind != initialSlots[i].Kind || objects[i].NativeId != initialSlots[i].NativeId
+                || objects[i].Name != initialSlots[i].Name)
                 return true;
         }
         return false;

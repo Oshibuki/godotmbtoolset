@@ -140,8 +140,14 @@ python3 -B tools/godot-map/coordinate_golden_verify.py --no-write
 python3 -B tools/godot-map/coordinate_golden_verify.py --replay docs/evidence/m1-coordinate-mapping.json
 
 step "Godot GUI acceptance"
+evidence_before=$(git -C "$repo" status --porcelain -- docs/evidence)
 bash tools/godot-map/run.sh --accept --no-write
 python3 -B tools/godot-map/accept.py --replay docs/evidence/godot-map-gui.json
+evidence_after=$(git -C "$repo" status --porcelain -- docs/evidence)
+if [[ "$evidence_before" != "$evidence_after" ]]; then
+  echo "Godot GUI acceptance changed tracked docs/evidence; keep check runs read-only (--no-write)." >&2
+  exit 1
+fi
 
 step "Production EditorPlugin acceptance"
 python3 -B tools/godot-map/plugin_accept.py --mcp-dll .temp/godot-map/mcp/Mcp.dll --no-write

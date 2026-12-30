@@ -94,16 +94,18 @@ preview/commit transaction path. Structural add/remove is a separate path:
 (`SceneModel.SerializeObjects`), so no format extension is outstanding. Boundary
 verified in wayfinder #90: `DeleteObject` only allows Prop deletion (Entry/Plant
 rejection is tested); the MCP `duplicate`/`delete` tools wrap these calls.
-Known defects in that path: `DeleteObject` takes `LockWriter` and then calls
-`RemoveObject`, which takes it again, so a Prop delete throws a lock-contention
-`IOException`; and staging export is not structural — `StagingExporter` /
-`MapProject.Serialize` index state objects onto the original parsed source
-slots, so export after `AddObject` throws `ArgumentOutOfRangeException` and
-export after `RemoveObject` fails with
-`InvalidDataException("Staged structure does not match the scene")`.
-`SerializeObjects` is not wired to the exporter and skips the fixed-content
-guard. Do not claim export/replay support for added or removed objects until
-those paths are implemented and covered by evidence; see `todo.md`.
+`DeleteObject` validates and removes under a single writer lock, so Prop delete
+works through MapCore and the MCP `delete` tool (Entry/Plant rejection is
+tested). Staging export supports structural states: `Serialize` keeps the
+slot-indexed `BuildStateFile` + `HashFixedContent` guard when the state object
+list matches the original SCO slots (kind and native ID per slot), and switches
+to a full-object structural path when the list differs. The structural path
+preserves original `NameBytes`/`Garbage` for retained objects, re-parses the
+serialized bytes, verifies version, count and every object's kind/native ID/
+name/position/rotation/scale/EntryNo/MenuEntryNo plus byte-identical canonical
+re-serialization, and stays blocked when `unknown_bytes_at_risk` is set.
+`SerializeObjects` shares that builder and guard. `StagingExporter` needs no
+shape change. Extend those field checks if a new modeled object field is added.
 
 **Content hash is frozen**: `HashFixedContent` and `Hash` are frozen — new edit
 operations (orient, entry, passage, reindex, place, line) must NOT alter the
@@ -119,8 +121,16 @@ Every new MCP tool requires syncing three files: `src/Mcp/Tools.cs` (catalog),
 (assertion list). Read-only tools additionally need `src/Mcp/ReadTools.cs`
 handles/dispatch and `SceneSession` to pass `moduleRoot` they depend on;
 reopened test sessions in `tests/Mcp/client.py` pass `--module-root` so module
-`scenes.txt`/resource reads work without `--import`. `tools/check.sh` validates
-catalog sync — run it before committing.
+`scenes.txt`/resource reads work without `--import`. Each mutating tool needs a
+real success path and a rejection path in `tests/Mcp/replay.py` (a comment
+claiming delete coverage once masked a dead `DeleteObject`). Evidence stdout
+must stay byte-deterministic: never put random IDs, random project paths or
+hashes derived from them into the printed JSON; regenerate with
+`tests/MapCore/run.sh --evidence > docs/evidence/map-core.json` /
+`tests/Mcp/run.sh --evidence > docs/evidence/mcp-export.json`, then re-run the
+plain command to confirm replay equality. `tools/check.sh` validates catalog
+sync and that `--godot` leaves `docs/evidence` untouched — run it before
+committing.
 
 ### HTTP adapter MCP invocation
 
