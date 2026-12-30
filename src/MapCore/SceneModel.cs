@@ -140,6 +140,77 @@ internal sealed class SceneModel
         };
     }
 
+    internal SceneSnapshot ApplyOrient(SceneSnapshot before, IEnumerable<OrientEdit> edits)
+    {
+        var objects = before.Objects.ToBuilder();
+        foreach (var edit in edits)
+        {
+            if (!slots.TryGetValue(edit.ObjectId, out var slot))
+                throw new KeyNotFoundException("Unknown scene object.");
+            var existing = objects[slot];
+            var rotation = edit.Rotation ?? existing.Rotation;
+            var scale = edit.Scale ?? existing.Scale;
+            if (rotation.Length != 9) throw new ArgumentException("rotation must have 9 elements.");
+            if (scale.Length != 3) throw new ArgumentException("scale must have 3 elements.");
+            objects[slot] = existing with { Rotation = rotation.ToImmutableArray(), Scale = scale.ToImmutableArray() };
+        }
+
+        var updated = objects.MoveToImmutable();
+        var hash = Hash(updated);
+        var edited = hash != Initial.ContentHash;
+        return before with
+        {
+            Objects = updated,
+            ContentHash = hash,
+            Validation = new(edited && before.AiMesh is not null, edited && unknownLayout)
+        };
+    }
+
+    internal SceneSnapshot ApplyFields(SceneSnapshot before, IEnumerable<FieldEdit> edits)
+    {
+        var objects = before.Objects.ToBuilder();
+        foreach (var edit in edits)
+        {
+            if (!slots.TryGetValue(edit.ObjectId, out var slot))
+                throw new KeyNotFoundException("Unknown scene object.");
+            var existing = objects[slot];
+            var entryNo = edit.EntryNo ?? existing.EntryNo;
+            var menuEntryNo = edit.MenuEntryNo ?? existing.MenuEntryNo;
+            objects[slot] = existing with { EntryNo = entryNo, MenuEntryNo = menuEntryNo };
+        }
+
+        var updated = objects.MoveToImmutable();
+        var hash = Hash(updated);
+        var edited = hash != Initial.ContentHash;
+        return before with
+        {
+            Objects = updated,
+            ContentHash = hash,
+            Validation = new(edited && before.AiMesh is not null, edited && unknownLayout)
+        };
+    }
+
+    internal SceneSnapshot ApplyReindex(SceneSnapshot before, IEnumerable<ReindexEdit> edits)
+    {
+        var objects = before.Objects.ToBuilder();
+        foreach (var edit in edits)
+        {
+            if (!slots.TryGetValue(edit.ObjectId, out var slot))
+                throw new KeyNotFoundException("Unknown scene object.");
+            objects[slot] = objects[slot] with { EntryNo = edit.EntryNo };
+        }
+
+        var updated = objects.MoveToImmutable();
+        var hash = Hash(updated);
+        var edited = hash != Initial.ContentHash;
+        return before with
+        {
+            Objects = updated,
+            ContentHash = hash,
+            Validation = new(edited && before.AiMesh is not null, edited && unknownLayout)
+        };
+    }
+
     internal byte[] Serialize(SceneSnapshot state)
     {
         if (!state.Validation.CanExport)
@@ -149,8 +220,12 @@ internal sealed class SceneModel
         for (var i = 0; i < state.Objects.Length; i++)
         {
             var obj = state.Objects[i];
-            if (obj.Kind == ObjectKind.Prop)
-                file.MissionObjects[i].Position = [(float)obj.Position.X, (float)obj.Position.Y, (float)obj.Position.Z];
+            file.MissionObjects[i].RotationMatrix = obj.Rotation.Select(x => (float)x).ToArray();
+            file.MissionObjects[i].Position = [(float)obj.Position.X, (float)obj.Position.Y, (float)obj.Position.Z];
+            file.MissionObjects[i].EntryNo = obj.EntryNo;
+            file.MissionObjects[i].MenuEntryNo = obj.MenuEntryNo;
+            if (file.Version > 2)
+                file.MissionObjects[i].Scale = obj.Scale.Select(x => (float)x).ToArray();
         }
 
         var bytes = ScoFormat.Serialize(file);
