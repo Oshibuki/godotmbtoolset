@@ -121,9 +121,9 @@ current G1 evidence to that milestone at G4.
   expected Battle map-start line and a post-load view. The AI mesh stayed
   stale. The MCP export report itself leaves G2 through G5 NOT VERIFIED;
   separate live records establish G2 and, for one staged export, G3. G4 human
-  playtesting passed on staged export run `f0bc6094`; G5 release captures passed
-  with original Steam DLLs (native and wse2 client profiles captured); human
-  Battle remains pending.
+  playtesting passed on staged export run `f0bc6094`; G5 release **PASS** with
+  original Steam DLLs, standard Wine captures (native + wse2), and human-completed
+  Battle with no blocking defects.
 - The [headless C# map core](design/map-core.md) imports a scene, previews
   and commits prop moves, resumes saved edits, and persists LIFO undo.
   The [Native sample replay](evidence/map-core.json) restored the original
@@ -139,8 +139,8 @@ current G1 evidence to that milestone at G4.
   probe reached `Starting map multi_scene_1 in mode multiplayer_bt` and bound
   UDP 7240 under wined3d software rendering. This probe used a stock map
   and satisfies no acceptance gate. G4 human playtesting passed on staged
-  export run `f0bc6094`; G5 release captures passed with original Steam DLLs;
-  human Battle and Steam-DLL balance evidence remain pending.
+  export run `f0bc6094`; G5 release **PASS** with original Steam DLLs and
+  human-completed Battle; no blocking defects.
   G3 is separately recorded for one staged no-steam WSE2 export with both-team
   observer review.
 - The [standard Wine replay](evidence/wine-acceptance-replay.json) passed

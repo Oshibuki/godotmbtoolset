@@ -117,8 +117,7 @@ the next specification.
 
 ### Phase D and E
 - [ ] Update the design, README, evidence record, and handoff with measured Wine results.
-- [x] G5 captures: original Steam DLLs installed, standard Wine captured native (process observed, launcher exit 0) and wse2 (window observed, 398 engine lines) client profiles; DLLs restored to no-steam. Human Battle and balance assessment remain pending. [G5 captures](docs/evidence/g5-steam-captures.json)
-- [ ] Complete G5 human Battle and balance assessment on the captured native/wse2 scenes.
+- [x] G5 release verification: original Steam DLLs, standard Wine captures (native + wse2), human operator completed 3-minute multiplayer_bt Battle on `scn_multi_scene_1` with both-team spawns, infantry/cavalry routes, terrain/collision, 32-slot bot fill and no blocking defects. [G5 captures](docs/evidence/g5-steam-captures.json)
 
 ## Isolated no-steam WSE2 probe
 
