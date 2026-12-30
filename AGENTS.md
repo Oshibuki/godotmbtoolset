@@ -61,6 +61,19 @@ add/remove (duplicate/delete) requires extending `ScoFormat` with object
 insertion/removal, which is a deeper format change. See `todo.md` for the
 blocked item.
 
+**Content hash is frozen**: `HashFixedContent` and the `Hash` method are
+frozen — new edit operations (orient, entry, passage, reindex, place, line)
+must NOT alter hash computation. Only `Serialize` may write additional fields
+(rotation, scale, entryNo, menuEntryNo) for round-trip fidelity. Changing
+hash logic breaks MapCore evidence replay (`tests/MapCore/run.sh`).
+
+### MCP tool 3-file sync
+
+Every new MCP tool requires syncing three files: `src/Mcp/Tools.cs` (catalog),
+`tools/godot-map/backend.py` (MCP_TOOLS list), and `tests/Mcp/client.py`
+(assertion list). `tools/check.sh` validates catalog sync — run it before
+committing.
+
 ### HTTP adapter MCP invocation
 
 `tools/godot-map/http_adapter.py` spawns one MCP stdio process per HTTP
