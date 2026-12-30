@@ -6,6 +6,23 @@ this checklist per immutable run. See
 [ADR 0003](../adr/0003-wine-acceptance-environment.md) and the
 [product scope](../product-scope.md) for the gate definitions.
 
+## Interactive G4 wizard (#73)
+
+The repeatable G4 human playtesting wizard prepares a validated staged export,
+runs the isolated no-steam WSE2 Battle capture, generates review contact
+sheets, asks the operator each human checklist question, and writes the
+per-run checklist separately from automated probe evidence:
+
+```bash
+bash tools/compatibility/g4_human_acceptance_wizard.sh
+```
+
+It writes wizard state under `$HOME/.cache/godotmbtoolset/g4-human-acceptance/`
+and records the completed checklist in `docs/evidence/human-acceptance/`.
+A G4 PASS evidence record is written only when every human check is confirmed.
+The wizard never treats screenshots, probes, or bot counts as human spawn
+evidence on their own.
+
 ## Run identity
 
 - Date and operator:
@@ -46,3 +63,5 @@ this checklist per immutable run. See
 - Screenshots or grouped views:
 - Server or engine logs:
 - Open issues or follow-up work:
+
+> AI生成

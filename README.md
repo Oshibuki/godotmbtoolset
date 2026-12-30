@@ -151,6 +151,17 @@ staged Export and the rejected Plant move error path. At each stage it confirms
 what you see and independently reads MapCore state through a fresh MCP session.
 The final report is written to `.temp/godot-map/manual-acceptance-<timestamp>.json`.
 
+For G4 human Battle playtesting (#73), the repeatable wizard prepares and
+validates a staged export, runs the isolated no-steam WSE2 capture, generates
+review contact sheets, and walks through the per-run human checklist:
+
+```bash
+bash tools/compatibility/g4_human_acceptance_wizard.sh
+```
+
+It writes the human checklist to `docs/evidence/human-acceptance/` and only
+records a G4 PASS evidence record after every human check is confirmed.
+
 ## THROWAWAY headless MVP prototype
 
 With Python 3, Bubblewrap, the cached .NET 8.0.428 SDK, and an existing SCO,
