@@ -1,7 +1,9 @@
+@tool
 extends Control
 
-# Projection prototype for the real MapCore Native scene. MapCore (reached through the
-# MCP stdio server) is the only canonical state; this UI is a derived, disposable view.
+# Derived map editor UI. It runs standalone for the prototype window and as an
+# @tool Control embedded by the production EditorPlugin dock. MapCore (reached
+# through MCP stdio) remains the only owner of canonical state.
 # Native X,Y -> Godot X,Z (ground); Native Z / SCO elevation -> Godot Y (height).
 # The SCO terrain heightfield and BRF models/textures are loaded through bounded MCP
 # terrain/resources/mesh contracts; no SCO or BRF bytes are parsed here.
@@ -56,6 +58,7 @@ var source_path := ""
 var capture_path := ""
 var auto_select_kind := ""
 var auto_select_diagnostic := ""
+var embedded_in_editor := false
 
 var snapshot: Dictionary = {}
 var objects: Array = []
@@ -296,8 +299,11 @@ func _toggle_lang() -> void:
 
 
 func _ready() -> void:
+	if Engine.is_editor_hint() and not embedded_in_editor:
+		return
 	_parse_args()
-	get_window().title = "Native Warband Map - Godot Projection Prototype"
+	if not Engine.is_editor_hint():
+		get_window().title = "Native Warband Map - Godot Projection Prototype"
 	_build_ui()
 	_build_world_scene()
 
@@ -4841,6 +4847,8 @@ func _finish_marquee() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if Engine.is_editor_hint():
+		return
 	if event is InputEventKey:
 		var key := event as InputEventKey
 		if key.pressed and not key.echo:
