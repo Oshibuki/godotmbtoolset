@@ -6,11 +6,13 @@ work="$repo/.temp/godot-map"
 project_dir="$repo/tools/godot-map/project"
 backend_py="$repo/tools/godot-map/backend.py"
 accept_py="$repo/tools/godot-map/accept.py"
+plugin_accept_py="$repo/tools/godot-map/plugin_accept.py"
 
 sdk=${GMBT_DOTNET_SDK:-"$HOME/.cache/godotmbtoolset/spike-451/sdk"}
 godot=${GMBT_GODOT:-"$HOME/.cache/godotmbtoolset/spike-451/engine/Godot_v4.5.1-stable_mono_linux_x86_64/Godot_v4.5.1-stable_mono_linux.x86_64"}
 source_sco=${GMBT_SCENE:-"$HOME/.steam/steam/steamapps/common/MountBlade Warband/Modules/Native/SceneObj/scn_multi_scene_1.sco"}
 accept=0
+plugin_accept=0
 capture=""
 auto_kind=""
 
@@ -34,6 +36,10 @@ Options:
                         godot-map-gui-missing-resource.png, and exit 0 only when all
                         checks pass. The missing-terrain fixture defaults to the sibling
                         Native interior scn_castle_10_prison.sco (override with GMBT_MISSING_SCENE)
+  --plugin-accept       Run the production EditorPlugin end-to-end acceptance in
+                        tools/godot-map/plugin_accept.py against the real Godot editor
+                        (xvfb + software GL), write docs/evidence/m1-plugin-acceptance.json
+                        and exit 0 only when all checks and negatives pass
   --capture PATH        Render one frame of the real GUI to PATH and exit (requires display)
   --help                Show this help and exit 0
 
@@ -70,6 +76,8 @@ while (( $# > 0 )); do
       auto_kind=$2; shift 2 ;;
     --accept)
       accept=1; shift ;;
+    --plugin-accept)
+      plugin_accept=1; shift ;;
     --capture)
       (( $# >= 2 )) || die_usage "--capture requires a path"
       capture=$2; shift 2 ;;
@@ -81,8 +89,8 @@ while (( $# > 0 )); do
   esac
 done
 
-if (( accept )) && [[ -n "$capture" ]]; then
-  die_usage "--accept writes its own evidence capture; do not combine it with --capture"
+if (( accept || plugin_accept )) && [[ -n "$capture" ]]; then
+  die_usage "--accept/--plugin-accept write their own evidence capture; do not combine them with --capture"
 fi
 case "$auto_kind" in
   ""|Prop|Plant|Entry) ;;
@@ -108,8 +116,8 @@ source_sco=$(abspath "$source_sco")
 sdk=$(abspath "$sdk")
 godot=$(abspath "$godot")
 
-if (( accept )); then
-  command -v xvfb-run >/dev/null 2>&1 || die_usage "--accept requires xvfb-run for hidden real-window rendering"
+if (( accept || plugin_accept )); then
+  command -v xvfb-run >/dev/null 2>&1 || die_usage "--accept/--plugin-accept require xvfb-run for hidden real-window rendering"
 else
   [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] || die_usage "no display available (set DISPLAY or WAYLAND_DISPLAY)"
 fi
@@ -173,6 +181,12 @@ build_tmp=""
 if (( accept )); then
   exec "$python_bin" -B "$accept_py" \
     --repo "$repo" --source "$source_sco" --sdk "$sdk" --godot "$godot" --mcp-dll "$mcp_dll"
+fi
+
+if (( plugin_accept )); then
+  exec "$python_bin" -B "$plugin_accept_py" \
+    --source "$source_sco" --sdk "$sdk" --godot "$godot" --mcp-dll "$mcp_dll" \
+    --backend "$backend_py" --work-dir "$work"
 fi
 
 mkdir -p "$work/projects" "$work/runs"

@@ -5,3 +5,4 @@ HANDOFF.md
 .godot/
 src/*/bin/
 src/*/obj/
+*.uid

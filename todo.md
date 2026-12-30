@@ -125,10 +125,11 @@ Decision: [issue #88](https://github.com/Oshibuki/godotmbtoolset/issues/88), rec
 [roadmap](docs/roadmap.md#production-milestones). Production completion = M1 + M2;
 no new G gates, G1–G5 stay closed, status derives only from evidence.
 
-- [ ] Decide production Godot Editor plugin shape and boundary (#93).
-- [ ] Verify engine-level coordinate/rotation/unit mapping with a golden sample and tests (#92).
-- [ ] Build the production Godot Editor plugin (EditorPlugin dock: projection, inspector, export).
-- [ ] Run M1 acceptance: `check.sh --fast/--native/--godot`, replayable evidence JSON with tamper rejection, operator checklist for the real Godot window, docs synced in the same delivery.
+- [x] Decide production Godot Editor plugin shape and boundary (#93, decided in M1 spec #95: docked `@tool` EditorPlugin addon over the existing MapCore MCP seam, community adapter remains debug-only).
+- [x] Verify engine-level coordinate/rotation/unit mapping with a golden sample and tests (#92, #96): [golden sample](tools/godot-map/golden/coordinate_mapping_golden.json) · [evidence](docs/evidence/m1-coordinate-mapping.json).
+- [x] Build the production Godot Editor plugin (EditorPlugin dock: projection, inspector, export) (#97): `tools/godot-map/project/addons/godot_mb_toolset/`.
+- [ ] Run M1 acceptance: automated evidence recorded ([coordinate golden](docs/evidence/m1-coordinate-mapping.json), [plugin acceptance](docs/evidence/m1-plugin-acceptance.json)); replayable with tamper rejection and `check.sh --fast` PASS; remaining: operator human checklist signature for the real Godot window before M1 PASS.
+- [x] Record M1 automated evidence through a real Godot 4.5.1 editor under xvfb with the plugin missing negative case rejected (#98).
 - [ ] Design Windows portable packaging (#94, after #93).
 - [ ] Run M2 acceptance on a real Windows host; record evidence and any NOT VERIFIED items.
 
@@ -208,7 +209,8 @@ no new G gates, G1–G5 stay closed, status derives only from evidence.
 - [x] Drive preview-to-commit prop moves, undo and validated staged export through MapCore over MCP.
 - [x] Capture a real rendered GUI frame and record replayable evidence with source hash and gate boundaries.
 - [x] Project the SCO terrain heightfield and BRF models/diffuse textures (integrated on `main` via merge `7febe0b`).
-- [ ] Verify production coordinate/rotation mapping and connect the replaceable Godot MCP adapter.
+- [x] Verify the coordinate rotation/unit mapping against the Godot golden sample and record replayable evidence (#96).
+- [ ] Connect the replaceable Godot MCP adapter (IvanMurzak bridge remains outside the M1 edit path).
 
 ## Godot editor usability backlog (P0–P2)
 
@@ -250,7 +252,7 @@ No item grants G3–G5 credit.
 
 ### P2: production editor, domain depth and platform
 
-- [ ] Build the production Godot Editor plugin with docked projection, inspector and export panel.
+- [x] Build the production Godot Editor plugin with docked projection, inspector and export panel (#97; M1 automated evidence recorded in [m1-plugin-acceptance.json](docs/evidence/m1-plugin-acceptance.json), human checklist pending).
 - [x] Add compatible-grid terrain elevation/material brush workflows with preview, validation and rollback (#72).
 - [x] Add Entry/Passage and AI mesh editing overlays with canonical/advisory distinctions (#58).
 - [x] Add connectivity/route findings, spatial risk findings and estimated nature layer advisories (#55).

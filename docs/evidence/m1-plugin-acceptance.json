@@ -1,0 +1,108 @@
+{
+  "schema": "godotmb.m1_plugin_acceptance.v1",
+  "milestone": "M1",
+  "source": {
+    "scene": "scn_multi_scene_1.sco",
+    "sha256": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f"
+  },
+  "godot": {
+    "executable": "/home/chjlxxc/.cache/godotmbtoolset/spike-451/engine/Godot_v4.5.1-stable_mono_linux_x86_64/Godot_v4.5.1-stable_mono_linux.x86_64",
+    "version": "4.5.1-stable (official)",
+    "mode": "real Godot editor under xvfb + software GL, plugin enabled"
+  },
+  "plugin": {
+    "addon": "res://addons/godot_mb_toolset/plugin.cfg",
+    "entered_editor_mode": true,
+    "dock_name": "GodotMBToolset"
+  },
+  "result": {
+    "commit": {
+      "ai_mesh_stale": true,
+      "can_export": true,
+      "moved_by_five": true,
+      "revision": 1
+    },
+    "dock": {
+      "in_tree": true,
+      "main_editor_present": true,
+      "name": "GodotMBToolset"
+    },
+    "editor_mode": true,
+    "export": {
+      "staged_exists": true,
+      "staged_path": ".temp/godot-map/plugin-accept-75313cef/project.004550e5/staging-ba3dbffc-41f6-42c8-ab99-0cd39aebdb52/scn_multi_scene_1.sco",
+      "validated": true
+    },
+    "godot_version": "4.5.1-stable (official)",
+    "inspector": {
+      "entry_no": 0.0,
+      "has_position": true,
+      "has_rotation": true,
+      "has_scale": true,
+      "id": "d760e233-ad7b-493f-8d90-eac9d4838b2f",
+      "kind": "Prop",
+      "menu_entry_no": 0.0,
+      "name": "spr_destroy_castle_b"
+    },
+    "preview_zero_offset": {
+      "rejected": true,
+      "revision": 0,
+      "status": "错误 [no_change] X, Y, Z 偏移量全为零。"
+    },
+    "snapshot": {
+      "content_hash": "218ff0e2b227c96fc8e7a718978d37be4a0e66f19af14fdec127e6118a87fe32",
+      "kind_counts": {
+        "Entry": 89.0,
+        "Plant": 323.0,
+        "Prop": 212.0
+      },
+      "object_count": 624,
+      "project": ".temp/godot-map/plugin-accept-75313cef/project.004550e5",
+      "revision": 0,
+      "source": "/home/chjlxxc/.steam/steam/steamapps/common/MountBlade Warband/Modules/Native/SceneObj/scn_multi_scene_1.sco",
+      "terrain_height": 101,
+      "terrain_status": "available",
+      "terrain_width": 101
+    },
+    "status": "PASS",
+    "undo": {
+      "ai_mesh_stale": false,
+      "content_hash": "218ff0e2b227c96fc8e7a718978d37be4a0e66f19af14fdec127e6118a87fe32",
+      "content_hash_restored": true,
+      "revision": 2
+    }
+  },
+  "snapshot_marker": {
+    "backend": "/home/chjlxxc/.t3/projects/godotmbtoolset/tools/godot-map/backend.py",
+    "content_hash": "218ff0e2b227c96fc8e7a718978d37be4a0e66f19af14fdec127e6118a87fe32",
+    "dock_in_tree": true,
+    "dock_name": "GodotMBToolset",
+    "editor_mode": true,
+    "kind_counts": {
+      "Entry": 89.0,
+      "Plant": 323.0,
+      "Prop": 212.0
+    },
+    "object_count": 624,
+    "panels": {
+      "export": true,
+      "inspector": true,
+      "projection": true
+    },
+    "project": "/home/chjlxxc/.t3/projects/godotmbtoolset/.temp/godot-map/plugin-accept-75313cef/project.004550e5",
+    "revision": 0,
+    "source": "/home/chjlxxc/.steam/steam/steamapps/common/MountBlade Warband/Modules/Native/SceneObj/scn_multi_scene_1.sco",
+    "terrain_available": true,
+    "terrain_height": 101,
+    "terrain_status": "available",
+    "terrain_width": 101
+  },
+  "negative_plugin_missing": {
+    "case": "plugin_missing",
+    "rejected": true,
+    "editor_exit": 0
+  },
+  "log_file": ".temp/godot-map/plugin-accept-551d614a.log",
+  "status": "PASS",
+  "boundary": "Automated evidence from a real pinned Godot 4.5.1 Mono editor under xvfb. Drives the dock callbacks through the real MapCore MCP backend. Does not sign or satisfy the M1 human checklist item; human plugin/dock/edit-export signature remains pending the operator."
+}

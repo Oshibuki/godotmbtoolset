@@ -112,9 +112,18 @@ current G1 evidence to that milestone at G4.
   bounded SCO terrain heightfield, 69 resolved BRF model groups with real DDS
   diffuse textures, explicit diagnostic placeholders for 122 unresolved
   objects, and revisions 0 to 2. Terrain and BRF presentation remains prototype
-  projection; normal maps/shader effects/animation and engine-verified
-  coordinate/rotation mapping are not included, and it does not replace the
-  production Godot adapter.
+  projection; normal maps/shader effects/animation are not included, and the
+  prototype window remains a derived projection.
+- Production milestone M1 automated evidence is recorded: the production
+  EditorPlugin addon docks the projection, inspector and export panels inside
+  the pinned Godot 4.5.1 Mono editor and completes the real select → preview →
+  commit → staged export → undo loop through MapCore over MCP
+  ([plugin acceptance](evidence/m1-plugin-acceptance.json)). Coordinates,
+  rotation, unit scale and terrain-cell mapping are verified in the Godot
+  runtime against a committed Native golden sample with tamper-negative replay
+  ([coordinate golden](evidence/m1-coordinate-mapping.json)). These are
+  automated evidence only: the M1 human checklist remains pending operator
+  sign-off and does not change G1–G5 or promote a gate.
 - An edited revision 1 Native export ([run `a73e04d4…`](evidence/g2-staged-battle-load.json))
   passed G1 and loaded in an isolated no-steam WSE2 client for G2. The launcher
   mounted the verified staged bytes read-only before launch and recorded the

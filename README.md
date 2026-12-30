@@ -18,9 +18,16 @@ needed to reach the release milestone at G5.
 A [Godot map GUI prototype](docs/design/godot-map-gui.md) now projects the
 actual Native scene objects, SCO terrain heightfield and resolved real BRF
 meshes with their DDS diffuse textures, and commits, undoes and exports edits
-through MapCore over MCP. It is a derived projection prototype, not the
-production Godot adapter; unresolved resources use diagnostic placeholders
-and the coordinate/rotation mapping is still prototype-derived.
+through MapCore over MCP. It is a derived projection prototype; unresolved
+resources use diagnostic placeholders.
+The production EditorPlugin addon now docks that projection, inspector and
+export UI inside Godot 4.5.1 and runs the real edit → preview → commit → staged
+export → undo loop over MapCore MCP. M1 automated evidence is recorded
+([plugin acceptance](docs/evidence/m1-plugin-acceptance.json),
+[coordinate golden](docs/evidence/m1-coordinate-mapping.json)); it verifies the
+documented coordinate/rotation/unit mapping in the Godot runtime against a
+Native golden sample, and the M1 human checklist remains pending operator
+sign-off. See [Production milestones](docs/roadmap.md#production-milestones).
 
 The [Linux compatibility fixture](docs/design/community-godot-mcp-adapter.md#reproduce-the-linux-run)
 checks three community MCP bridges, including recovery after an unsaved
