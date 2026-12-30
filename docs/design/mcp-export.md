@@ -1,6 +1,6 @@
 # Headless MCP and staging export
 
-The MCP server exposes sixteen scene, resource, and advisory tools over one JSON-RPC 2.0 stdio connection.
+The MCP server exposes thirty-two scene, resource, and advisory tools over one JSON-RPC 2.0 stdio connection.
 [MapProject](map-core.md) owns the scene, journal, validation, and SCO bytes.
 This host runs in explicit headless mode. It has no Godot connection or
 community tools.
@@ -67,8 +67,11 @@ scene or raw SCO bytes into the agent context.
 | `inspect` | None | Committed objects with stable IDs, kinds, native IDs, resource names, entry numbers, and native positions. An optional `object_id` returns the full rotation and scale of that one object; an optional `expected_revision` rejects a stale read. |
 | `catalog` | None | Advisory resource catalog of referenced kind counts, resource names, and native IDs, plus an explicit `missing_source` status for module references outside committed SCO state. An optional `expected_revision` rejects a stale read. |
 | `decode_terrain` | `code` | Advisory Terrain-code decoding into six packed words and named fields, grid step, sampling range, physical range, and compatibility with the committed SCO ground grid. An optional `expected_revision` rejects a stale read. |
+| `lookup_terrain_code` | `scene` | Read a scene's terrain code from the module `scenes.txt` row by scene name (or short name). Returns the normalized lookup, source, and advisory marker; missing module data or scene returns `scenes_txt_unavailable` / `scene_not_found`. An optional `expected_revision` rejects a stale read. |
+| `height_baseline` | None | Advisory deterministic numeric height baseline. Requires `code` or `scene` plus explicit `confirmed_code` matching the normalized terrain code; missing or mismatched confirmation returns `confirmation_required` / `confirmation_mismatch` with no baseline. Returns `advisory: true`, `estimated: true`, `deterministic: true`, `canonical: false`, `isolated_from_canonical_state: true`, bounded `cells` pages (`limit` 1–256, default 64), summary with fingerprint, grid, and compatibility. Never mutates canonical state. |
 | `probe` | `x`, `y`, `surface` (`ground`, `water`, `nav`, `model`) | Side-effect-free height probe of one surface at an XY coordinate. Optional `code`, `face`, and `expected_revision`. Returns the revision, content hash, normalized `request`, `surface` availability flags, `preview_only`, `terrain_code_compatibility`, and `advisory`. |
-| `risk_report` | None | One offline advisory risk report covering all nine documented finding codes. Optional `code` for terrain-code grid compatibility and `expected_revision` to reject a stale read. Returns the revision, content hash, `advisory`, `finding_codes`, `thresholds`, `sources`, `preview_only`, `terrain_code_compatibility`, `summary`, `findings`, `confirmed_intersections`, and `suspected_intersections`. |
+| `route_check` | None | Offline advisory connectivity findings keyed to the committed revision and stable object IDs. Optional `code` for terrain-code compatibility and `expected_revision` to reject a stale read. Emits `blocked_entry`, `outside_bounds`, and `unreachable_spawn` findings from committed AI mesh topology and terrain bounds, with explicit `advisory`/`estimated` flags; it never mutates canonical state. |
+| `risk_report` | None | One offline advisory risk report covering all nine documented finding codes, plus a nested `route_check` advisory result. Optional `code` for terrain-code grid compatibility and `expected_revision` to reject a stale read. Returns the revision, content hash, `advisory`, `finding_codes`, `thresholds`, `sources`, `preview_only`, `terrain_code_compatibility`, `summary`, `findings`, `confirmed_intersections`, `suspected_intersections`, and `route_check`. |
 | `preview` | `session_id`, `expected_revision`, `object_id`, `position` | A new `preview_id`, base revision, candidate content hash, prop position, and validation. A successful preview replaces the previous preview. |
 | `commit` | `session_id`, `expected_revision`, `preview_id` | The new committed revision, content hash, and validation. |
 | `undo` | `session_id`, `expected_revision` | The previous content and hash at a new revision. Undo consumes the latest remaining commit and expires any preview. |
@@ -229,8 +232,9 @@ and no zero height or zero bounds is substituted. An optional `code` runs the
 findings. Findings are advisory evidence only and cannot satisfy G2–G5 in place
 of a live Warband load or human review.
 
-`inspect`, `catalog`, `decode_terrain`, `probe`, and `risk_report` share one
-side-effect-free dispatch seam in the C# map core alongside the bounded reads.
+`inspect`, `catalog`, `decode_terrain`, `lookup_terrain_code`, `height_baseline`,
+`probe`, `route_check`, and `risk_report` share one side-effect-free dispatch seam
+in the C# map core alongside the bounded reads.
 They require no session ownership and leave canonical state, the journal,
 savepoints, previews, staged exports, and any MOD untouched. Each response
 carries the committed revision and content hash. A purely observational call
@@ -238,7 +242,8 @@ needs no `expected_revision`; supplying one enforces the same stale-revision
 check as mutations. An unknown `object_id` returns `unknown_object`.
 `decode_terrain` accepts a 40–48 hex-digit Terrain code (optional `0x` prefix,
 split into six 32-bit words from the right) and decodes the documented bit
-fields and grid derivation without generating heights. Malformed codes return
+fields and grid derivation without generating heights; `height_baseline` is the
+separate, explicitly confirmed deterministic advisory generator. Malformed codes return
 `invalid_terrain_code`; unsupported region types or zero dimensions return
 `unsupported_terrain_code`. Grid agreement compares decoded sample counts
 against the SCO ground section dimensions; the SCO section does not record a

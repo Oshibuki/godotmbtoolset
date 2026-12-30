@@ -18,7 +18,9 @@ feeds canonical state and staged exports.
 | G4 through G5 | Pending gate credit. G4 dedicated-server prerequisite verified for both 32-bit and x64 WSE2 dedicated servers under isolated Wine 11.0: loopback UDP 7240 bound (`0100007F:1C48`), map loaded, replay passed. The stock probe reached Battle and observed UDP 7240; its SCO hash starts with 75c0e449a7ef. G4 human playtesting, G5 release checks and Steam-DLL evidence remain open. [Stock probe](evidence/wine-no-steam-probe.json) · [Dedicated capture](evidence/wine-dedicated-capture.json). |
 | Standard Wine replay | Synthetic records for all four profiles passed offline checks; live dedicated captures for both architectures pass replay. [Replay evidence](evidence/wine-acceptance-replay.json) · [Dedicated capture](evidence/wine-dedicated-capture.json) |
 | Godot editor | A [real Native map GUI prototype](design/godot-map-gui.md) renders the SCO terrain heightfield, 624 objects and resolved real BRF meshes with DDS diffuse textures, selects an object, commits a preview move, undoes it and validates a staged export through MapCore over MCP. [GUI evidence](evidence/godot-map-gui.json) · The production adapter, normal-map/shader/animation fidelity, engine-verified coordinate/rotation mapping and remaining usability backlog slices are pending. [Bridge design](design/community-godot-mcp-adapter.md) · [Visual evidence](evidence/grouped-visual-evidence.json) |
-| S1 read-only capability | Done. `inspect`, `catalog`, `decode_terrain`, `probe`, and `risk_report` replay over all 20 Native scenes with no exported byte change; preview-only and missing-source cases stay explicit. [Read-only replay evidence](evidence/sco-native-multiplayer-read-replay.json) |
+| S1 read-only capability | Done. `inspect`, `catalog`, `decode_terrain`, `lookup_terrain_code`, `height_baseline`, `probe`, `route_check`, and `risk_report` replay over all 20 Native scenes with no exported byte change; preview-only and missing-source cases stay explicit. [Read-only replay evidence](evidence/sco-native-multiplayer-read-replay.json) |
+| S2 capability | Done. Placement resolver and bounded Edit request operations (#71), plus compatible-grid terrain elevation/material/leveling brushes (#72) inside MapCore transactions with expected revision, savepoints, durable journal, LIFO undo, preserved RLE structure, byte-identical unedited round trip, and export block for risky unknown-byte edits. |
+| S3 capability | Done at the offline advisory layer. Deterministic terrain-code height baseline with explicit confirmation (#74), transactional AI mesh vertex/edge/face editing with stale marking and unknown-byte export block (#75), and offline advisory route findings keyed to revision and stable object IDs (#76). Advisory results never enter canonical SCO state or claim G2-G5 credit. |
 
 ## Proposed sequence
 
@@ -48,9 +50,9 @@ duplicate/delete/array placement (#45), savepoint browser (#46), command
 palette/shortcuts (#47), export-entry test launcher (#49), evidence dashboard
 (#50), error translation/onboarding (#51), Entry/Passage/AI mesh overlays
 (#58), connectivity/route/advisory findings (#55), layout plan generator (#56),
-comparison views (#57), test/performance panel (#59), and local HTTP adapter
-(#60). Remaining: object inspector expansion (P1), production Godot Editor
-plugin, terrain brush (deferred), and Windows packaging (P2). Still verify
+comparison views (#57), test/performance panel (#59), local HTTP adapter
+(#60), and object inspector expansion (#70). Remaining: production Godot Editor
+plugin, terrain brush GUI workflow, and Windows packaging (P2). Still verify
 coordinate and rotation mapping against the production adapter and discover
 module and BRF resources; the prototype now projects the SCO terrain
 heightfield, real object markers and resolved real BRF meshes with DDS diffuse

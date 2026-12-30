@@ -13,6 +13,7 @@ internal sealed class SceneSession(MapProject project, string directory, FileStr
     private sealed record Preview(Guid Id, SceneTransaction Transaction);
     private readonly Guid owner = Guid.NewGuid();
     private readonly string? lockedPath = LeaseTarget(lease);
+    private readonly string? moduleRootPath = moduleRoot;
     private readonly StagingExporter exporter = new(directory);
     private readonly ResourceCatalog resources = new(moduleRoot);
     private Preview? pending;
@@ -27,7 +28,7 @@ internal sealed class SceneSession(MapProject project, string directory, FileStr
 
     public object Call(string name, JsonElement args)
     {
-if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project);
+if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project, moduleRootPath);
         switch (name)
         {
             case "read":
@@ -463,7 +464,7 @@ if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project);
         var entryNo = args.TryGetProperty("entry_no", out var e) && e.ValueKind == JsonValueKind.Number && e.TryGetUInt32(out var ev) ? ev : (uint)0;
         var menuEntryNo = args.TryGetProperty("menu_entry_no", out var m) && m.ValueKind == JsonValueKind.Number && m.TryGetUInt32(out var mv) ? mv : (uint)0;
 
-        var resolved = PlacementResolver.Resolve(scene, project.Geometry,
+        var resolved = PlacementResolver.Resolve(scene, project.GeometryAt(scene),
             new PlacementRequest(position.X, position.Y, anchor, position.Z));
         if (!resolved.Success) throw new ToolFailure("placement_failed");
 
@@ -499,7 +500,7 @@ if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project);
             var x = start.X + (end.X - start.X) * t;
             var y = start.Y + (end.Y - start.Y) * t;
             var z = start.Z + (end.Z - start.Z) * t;
-            var resolved = PlacementResolver.Resolve(scene, project.Geometry,
+            var resolved = PlacementResolver.Resolve(scene, project.GeometryAt(scene),
                 new PlacementRequest(x, y, anchor, z));
             if (!resolved.Success) throw new ToolFailure("placement_failed");
             var newId = Guid.NewGuid();

@@ -12,10 +12,16 @@ internal sealed class SceneModel
     private readonly byte[] fixedContentHash;
     private readonly Dictionary<Guid, int> slots = [];
     private readonly bool unknownLayout;
+    private readonly TerrainSection? originalTerrain;
+    private readonly AiMeshSection? originalAiMesh;
+    private readonly TerrainModel initialTerrainModel;
+    private readonly string initialTerrainFingerprint;
+    private readonly string initialAiMeshFingerprint;
+    private readonly string initialObjectDigest;
 
     internal SceneSnapshot Initial { get; }
-    internal SceneGeometry Geometry { get; }
-    internal TerrainModel Terrain { get; }
+    internal SceneGeometry Geometry => GeometryFor(Initial);
+    internal TerrainModel Terrain => initialTerrainModel;
 
     internal SceneModel(byte[] source, Guid[] ids)
     {
@@ -39,7 +45,11 @@ internal sealed class SceneModel
 
         var mesh = file.AiMesh;
         var terrain = file.Terrain;
-        Terrain = TerrainModel.From(terrain);
+        originalTerrain = terrain;
+        originalAiMesh = mesh;
+        initialTerrainModel = TerrainModel.From(terrain);
+        initialTerrainFingerprint = terrain is null ? string.Empty : SectionFingerprint(SectionBytes(terrain, null));
+        initialAiMeshFingerprint = mesh is null ? string.Empty : SectionFingerprint(SectionBytes(null, mesh));
         unknownLayout = file.MissionObjects.Any(o => !Enum.IsDefined((ObjectKind)o.Type))
             || mesh?.Edges.Any(e => e.Fields[0] != -1 || e.Fields[3] != -1 || e.Fields[4] != -1) == true
             || mesh?.Faces.Any(f => f.HasMore != 1 || f.AiMeshId != 0) == true
@@ -47,12 +57,20 @@ internal sealed class SceneModel
 
         fixedContentHash = HashFixedContent(file);
         var initial = objects.MoveToImmutable();
+        initialObjectDigest = ObjectDigest(initial);
         Initial = new SceneSnapshot(0, Hash(initial), file.Version, initial,
             terrain is null ? null : new(terrain.Width, terrain.Height, terrain.Layers.Count),
             mesh is null ? null : new(mesh.Vertices.Count, mesh.Edges.Count, mesh.Faces.Count),
             new(false, false));
-        Geometry = ExtractGeometry(terrain, mesh);
     }
+
+    internal TerrainModel TerrainFor(SceneSnapshot state) =>
+        state.TerrainOverride is null ? initialTerrainModel : TerrainModel.From(state.TerrainOverride);
+
+    internal SceneGeometry GeometryFor(SceneSnapshot state) =>
+        state.TerrainOverride is null && state.AiMeshOverride is null
+            ? ExtractGeometry(originalTerrain, originalAiMesh)
+            : ExtractGeometry(state.TerrainOverride ?? originalTerrain, state.AiMeshOverride ?? originalAiMesh);
 
     private static SceneGeometry ExtractGeometry(TerrainSection? terrain, AiMeshSection? mesh)
     {
@@ -95,14 +113,7 @@ internal sealed class SceneModel
         }
 
         var updated = objects.MoveToImmutable();
-        var hash = Hash(updated);
-        var edited = hash != Initial.ContentHash;
-        return before with
-        {
-            Objects = updated,
-            ContentHash = hash,
-            Validation = new(edited && before.AiMesh is not null, edited && unknownLayout)
-        };
+        return WithState(before, updated, before.TerrainOverride, before.AiMeshOverride);
     }
 
     internal SceneSnapshot ApplyObjects(SceneSnapshot before, IEnumerable<ObjectAdd> adds, IEnumerable<ObjectRemove> removes)
@@ -130,14 +141,7 @@ internal sealed class SceneModel
         }
 
         var updated = list.ToImmutableArray();
-        var hash = Hash(updated);
-        var edited = hash != Initial.ContentHash;
-        return before with
-        {
-            Objects = updated,
-            ContentHash = hash,
-            Validation = new(edited && before.AiMesh is not null, edited && unknownLayout)
-        };
+        return WithState(before, updated, before.TerrainOverride, before.AiMeshOverride);
     }
 
     internal SceneSnapshot ApplyOrient(SceneSnapshot before, IEnumerable<OrientEdit> edits)
@@ -156,14 +160,7 @@ internal sealed class SceneModel
         }
 
         var updated = objects.MoveToImmutable();
-        var hash = Hash(updated);
-        var edited = hash != Initial.ContentHash;
-        return before with
-        {
-            Objects = updated,
-            ContentHash = hash,
-            Validation = new(edited && before.AiMesh is not null, edited && unknownLayout)
-        };
+        return WithState(before, updated, before.TerrainOverride, before.AiMeshOverride);
     }
 
     internal SceneSnapshot ApplyFields(SceneSnapshot before, IEnumerable<FieldEdit> edits)
@@ -180,14 +177,7 @@ internal sealed class SceneModel
         }
 
         var updated = objects.MoveToImmutable();
-        var hash = Hash(updated);
-        var edited = hash != Initial.ContentHash;
-        return before with
-        {
-            Objects = updated,
-            ContentHash = hash,
-            Validation = new(edited && before.AiMesh is not null, edited && unknownLayout)
-        };
+        return WithState(before, updated, before.TerrainOverride, before.AiMeshOverride);
     }
 
     internal SceneSnapshot ApplyReindex(SceneSnapshot before, IEnumerable<ReindexEdit> edits)
@@ -201,38 +191,361 @@ internal sealed class SceneModel
         }
 
         var updated = objects.MoveToImmutable();
-        var hash = Hash(updated);
-        var edited = hash != Initial.ContentHash;
+        return WithState(before, updated, before.TerrainOverride, before.AiMeshOverride);
+    }
+
+    internal SceneSnapshot ApplyTerrain(SceneSnapshot before, IEnumerable<TerrainBrushEdit> edits)
+    {
+        RequireTerrainAvailable(before);
+        var terrain = before.TerrainOverride is null
+            ? CloneTerrain(originalTerrain!)
+            : CloneTerrain(before.TerrainOverride);
+        var width = checked((int)terrain.Width);
+        var height = checked((int)terrain.Height);
+        var totalCells = checked(width * height);
+        foreach (var edit in edits)
+        {
+            var layer = terrain.Layers.FirstOrDefault(l => l.Index == edit.LayerIndex)
+                ?? throw new TerrainBrushException("layer_not_found");
+            if (layer.Enabled != 1) throw new TerrainBrushException("layer_disabled");
+            var kind = layer.ElementKind;
+            foreach (var cell in edit.Cells)
+            {
+                if (cell.X < 0 || cell.Y < 0 || cell.X >= width || cell.Y >= height)
+                    throw new TerrainBrushException("cell_out_of_range");
+                var valueBytes = EncodeTerrainValue(kind, cell.Value);
+                SetTerrainCell(layer, cell.Y * width + cell.X, valueBytes, totalCells);
+            }
+        }
+        var fingerprint = SectionFingerprint(SectionBytes(terrain, null));
+        var overrideTerrain = fingerprint == initialTerrainFingerprint ? null : terrain;
+        return WithState(before, before.Objects, overrideTerrain, before.AiMeshOverride);
+    }
+
+    internal SceneSnapshot PreviewTerrain(SceneSnapshot before, TerrainBrushRequest request,
+        out TerrainBrushEdit edit)
+    {
+        RequireTerrainAvailable(before);
+        var decoded = TerrainCode.Decode(request.Code, before.Terrain);
+        if (decoded.Grid.SamplesX != (int)before.Terrain!.Width ||
+            decoded.Grid.SamplesY != (int)before.Terrain.Height)
+            throw new TerrainBrushException("grid_incompatible");
+        edit = new TerrainBrushEdit(request.LayerIndex, request.Cells);
+        return ApplyTerrain(before, [edit]);
+    }
+
+    internal SceneSnapshot ApplyNavMesh(SceneSnapshot before, IEnumerable<NavMeshEdit> edits)
+    {
+        if (originalAiMesh is null) throw new NavMeshException("navmesh_missing");
+        var mesh = before.AiMeshOverride is null
+            ? CloneAiMesh(originalAiMesh)
+            : CloneAiMesh(before.AiMeshOverride);
+        foreach (var edit in edits)
+        {
+            switch (edit.Kind)
+            {
+                case NavMeshEditKind.SetVertex:
+                {
+                    if (edit.Index < 0 || edit.Index >= mesh.Vertices.Count)
+                        throw new NavMeshException("navmesh_index_out_of_range");
+                    if (!float.IsFinite(edit.X) || !float.IsFinite(edit.Y) || !float.IsFinite(edit.Z))
+                        throw new NavMeshException("invalid_navmesh_edit");
+                    mesh.Vertices[edit.Index] = new AiVertex(edit.X, edit.Y, edit.Z);
+                    break;
+                }
+                case NavMeshEditKind.SetEdge:
+                {
+                    if (edit.Index < 0 || edit.Index >= mesh.Edges.Count)
+                        throw new NavMeshException("navmesh_index_out_of_range");
+                    if (edit.VertexA < 0 || edit.VertexA >= mesh.Vertices.Count
+                        || edit.VertexB < 0 || edit.VertexB >= mesh.Vertices.Count)
+                        throw new NavMeshException("invalid_navmesh_edit");
+                    mesh.Edges[edit.Index].Fields[1] = edit.VertexA;
+                    mesh.Edges[edit.Index].Fields[2] = edit.VertexB;
+                    break;
+                }
+                case NavMeshEditKind.SetFace:
+                {
+                    if (edit.Index < 0 || edit.Index >= mesh.Faces.Count)
+                        throw new NavMeshException("navmesh_index_out_of_range");
+                    if (edit.VertexIndices is null || edit.EdgeIndices is null
+                        || edit.VertexIndices.Length != edit.EdgeIndices.Length
+                        || edit.VertexIndices.Length < 3 || edit.VertexIndices.Length > 64
+                        || edit.VertexIndices.Any(index => index >= (uint)mesh.Vertices.Count)
+                        || edit.EdgeIndices.Any(index => index >= (uint)mesh.Edges.Count))
+                        throw new NavMeshException("invalid_navmesh_edit");
+                    var face = mesh.Faces[edit.Index];
+                    face.VertexIndices = [.. edit.VertexIndices];
+                    face.EdgeIndices = [.. edit.EdgeIndices];
+                    break;
+                }
+                default:
+                    throw new NavMeshException("invalid_navmesh_edit");
+            }
+        }
+        var fingerprint = SectionFingerprint(SectionBytes(null, mesh));
+        var overrideMesh = fingerprint == initialAiMeshFingerprint ? null : mesh;
+        return WithState(before, before.Objects, before.TerrainOverride, overrideMesh);
+    }
+
+    private void RequireTerrainAvailable(SceneSnapshot before)
+    {
+        if (before.Terrain is null || originalTerrain is null)
+            throw new TerrainBrushException("terrain_missing");
+        if (!initialTerrainModel.Available)
+            throw new TerrainBrushException(initialTerrainModel.Status == "incompatible"
+                ? "terrain_incompatible" : "terrain_missing");
+    }
+
+    private static byte[] EncodeTerrainValue(GroundElementKind kind, double value)
+    {
+        if (!double.IsFinite(value)) throw new TerrainBrushException("invalid_value");
+        switch (kind)
+        {
+            case GroundElementKind.Float32:
+            {
+                var single = (float)value;
+                if (!float.IsFinite(single)) throw new TerrainBrushException("invalid_value");
+                var bytes = new byte[4];
+                BinaryPrimitives.WriteSingleLittleEndian(bytes, single);
+                return bytes;
+            }
+            case GroundElementKind.UInt32:
+            {
+                if (value < 0 || value > uint.MaxValue || Math.Floor(value) != value)
+                    throw new TerrainBrushException("invalid_value");
+                var bytes = new byte[4];
+                BinaryPrimitives.WriteUInt32LittleEndian(bytes, (uint)value);
+                return bytes;
+            }
+            default:
+            {
+                if (value < 0 || value > 255 || Math.Floor(value) != value)
+                    throw new TerrainBrushException("invalid_value");
+                return [(byte)value];
+            }
+        }
+    }
+
+    private static void SetTerrainCell(GroundLayer layer, int cell, byte[] valueBytes, int totalCells)
+    {
+        var blocks = layer.Blocks;
+        var cursor = 0;
+        for (var blockIndex = 0; blockIndex < blocks.Count; blockIndex++)
+        {
+            var block = blocks[blockIndex];
+            var zeroStart = cursor;
+            var zeroEnd = checked(cursor + (int)block.ZeroRunLength);
+            var elementStart = zeroEnd;
+            var elementEnd = block.HasElements ? checked(elementStart + (int)block.ElementCount) : elementStart;
+            if (cell >= elementStart && cell < elementEnd)
+            {
+                Buffer.BlockCopy(valueBytes, 0, block.ElementBytes,
+                    (cell - elementStart) * valueBytes.Length, valueBytes.Length);
+                return;
+            }
+            if (cell >= zeroStart && cell < zeroEnd)
+            {
+                if (valueBytes.All(b => b == 0)) return;
+                var replacements = new List<GroundLayerBlock>
+                {
+                    new()
+                    {
+                        ZeroRunLength = (uint)(cell - zeroStart),
+                        HasElements = true,
+                        ElementCount = 1,
+                        ElementBytes = [.. valueBytes]
+                    }
+                };
+                var gapAfter = zeroEnd - (cell + 1);
+                if (block.HasElements)
+                {
+                    replacements.Add(new GroundLayerBlock
+                    {
+                        ZeroRunLength = (uint)gapAfter,
+                        HasElements = true,
+                        ElementCount = block.ElementCount,
+                        ElementBytes = [.. block.ElementBytes]
+                    });
+                }
+                else if (gapAfter > 0)
+                {
+                    replacements.Add(new GroundLayerBlock
+                    {
+                        ZeroRunLength = (uint)gapAfter,
+                        HasElements = false
+                    });
+                }
+                blocks.RemoveAt(blockIndex);
+                blocks.InsertRange(blockIndex, replacements);
+                return;
+            }
+            cursor = elementEnd;
+        }
+        if (cell >= cursor && cell < totalCells)
+            throw new TerrainBrushException("cell_out_of_range");
+        throw new TerrainBrushException("cell_out_of_range");
+    }
+
+    private SceneSnapshot WithState(SceneSnapshot before, ImmutableArray<SceneObject> objects,
+        TerrainSection? terrainOverride, AiMeshSection? aiMeshOverride)
+    {
+        var baseHash = Hash(objects);
+        var hash = HashState(baseHash, objects, terrainOverride, aiMeshOverride);
+        var edited = baseHash != Initial.ContentHash || terrainOverride is not null || aiMeshOverride is not null
+            || ObjectDigest(objects) != initialObjectDigest;
         return before with
         {
-            Objects = updated,
+            Objects = objects,
             ContentHash = hash,
-            Validation = new(edited && before.AiMesh is not null, edited && unknownLayout)
+            Validation = new(edited && before.AiMesh is not null, edited && unknownLayout),
+            TerrainOverride = terrainOverride,
+            AiMeshOverride = aiMeshOverride
         };
     }
+
+    private static string ObjectDigest(ImmutableArray<SceneObject> objects)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        Span<byte> buffer = stackalloc byte[8];
+        foreach (var obj in objects)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(buffer, (uint)obj.Kind);
+            hash.AppendData(buffer[..4]);
+            BinaryPrimitives.WriteUInt32LittleEndian(buffer, obj.NativeId);
+            hash.AppendData(buffer[..4]);
+            BinaryPrimitives.WriteUInt64LittleEndian(buffer, (ulong)obj.EntryNo);
+            hash.AppendData(buffer);
+            BinaryPrimitives.WriteUInt64LittleEndian(buffer, (ulong)obj.MenuEntryNo);
+            hash.AppendData(buffer);
+            hash.AppendData(System.Text.Encoding.UTF8.GetBytes(obj.Name));
+            hash.AppendData([0]);
+            foreach (var value in obj.Rotation)
+            {
+                BinaryPrimitives.WriteInt64LittleEndian(buffer, BitConverter.DoubleToInt64Bits(value));
+                hash.AppendData(buffer);
+            }
+            foreach (var value in obj.Scale)
+            {
+                BinaryPrimitives.WriteInt64LittleEndian(buffer, BitConverter.DoubleToInt64Bits(value));
+                hash.AppendData(buffer);
+            }
+            if (obj.Kind != ObjectKind.Prop)
+            {
+                foreach (var value in new[] { obj.Position.X, obj.Position.Y, obj.Position.Z })
+                {
+                    BinaryPrimitives.WriteInt64LittleEndian(buffer, BitConverter.DoubleToInt64Bits(value));
+                    hash.AppendData(buffer);
+                }
+            }
+        }
+        return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+    }
+
+    private static string SectionFingerprint(byte[] bytes) =>
+        Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+
+    private static byte[] SectionBytes(TerrainSection? terrain, AiMeshSection? mesh) =>
+        ScoFormat.Serialize(new ScoFile { Version = 4, Terrain = terrain, AiMesh = mesh });
+
+    private string HashState(string objectHash, ImmutableArray<SceneObject> objects,
+        TerrainSection? terrainOverride, AiMeshSection? aiMeshOverride)
+    {
+        var objectDigest = ObjectDigest(objects);
+        var fieldsEdited = objectDigest != initialObjectDigest;
+        if (!fieldsEdited && terrainOverride is null && aiMeshOverride is null) return objectHash;
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        hash.AppendData("sections:"u8);
+        hash.AppendData(Encoding.ASCII.GetBytes(objectHash));
+        if (fieldsEdited)
+        {
+            hash.AppendData(":objects:"u8);
+            hash.AppendData(Encoding.ASCII.GetBytes(objectDigest));
+        }
+        if (terrainOverride is not null)
+        {
+            hash.AppendData(":terrain:"u8);
+            hash.AppendData(SectionBytes(terrainOverride, null));
+        }
+        if (aiMeshOverride is not null)
+        {
+            hash.AppendData(":ai_mesh:"u8);
+            hash.AppendData(SectionBytes(null, aiMeshOverride));
+        }
+        return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+    }
+
+    private static TerrainSection CloneTerrain(TerrainSection source) => new()
+    {
+        DeclaredLayerCount = source.DeclaredLayerCount,
+        DeclaredSectionSize = source.DeclaredSectionSize,
+        Width = source.Width,
+        Height = source.Height,
+        Layers = source.Layers.Select(layer => new GroundLayer
+        {
+            Index = layer.Index,
+            NameBytes = [.. layer.NameBytes],
+            Enabled = layer.Enabled,
+            Blocks = layer.Blocks.Select(block => new GroundLayerBlock
+            {
+                ZeroRunLength = block.ZeroRunLength,
+                HasElements = block.HasElements,
+                ElementCount = block.ElementCount,
+                ElementBytes = [.. block.ElementBytes]
+            }).ToList()
+        }).ToList()
+    };
+
+    private static AiMeshSection CloneAiMesh(AiMeshSection source) => new()
+    {
+        DeclaredSectionSize = source.DeclaredSectionSize,
+        Vertices = [.. source.Vertices],
+        Edges = source.Edges.Select(edge => new AiEdge { Fields = [.. edge.Fields] }).ToList(),
+        Faces = source.Faces.Select(face => new AiFace
+        {
+            VertexIndices = [.. face.VertexIndices],
+            EdgeIndices = [.. face.EdgeIndices],
+            HasMore = face.HasMore,
+            AiMeshId = face.AiMeshId
+        }).ToList()
+    };
 
     internal byte[] Serialize(SceneSnapshot state)
     {
         if (!state.Validation.CanExport)
             throw new ExportBlockedException();
 
-        var file = ScoFormat.Parse(source);
+        var file = BuildStateFile(state);
+        var bytes = ScoFormat.Serialize(file);
+        var encoded = ScoFormat.Parse(bytes);
+        var expected = HashFixedContent(BuildStateFile(state));
+        if (!HashFixedContent(encoded).AsSpan().SequenceEqual(expected))
+            throw new ExportBlockedException();
+        return bytes;
+    }
+
+    private ScoFile BuildStateFile(SceneSnapshot state)
+    {
+        var parsed = ScoFormat.Parse(source);
         for (var i = 0; i < state.Objects.Length; i++)
         {
             var obj = state.Objects[i];
-            file.MissionObjects[i].RotationMatrix = obj.Rotation.Select(x => (float)x).ToArray();
-            file.MissionObjects[i].Position = [(float)obj.Position.X, (float)obj.Position.Y, (float)obj.Position.Z];
-            file.MissionObjects[i].EntryNo = obj.EntryNo;
-            file.MissionObjects[i].MenuEntryNo = obj.MenuEntryNo;
-            if (file.Version > 2)
-                file.MissionObjects[i].Scale = obj.Scale.Select(x => (float)x).ToArray();
+            parsed.MissionObjects[i].RotationMatrix = obj.Rotation.Select(x => (float)x).ToArray();
+            parsed.MissionObjects[i].Position = [(float)obj.Position.X, (float)obj.Position.Y, (float)obj.Position.Z];
+            parsed.MissionObjects[i].EntryNo = obj.EntryNo;
+            parsed.MissionObjects[i].MenuEntryNo = obj.MenuEntryNo;
+            if (parsed.Version > 2)
+                parsed.MissionObjects[i].Scale = obj.Scale.Select(x => (float)x).ToArray();
         }
-
-        var bytes = ScoFormat.Serialize(file);
-        var encoded = ScoFormat.Parse(bytes);
-        if (!HashFixedContent(encoded).AsSpan().SequenceEqual(fixedContentHash))
-            throw new ExportBlockedException();
-        return bytes;
+        return new ScoFile
+        {
+            Magic = parsed.Magic,
+            Version = parsed.Version,
+            MissionObjects = parsed.MissionObjects,
+            AiMesh = state.AiMeshOverride is null ? parsed.AiMesh : CloneAiMesh(state.AiMeshOverride),
+            Terrain = state.TerrainOverride is null ? parsed.Terrain : CloneTerrain(state.TerrainOverride),
+            Layout = parsed.Layout
+        };
     }
 
     internal byte[] SerializeObjects(SceneSnapshot state)
@@ -257,16 +570,15 @@ internal sealed class SceneModel
                 MenuEntryNo = obj.MenuEntryNo,
                 Scale = obj.Scale.Select(x => (float)x).ToArray(),
             }).ToList(),
-            AiMesh = original.AiMesh,
-            Terrain = original.Terrain,
+            AiMesh = state.AiMeshOverride ?? original.AiMesh,
+            Terrain = state.TerrainOverride ?? original.Terrain,
             Layout = original.Layout,
         };
 
         var bytes = ScoFormat.Serialize(file);
         // Structural add/remove legitimately changes the object list; the fixed-
-        // content hash guard does not apply. AI mesh and terrain sections are
-        // written verbatim from the parsed source and are never touched by
-        // object add/remove, so they are inherently preserved.
+        // content hash guard does not apply. AI mesh and terrain sections use the
+        // state override when present and are otherwise written verbatim.
         return bytes;
     }
 

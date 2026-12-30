@@ -8,9 +8,10 @@ namespace GodotMBToolset.Mcp;
 internal static class ReadTools
 {
     public static bool Handles(string name) =>
-        name is "inspect" or "catalog" or "decode_terrain" or "probe" or "risk_report";
+        name is "inspect" or "catalog" or "decode_terrain" or "lookup_terrain_code"
+            or "height_baseline" or "probe" or "route_check" or "risk_report";
 
-    public static object Dispatch(string name, JsonElement args, MapProject project)
+    public static object Dispatch(string name, JsonElement args, MapProject project, string? moduleRoot)
     {
         var expected = args.OptionalRevision();
         var scene = expected is long revision ? project.Read(revision) : project.Read();
@@ -19,11 +20,99 @@ internal static class ReadTools
             "inspect" => Inspect(scene, args),
             "catalog" => Catalog(scene),
             "decode_terrain" => DecodeTerrain(scene, args),
+            "lookup_terrain_code" => LookupTerrainCode(scene, args, moduleRoot),
+            "height_baseline" => HeightBaselineResult(scene, args, moduleRoot),
             "probe" => Probe(scene, project, args),
+            "route_check" => RouteCheckResult(scene, project, args),
             "risk_report" => RiskReport(scene, project, args),
             _ => throw RpcError.InvalidParams()
         };
     }
+
+    private static object LookupTerrainCode(SceneSnapshot scene, JsonElement args, string? moduleRoot)
+    {
+        var lookup = ScenesTxt.Lookup(moduleRoot, args.SceneName());
+        if (!lookup.Found) throw new ToolFailure(lookup.Status);
+        return new
+        {
+            scene.Revision, scene.ContentHash, scene_name = lookup.Scene, lookup.Code,
+            lookup.Source, lookup.Status, lookup.Reason, advisory = true
+        };
+    }
+
+    private static object HeightBaselineResult(SceneSnapshot scene, JsonElement args, string? moduleRoot)
+    {
+        var hasCode = args.TryGetProperty("code", out _);
+        var hasScene = args.TryGetProperty("scene", out _);
+        if (hasCode == hasScene) throw RpcError.InvalidParams();
+        var offset = args.Offset();
+        if (offset > 0 && args.ExpectedRevision() is null) throw RpcError.InvalidParams();
+        string code;
+        string source;
+        if (hasScene)
+        {
+            var lookup = ScenesTxt.Lookup(moduleRoot, args.SceneName());
+            if (!lookup.Found) throw new ToolFailure(lookup.Status);
+            code = lookup.Code!;
+            source = lookup.Source;
+        }
+        else
+        {
+            code = args.TerrainCode();
+            source = "request_terrain_code";
+        }
+        var confirmed = args.ConfirmedCode();
+        if (confirmed is null) throw new ToolFailure("confirmation_required");
+        var baseline = HeightBaseline.GenerateConfirmed(code, confirmed, scene.Terrain);
+        var compatibility = TerrainCode.Decode(code, scene.Terrain).Compatibility;
+        var limit = args.HeightBaselineLimit();
+        var total = baseline.Heights.Length;
+        var start = (int)Math.Min(offset, total);
+        var count = Math.Min(limit, total - start);
+        var cells = new List<object>(count);
+        for (var index = start; index < start + count; index++)
+            cells.Add(new
+            {
+                x = index % baseline.Width, y = index / baseline.Width, height = baseline.Heights[index]
+            });
+        var hasMore = start + count < total;
+        return new
+        {
+            scene.Revision, scene.ContentHash, baseline.Code,
+            source,
+            grid = new { baseline.Step, samples_x = baseline.Width, samples_y = baseline.Height },
+            compatibility = new
+            {
+                sco_ground_grid = compatibility.ScoGroundGrid is { } ground
+                    ? new { ground.Width, ground.Height, ground.Layers } : null,
+                compatibility.GridsAgree, compatibility.StepAgreement,
+                compatibility.PreviewOnly, compatibility.Reason
+            },
+            baseline = new
+            {
+                baseline.Summary.Min, baseline.Summary.Max, baseline.Summary.Mean,
+                baseline.Summary.NonZeroCells, baseline.Summary.Fingerprint
+            },
+            confirmation = new
+            {
+                required = true, confirmed = true, confirmed_code = baseline.Code
+            },
+            advisory = true,
+            estimated = true,
+            deterministic = baseline.Deterministic,
+            canonical = false,
+            isolated_from_canonical_state = true,
+            status = "advisory_estimate",
+            advisory_scope = baseline.AdvisoryScope,
+            total, offset, limit, cells,
+            has_more = hasMore,
+            next_offset = hasMore ? offset + count : (long?)null
+        };
+    }
+
+    private static object RouteCheckResult(SceneSnapshot scene, MapProject project, JsonElement args) =>
+        GodotMBToolset.MapCore.RouteCheck.Build(scene, project.GeometryAt(scene),
+            args.TryGetProperty("code", out _) ? args.TerrainCode() : null);
 
     private static object Inspect(SceneSnapshot scene, JsonElement args)
     {
@@ -129,7 +218,7 @@ internal static class ReadTools
     private static object Probe(SceneSnapshot scene, MapProject project, JsonElement args)
     {
         var request = args.ProbeRequest();
-        var result = HeightProbe.Probe(scene, project.Geometry, request);
+        var result = HeightProbe.Probe(scene, project.GeometryAt(scene), request);
         var requestBinding = new Dictionary<string, object?>
         {
             ["x"] = request.X, ["y"] = request.Y, ["surface"] = result.Kind
@@ -150,6 +239,6 @@ internal static class ReadTools
     }
 
     private static object RiskReport(SceneSnapshot scene, MapProject project, JsonElement args) =>
-        GodotMBToolset.MapCore.RiskReport.Build(scene, project.Geometry,
+        GodotMBToolset.MapCore.RiskReport.Build(scene, project.GeometryAt(scene),
             args.TryGetProperty("code", out _) ? args.TerrainCode() : null);
 }

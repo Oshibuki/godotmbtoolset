@@ -51,7 +51,8 @@ public static class RiskReport
         Dictionary<string, int> Summary,
         RiskFinding[] Findings,
         RiskFinding[] ConfirmedIntersections,
-        RiskFinding[] SuspectedIntersections);
+        RiskFinding[] SuspectedIntersections,
+        RouteCheck.Result RouteCheck);
 
     public static Result Build(SceneSnapshot scene, SceneGeometry geometry, string? terrainCode = null)
     {
@@ -250,7 +251,7 @@ public static class RiskReport
 
         return new Result(scene.Revision, scene.ContentHash, true, AdvisoryScope,
             ground.PreviewOnly, Codes, thresholds, sources, ground.DescribeCompatibility(),
-            summary, ordered, confirmed, suspected);
+            summary, ordered, confirmed, suspected, RouteCheck.Build(scene, geometry, terrainCode));
     }
 
     private static Dictionary<string, object> Thresholds() => new()
