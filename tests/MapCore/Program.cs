@@ -237,7 +237,8 @@ Console.WriteLine(JsonSerializer.Serialize(new
         "repeated and grouped moves", "LIFO undo", "unknown-byte guard",
         "concurrent writers", "savepoint ownership", "corrupt project rejection", "duplicate props",
         "same-revision content conflict", "terrain heightfield decode", "missing and incompatible terrain fixtures",
-        "BRF resource catalog resolution, mesh geometry and machine-readable diagnostics"
+        "BRF resource catalog resolution, mesh geometry and machine-readable diagnostics",
+        "object duplicate, Prop delete and non-Prop delete rejection"
     },
     acceptanceGates = "G1-G5 NOT VERIFIED"
 }, new JsonSerializerOptions { WriteIndented = true }));
@@ -265,9 +266,23 @@ var added = final.AddObject(7, new ObjectAdd(dupId, ObjectKind.Prop, nativeId, p
     propForDup.Rotation.ToArray(), propForDup.Scale.ToArray()));
 Check(added.Revision == 8 && added.Objects.Length == preCount + 1);
 Check(added.Objects.First(o => o.Id == dupId).Name == propForDup.Name + "_copy");
-var deleted = final.RemoveObject(8, new ObjectRemove(dupId));
-Check(deleted.Revision == 9 && deleted.Objects.Length == preCount);
+var deleted = final.DeleteObject(8, dupId);
+Check(deleted.Revision == 9 && deleted.Objects.Length == preCount && deleted.Objects.All(o => o.Id != dupId));
+Check(deleted.ContentHash != added.ContentHash);
+Check(MapProject.Open("primary").Read().Objects.Length == preCount &&
+      MapProject.Open("primary").Read().Objects.All(o => o.Id != dupId));
+var atNine = final.Read();
 Throws<InvalidOperationException>(() => final.DeleteObject(9, final.Read().Objects.First(o => o.Kind == ObjectKind.Entry).Id));
+Throws<InvalidOperationException>(() => final.DeleteObject(9, final.Read().Objects.First(o => o.Kind == ObjectKind.Plant).Id));
+var afterRejectedDelete = final.Read();
+Check(afterRejectedDelete.Revision == 9 && afterRejectedDelete.ContentHash == atNine.ContentHash &&
+      afterRejectedDelete.Objects.Length == atNine.Objects.Length);
+var restoredByUndo = final.Undo(9);
+Check(restoredByUndo.Revision == 10 && restoredByUndo.Objects.Length == preCount + 1 &&
+      restoredByUndo.Objects.Any(o => o.Id == dupId));
+Check(restoredByUndo.ContentHash == added.ContentHash);
+Check(final.Redo(10).Objects.Length == preCount);
+Check(final.Read().Revision == 11 && final.Read().ContentHash == deleted.ContentHash);
 
 static void CheckWriterRace(string input, string expectedHash)
 {
