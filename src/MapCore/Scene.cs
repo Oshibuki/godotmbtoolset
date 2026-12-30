@@ -38,12 +38,24 @@ public sealed record ObjectAdd(
 
 public readonly record struct ObjectRemove(Guid ObjectId);
 
+// Orient edit: set rotation and/or scale for an existing object.
+public readonly record struct OrientEdit(Guid ObjectId, ImmutableArray<double>? Rotation, ImmutableArray<double>? Scale);
+
+// Field edit: set entry_no and/or menu_entry_no for an Entry or Passage object.
+public readonly record struct FieldEdit(Guid ObjectId, uint? EntryNo, uint? MenuEntryNo);
+
+// Reindex edit: renumber entry_no for an object.
+public readonly record struct ReindexEdit(Guid ObjectId, uint EntryNo);
+
 public sealed record HistoryMove(Guid ObjectId, string Kind, NativePosition Before, NativePosition After);
 public sealed record HistoryEntry(long Revision, string BeforeHash, string AfterHash, long? UndoOf, ImmutableArray<HistoryMove> Moves);
 
 public sealed record JournalEntry(
     long Revision, string BeforeHash, string AfterHash, ImmutableArray<PropMove> Moves, long? UndoOf,
-    ImmutableArray<ObjectAdd>? Additions = null, ImmutableArray<ObjectRemove>? Removals = null);
+    ImmutableArray<ObjectAdd>? Additions = null, ImmutableArray<ObjectRemove>? Removals = null,
+    ImmutableArray<OrientEdit>? OrientEdits = null,
+    ImmutableArray<FieldEdit>? FieldEdits = null,
+    ImmutableArray<ReindexEdit>? ReindexEdits = null);
 
 public sealed class StaleRevisionException(long expected, long actual)
     : InvalidOperationException($"Expected revision {expected}, current revision is {actual}.")

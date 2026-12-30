@@ -26,8 +26,9 @@ INITIALIZE = {
     "clientInfo": {"name": "godot-map-prototype", "version": "1"},
 }
 MCP_TOOLS = sorted([
-    "catalog", "commit", "decode_terrain", "export", "history", "inspect", "mesh", "preview",
-    "probe", "read", "read_delta", "read_objects", "redo", "resources", "resume", "risk_report",
+    "catalog", "commit", "decode_terrain", "entry", "export", "history", "inspect", "line",
+    "mesh", "orient", "passage", "place", "preview", "probe", "read", "read_delta",
+    "read_objects", "redo", "reindex", "resources", "resume", "risk_report",
     "savepoint", "savepoints", "duplicate", "delete", "terrain", "undo", "validate",
 ])
 NATIVE_SOURCE_SHA = "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f"

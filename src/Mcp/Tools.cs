@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using System.Linq;
 using System.Text.Json;
 using GodotMBToolset.MapCore;
 
@@ -45,6 +47,12 @@ internal static class Tools
         new("resume", "Resume a persistent savepoint as a new transaction candidate.", ["expected_revision", "savepoint_id"], []),
         new("duplicate", "Duplicate a Prop object with an offset, creating a new stable ID.", ["session_id", "expected_revision", "object_id", "position"], []),
         new("delete", "Delete a Prop object from the scene.", ["session_id", "expected_revision", "object_id"], []),
+        new("place", "Place a new object (Prop/Entry/Passage) by resource name at a position with auto-grounding.", ["session_id", "expected_revision", "resource_name", "position"], ["kind", "anchor", "entry_no", "menu_entry_no"]),
+        new("line", "Place multiple objects along a line between two endpoints.", ["session_id", "expected_revision", "resource_name", "start", "end", "count"], ["kind", "anchor", "entry_no", "menu_entry_no"]),
+        new("orient", "Set rotation and/or scale for an existing object.", ["session_id", "expected_revision", "object_id"], ["rotation", "scale"]),
+        new("entry", "Set entry_no and/or menu_entry_no for an Entry object.", ["session_id", "expected_revision", "object_id"], ["entry_no", "menu_entry_no"]),
+        new("passage", "Set entry_no and/or menu_entry_no for a Passage object.", ["session_id", "expected_revision", "object_id"], ["entry_no", "menu_entry_no"]),
+        new("reindex", "Batch renumber entry_no for entry/passage objects starting at a value.", ["session_id", "expected_revision", "object_ids", "start_no"], []),
         new("validate", "Check export safety or reparse a staged run at this revision.",
             ["expected_revision"], ["run_id"]),
         new("export", "Validate and stage the committed revision in a new private directory.",
@@ -104,7 +112,21 @@ internal static class Tools
                 ["min"] = CoordinateSchema(), ["max"] = CoordinateSchema()
             }
         },
-        "position" => CoordinateSchema(),
+        "position" or "start" or "end" => CoordinateSchema(),
+        "anchor" => new { type = "string", @enum = new[] { "ground", "water", "nav", "model" } },
+        "resource_name" => new { type = "string", minLength = 1, maxLength = 128 },
+        "count" => new { type = "integer", minimum = 1, maximum = 100 },
+        "start_no" => new { type = "integer", minimum = 0, maximum = 4294967295L },
+        "rotation" => new
+        {
+            type = "array", minItems = 9, maxItems = 9,
+            items = new { type = "number" }
+        },
+        "scale" => new
+        {
+            type = "array", minItems = 3, maxItems = 3,
+            items = new { type = "number" }
+        },
         _ => new { type = "string", format = "uuid" }
     };
 
@@ -254,6 +276,37 @@ internal static class Tools
         return (uint)value;
     }
 
+    public static uint EntryNo(this JsonElement args)
+    {
+        var field = args.GetProperty("entry_no");
+        if (field.ValueKind != JsonValueKind.Number || !field.TryGetInt64(out var value) ||
+            value < 0 || value > uint.MaxValue)
+            throw RpcError.InvalidParams();
+        return (uint)value;
+    }
+
+    public static uint? MenuEntryNo(this JsonElement args)
+    {
+        if (!args.TryGetProperty("menu_entry_no", out var field)) return null;
+        if (field.ValueKind != JsonValueKind.Number || !field.TryGetInt64(out var value) ||
+            value < 0 || value > uint.MaxValue)
+            throw RpcError.InvalidParams();
+        return (uint)value;
+    }
+
+    public static Guid[] Identifiers(this JsonElement args, string name)
+    {
+        if (!args.TryGetProperty(name, out var field)) return [];
+        if (field.ValueKind != JsonValueKind.Array || field.GetArrayLength() is < 1 or > 200)
+            throw RpcError.InvalidParams();
+        var ids = new List<Guid>();
+        foreach (var item in field.EnumerateArray())
+            if (item.ValueKind != JsonValueKind.String || !item.TryGetGuid(out var id) ||
+                id == Guid.Empty || ids.Contains(id))
+                throw RpcError.InvalidParams();
+        return ids.ToArray();
+    }
+
     public static HashSet<Guid>? ObjectIds(this JsonElement args)
     {
         if (!args.TryGetProperty("object_ids", out var field)) return null;
@@ -317,5 +370,88 @@ internal static class Tools
             return value;
         }
         return new(Axis("x"), Axis("y"), Axis("z"));
+    }
+
+    public static NativePosition Coordinate(this JsonElement args, string name)
+    {
+        var point = args.GetProperty(name);
+        point.CheckFields(Axes);
+        double Axis(string key)
+        {
+            var field = point.GetProperty(key);
+            if (field.ValueKind != JsonValueKind.Number || !field.TryGetDouble(out var value))
+                throw RpcError.InvalidParams();
+            return value;
+        }
+        return new(Axis("x"), Axis("y"), Axis("z"));
+    }
+
+    public static PlacementAnchor? Anchor(this JsonElement args)
+    {
+        if (!args.TryGetProperty("anchor", out var field)) return null;
+        if (field.ValueKind != JsonValueKind.String) throw RpcError.InvalidParams();
+        return field.GetString() switch
+        {
+            "ground" => PlacementAnchor.Ground,
+            "water" => PlacementAnchor.Water,
+            "nav" => PlacementAnchor.Nav,
+            "model" => PlacementAnchor.Model,
+            _ => throw RpcError.InvalidParams()
+        };
+    }
+
+    public static string ResourceName(this JsonElement args)
+    {
+        var field = args.GetProperty("resource_name");
+        if (field.ValueKind != JsonValueKind.String) throw RpcError.InvalidParams();
+        var name = field.GetString();
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 128) throw RpcError.InvalidParams();
+        return name;
+    }
+
+    public static int Count(this JsonElement args)
+    {
+        var field = args.GetProperty("count");
+        if (field.ValueKind != JsonValueKind.Number || !field.TryGetInt32(out var value) || value < 1 || value > 100)
+            throw RpcError.InvalidParams();
+        return value;
+    }
+
+    public static uint StartNo(this JsonElement args)
+    {
+        var field = args.GetProperty("start_no");
+        if (field.ValueKind != JsonValueKind.Number || !field.TryGetInt64(out var value) || value < 0 || value > uint.MaxValue)
+            throw RpcError.InvalidParams();
+        return (uint)value;
+    }
+
+    public static ImmutableArray<double>? Rotation(this JsonElement args)
+    {
+        if (!args.TryGetProperty("rotation", out var field)) return null;
+        if (field.ValueKind != JsonValueKind.Array || field.GetArrayLength() != 9)
+            throw RpcError.InvalidParams();
+        var values = new double[9];
+        for (var i = 0; i < 9; i++)
+        {
+            var item = field[i];
+            if (item.ValueKind != JsonValueKind.Number || !item.TryGetDouble(out values[i]) || !double.IsFinite(values[i]))
+                throw RpcError.InvalidParams();
+        }
+        return values.ToImmutableArray();
+    }
+
+    public static ImmutableArray<double>? Scale(this JsonElement args)
+    {
+        if (!args.TryGetProperty("scale", out var field)) return null;
+        if (field.ValueKind != JsonValueKind.Array || field.GetArrayLength() != 3)
+            throw RpcError.InvalidParams();
+        var values = new double[3];
+        for (var i = 0; i < 3; i++)
+        {
+            var item = field[i];
+            if (item.ValueKind != JsonValueKind.Number || !item.TryGetDouble(out values[i]) || !double.IsFinite(values[i]))
+                throw RpcError.InvalidParams();
+        }
+        return values.ToImmutableArray();
     }
 }

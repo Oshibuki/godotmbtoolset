@@ -36,6 +36,36 @@ public sealed class SceneTransaction : IDisposable
         }
     }
 
+    public SceneSnapshot PreviewOrient(OrientEdit edit)
+    {
+        lock (sync)
+        {
+            ObjectDisposedException.ThrowIf(closed, this);
+            var next = project.PreviewOrient(this, edit);
+            return Candidate = next;
+        }
+    }
+
+    public SceneSnapshot PreviewFields(FieldEdit edit)
+    {
+        lock (sync)
+        {
+            ObjectDisposedException.ThrowIf(closed, this);
+            var next = project.PreviewFields(this, edit);
+            return Candidate = next;
+        }
+    }
+
+    public SceneSnapshot PreviewReindex(ReindexEdit edit)
+    {
+        lock (sync)
+        {
+            ObjectDisposedException.ThrowIf(closed, this);
+            var next = project.PreviewReindex(this, edit);
+            return Candidate = next;
+        }
+    }
+
     public Guid Savepoint()
     {
         lock (sync)

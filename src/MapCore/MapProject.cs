@@ -130,6 +130,14 @@ public sealed class MapProject
         return PublishObjects(state, candidate, [add], []);
     }
 
+    public SceneSnapshot AddObjects(long expectedRevision, ImmutableArray<ObjectAdd> adds)
+    {
+        using var writer = store.LockWriter();
+        var state = Load(expectedRevision);
+        var candidate = Model.ApplyObjects(state.Scene, adds, []);
+        return PublishObjects(state, candidate, adds, []);
+    }
+
     public SceneSnapshot RemoveObject(long expectedRevision, ObjectRemove remove)
     {
         using var writer = store.LockWriter();
@@ -159,6 +167,32 @@ public sealed class MapProject
         return RemoveObject(expectedRevision, new ObjectRemove(objectId));
     }
 
+    public SceneSnapshot OrientObject(long expectedRevision, OrientEdit edit)
+    {
+        using var writer = store.LockWriter();
+        var state = Load(expectedRevision);
+        var candidate = Model.ApplyOrient(state.Scene, [edit]);
+        return PublishEdits(state, candidate, [edit], null, null);
+    }
+
+    public SceneSnapshot EditFields(long expectedRevision, IEnumerable<FieldEdit> edits)
+    {
+        using var writer = store.LockWriter();
+        var state = Load(expectedRevision);
+        var editList = edits.ToImmutableArray();
+        var candidate = Model.ApplyFields(state.Scene, editList);
+        return PublishEdits(state, candidate, null, editList, null);
+    }
+
+    public SceneSnapshot ReindexObjects(long expectedRevision, IEnumerable<ReindexEdit> edits)
+    {
+        using var writer = store.LockWriter();
+        var state = Load(expectedRevision);
+        var editList = edits.ToImmutableArray();
+        var candidate = Model.ApplyReindex(state.Scene, editList);
+        return PublishEdits(state, candidate, null, null, editList);
+    }
+
     public Guid Savepoint(long expectedRevision, PropMove move)
     {
         using var writer = store.LockWriter();
@@ -174,6 +208,24 @@ public sealed class MapProject
     {
         Check(tx);
         return Model.Apply(tx.Candidate, [move]);
+    }
+
+    internal SceneSnapshot PreviewOrient(SceneTransaction tx, OrientEdit edit)
+    {
+        Check(tx);
+        return Model.ApplyOrient(tx.Candidate, [edit]);
+    }
+
+    internal SceneSnapshot PreviewFields(SceneTransaction tx, FieldEdit edit)
+    {
+        Check(tx);
+        return Model.ApplyFields(tx.Candidate, [edit]);
+    }
+
+    internal SceneSnapshot PreviewReindex(SceneTransaction tx, ReindexEdit edit)
+    {
+        Check(tx);
+        return Model.ApplyReindex(tx.Candidate, [edit]);
     }
 
     internal SceneSnapshot Commit(SceneTransaction tx)
@@ -264,6 +316,16 @@ public sealed class MapProject
         return committed;
     }
 
+    private SceneSnapshot PublishEdits(State state, SceneSnapshot candidate,
+        ImmutableArray<OrientEdit>? orientEdits, ImmutableArray<FieldEdit>? fieldEdits, ImmutableArray<ReindexEdit>? reindexEdits)
+    {
+        var committed = candidate with { Revision = checked(state.Scene.Revision + 1) };
+        var entry = new JournalEntry(committed.Revision, state.Scene.ContentHash, committed.ContentHash,
+            [], null, null, null, orientEdits, fieldEdits, reindexEdits);
+        store.Publish(state.Journal with { Entries = state.Journal.Entries.Add(entry), Savepoints = [] });
+        return committed;
+    }
+
     private sealed record State(Journal Journal, SceneSnapshot Scene, Stack<(long Revision, SceneSnapshot Before)> Undo);
 
     private State Load(long? expectedRevision = null)
@@ -281,6 +343,7 @@ public sealed class MapProject
             if (entry.UndoOf is long target)
             {
                 if (!entry.Moves.IsEmpty || entry.Additions is not null || entry.Removals is not null
+                    || entry.OrientEdits is not null || entry.FieldEdits is not null || entry.ReindexEdits is not null
                     || !undo.TryPop(out var top) || top.Revision != target)
                     throw new InvalidDataException("Out-of-order undo.");
                 scene = top.Before;
@@ -292,6 +355,12 @@ public sealed class MapProject
                     scene = Model.Apply(scene, entry.Moves);
                 else if (entry.Additions is not null || entry.Removals is not null)
                     scene = Model.ApplyObjects(scene, entry.Additions!, entry.Removals!);
+                else if (entry.OrientEdits is not null)
+                    scene = Model.ApplyOrient(scene, entry.OrientEdits!);
+                else if (entry.FieldEdits is not null)
+                    scene = Model.ApplyFields(scene, entry.FieldEdits!);
+                else if (entry.ReindexEdits is not null)
+                    scene = Model.ApplyReindex(scene, entry.ReindexEdits!);
             }
             if (entry.AfterHash != scene.ContentHash)
                 throw new InvalidDataException("Journal content hash mismatch.");

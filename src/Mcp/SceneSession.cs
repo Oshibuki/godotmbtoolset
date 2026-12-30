@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Linq;
 using System.Text.Json;
 using GodotMBToolset.Export;
 using GodotMBToolset.MapCore;
@@ -88,6 +89,18 @@ if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project);
                 return DuplicateResult(revision, args.Identifier("object_id"), args.Position());
             case "delete":
                 return Close(Delete(revision, args.Identifier("object_id")));
+            case "place":
+                return PlaceResult(revision, args);
+            case "line":
+                return LineResult(revision, args);
+            case "orient":
+                return Orient(revision, args.Identifier("object_id"), args.Rotation(), args.Scale());
+            case "entry":
+                return EditEntry(revision, args.Identifier("object_id"), args);
+            case "passage":
+                return EditPassage(revision, args.Identifier("object_id"), args);
+            case "reindex":
+                return Reindex(revision, args);
             case "export":
                 return exporter.Publish(revision);
             default:
@@ -346,7 +359,18 @@ if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project);
         return (items, hasMore, nextOffset);
     }
 
-    private static object ObjectView(SceneObject o) => new { o.Id, kind = o.Kind.ToString(), o.Position };
+    private static object ObjectView(SceneObject o) => new
+    {
+        o.Id,
+        kind = o.Kind.ToString(),
+        o.NativeId,
+        o.Name,
+        o.EntryNo,
+        o.MenuEntryNo,
+        o.Position,
+        rotation = o.Rotation.ToArray(),
+        scale = o.Scale.ToArray(),
+    };
 
     private object PreviewMove(long revision, Guid objectId, NativePosition position)
     {
@@ -425,6 +449,113 @@ if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project);
     private SceneSnapshot Delete(long revision, Guid objectId)
     {
         return project.DeleteObject(revision, objectId);
+    }
+
+    private object PlaceResult(long revision, JsonElement args)
+    {
+        var scene = project.Read(revision);
+        var resourceName = args.ResourceName();
+        var position = args.Coordinate("position");
+        var anchor = args.Anchor() ?? PlacementAnchor.Ground;
+        var kind = args.TryGetProperty("kind", out var k) && k.ValueKind == JsonValueKind.String && k.GetString() is string ks
+            ? Enum.Parse<ObjectKind>(ks, ignoreCase: true)
+            : ObjectKind.Prop;
+        var entryNo = args.TryGetProperty("entry_no", out var e) && e.ValueKind == JsonValueKind.Number && e.TryGetUInt32(out var ev) ? ev : (uint)0;
+        var menuEntryNo = args.TryGetProperty("menu_entry_no", out var m) && m.ValueKind == JsonValueKind.Number && m.TryGetUInt32(out var mv) ? mv : (uint)0;
+
+        var resolved = PlacementResolver.Resolve(scene, project.Geometry,
+            new PlacementRequest(position.X, position.Y, anchor, position.Z));
+        if (!resolved.Success) throw new ToolFailure("placement_failed");
+
+        var newId = Guid.NewGuid();
+        var nativeId = unchecked((uint)newId.GetHashCode());
+        var add = new ObjectAdd(newId, kind, nativeId, resourceName, entryNo, menuEntryNo,
+            resolved.Position, [1,0,0,0,1,0,0,0,1], [1,1,1]);
+        var result = project.AddObject(revision, add);
+        return new
+        {
+            revision = result.Revision, content_hash = result.ContentHash,
+            object_id = newId, position = resolved.Position,
+            placement_source = resolved.Source, validation = result.Validation,
+        };
+    }
+
+    private object LineResult(long revision, JsonElement args)
+    {
+        var scene = project.Read(revision);
+        var resourceName = args.ResourceName();
+        var start = args.Coordinate("start");
+        var end = args.Coordinate("end");
+        var count = args.Count();
+        var anchor = args.Anchor() ?? PlacementAnchor.Ground;
+        var kind = args.TryGetProperty("kind", out var k) && k.ValueKind == JsonValueKind.String && k.GetString() is string ks
+            ? Enum.Parse<ObjectKind>(ks, ignoreCase: true)
+            : ObjectKind.Prop;
+
+        var adds = new List<ObjectAdd>();
+        for (var i = 0; i < count; i++)
+        {
+            var t = (double)i / Math.Max(1, count - 1);
+            var x = start.X + (end.X - start.X) * t;
+            var y = start.Y + (end.Y - start.Y) * t;
+            var z = start.Z + (end.Z - start.Z) * t;
+            var resolved = PlacementResolver.Resolve(scene, project.Geometry,
+                new PlacementRequest(x, y, anchor, z));
+            if (!resolved.Success) throw new ToolFailure("placement_failed");
+            var newId = Guid.NewGuid();
+            adds.Add(new ObjectAdd(newId, kind, unchecked((uint)newId.GetHashCode()),
+                resourceName, 0, 0, resolved.Position, [1,0,0,0,1,0,0,0,1], [1,1,1]));
+        }
+
+        var result = project.AddObjects(revision, adds.ToImmutableArray());
+        return new
+        {
+            revision = result.Revision, content_hash = result.ContentHash,
+            object_count = result.Objects.Length, validation = result.Validation,
+        };
+    }
+
+    private object Orient(long revision, Guid objectId, ImmutableArray<double>? rotation, ImmutableArray<double>? scale)
+    {
+        var edit = new OrientEdit(objectId, rotation, scale);
+        var result = project.OrientObject(revision, edit);
+        return new { result.Revision, result.ContentHash, result.Validation };
+    }
+
+    private object EditEntry(long revision, Guid objectId, JsonElement args)
+    {
+        var scene = project.Read(revision);
+        var obj = scene.Objects.FirstOrDefault(o => o.Id == objectId)
+            ?? throw new ToolFailure("unknown_object");
+        if (obj.Kind != ObjectKind.Entry) throw new ToolFailure("invalid_operation");
+        var entryNo = args.EntryNo();
+        var menuEntryNo = args.MenuEntryNo();
+        var edit = new FieldEdit(objectId, entryNo, menuEntryNo);
+        var result = project.EditFields(revision, [edit]);
+        return new { result.Revision, result.ContentHash, result.Validation };
+    }
+
+    private object EditPassage(long revision, Guid objectId, JsonElement args)
+    {
+        var scene = project.Read(revision);
+        var obj = scene.Objects.FirstOrDefault(o => o.Id == objectId)
+            ?? throw new ToolFailure("unknown_object");
+        if (obj.Kind != ObjectKind.Passage) throw new ToolFailure("invalid_operation");
+        var entryNo = args.EntryNo();
+        var menuEntryNo = args.MenuEntryNo();
+        var edit = new FieldEdit(objectId, entryNo, menuEntryNo);
+        var result = project.EditFields(revision, [edit]);
+        return new { result.Revision, result.ContentHash, result.Validation };
+    }
+
+    private object Reindex(long revision, JsonElement args)
+    {
+        var scene = project.Read(revision);
+        var objectIds = args.Identifiers("object_ids");
+        var startNo = args.StartNo();
+        var edits = objectIds.Select((id, i) => new ReindexEdit(id, (uint)(startNo + i))).ToImmutableArray();
+        var result = project.ReindexObjects(revision, edits);
+        return new { result.Revision, result.ContentHash, result.Validation };
     }
 
     private object Close(SceneSnapshot committed)
