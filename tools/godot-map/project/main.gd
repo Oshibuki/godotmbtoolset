@@ -6,11 +6,12 @@ extends Control
 # The SCO terrain heightfield and BRF models/textures are loaded through bounded MCP
 # terrain/resources/mesh contracts; no SCO or BRF bytes are parsed here.
 
-const NATIVE_SCALE := 0.1
-# Prototype terrain cell-to-native mapping derived from scn_multi_scene_1:
+const CoordinateMapping = preload("res://coordinate_mapping.gd")
+const NATIVE_SCALE := CoordinateMapping.NATIVE_SCALE
+# Terrain cell-to-native mapping derived from scn_multi_scene_1:
 # terrain-code step 3, active 79x78 bbox, and AI/object height correlation.
-# It is documented evidence, not an engine-verified production mapping.
-const TERRAIN_CELL_NATIVE_STEP := 3.0
+# Verified against the committed golden sample; see coordinate_golden_verify.py.
+const TERRAIN_CELL_NATIVE_STEP := CoordinateMapping.TERRAIN_CELL_NATIVE_STEP
 const TERRAIN_BASE_COLOR := Color("#5d6b55")
 const TERRAIN_FALLBACK_COLOR := Color("#9a8f7a")
 const TERRAIN_PALETTE := {
@@ -3313,10 +3314,7 @@ func _build_selection_ring() -> void:
 
 func _obj_base(data: Dictionary) -> Vector3:
 	var pos: Dictionary = data.get("position", {})
-	return Vector3(
-		float(pos.get("x", 0.0)) * NATIVE_SCALE,
-		float(pos.get("z", 0.0)) * NATIVE_SCALE,
-		float(pos.get("y", 0.0)) * NATIVE_SCALE)
+	return CoordinateMapping.object_position_to_godot(pos)
 
 
 func _marker_height(kind: String) -> float:
@@ -3533,26 +3531,7 @@ func _material_for_submesh(sub: Dictionary) -> StandardMaterial3D:
 
 
 func _instance_transform(item: Dictionary) -> Transform3D:
-	var m := [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
-	var rotation_value: Variant = item.get("rotation", [])
-	if typeof(rotation_value) == TYPE_ARRAY and (rotation_value as Array).size() == 9:
-		var rotation: Array = rotation_value
-		for i in range(9):
-			m[i] = float(rotation[i])
-	var sx := 1.0
-	var sy := 1.0
-	var sz := 1.0
-	var scale_value: Variant = item.get("scale", [])
-	if typeof(scale_value) == TYPE_ARRAY and (scale_value as Array).size() == 3:
-		var scale: Array = scale_value
-		sx = float(scale[0])
-		sy = float(scale[1])
-		sz = float(scale[2])
-	var basis := Basis.IDENTITY
-	basis.x = Vector3(m[0] * sx, m[6] * sx, m[3] * sx)
-	basis.y = Vector3(m[2] * sz, m[8] * sz, m[5] * sz)
-	basis.z = Vector3(m[1] * sy, m[7] * sy, m[4] * sy)
-	return Transform3D(basis, _obj_base(item))
+	return CoordinateMapping.object_transform(item)
 
 
 func _selected_resource_meta() -> Variant:
@@ -3863,10 +3842,7 @@ func _rebuild_terrain_mesh() -> void:
 					color = Color(color.r * tint_r, color.g * tint_g, color.b * tint_b, 1.0)
 			elevations[index] = elevation
 			colors[index] = color
-			vertices[index] = Vector3(
-				float(col) * TERRAIN_CELL_NATIVE_STEP * NATIVE_SCALE,
-				elevation * NATIVE_SCALE,
-				float(row) * TERRAIN_CELL_NATIVE_STEP * NATIVE_SCALE)
+			vertices[index] = CoordinateMapping.terrain_vertex_world(col, row, elevation)
 			min_elevation = minf(min_elevation, elevation)
 			max_elevation = maxf(max_elevation, elevation)
 			index += 1

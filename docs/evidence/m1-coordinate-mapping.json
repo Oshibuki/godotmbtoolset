@@ -1,0 +1,161 @@
+{
+  "schema": "godotmb.coordinate_mapping_evidence.v1",
+  "golden_sample": {
+    "path": "tools/godot-map/golden/coordinate_mapping_golden.json",
+    "sha256": "c65c32061f43f276eee50f72896d8c1202d7b7481c064a100decedb8df06cbb3",
+    "schema": "godotmb.coordinate_mapping_golden.v1",
+    "source": {
+      "scene": "scn_multi_scene_1.sco",
+      "source_sha256": "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f",
+      "snapshot_content_hash": "218ff0e2b227c96fc8e7a718978d37be4a0e66f19af14fdec127e6118a87fe32",
+      "convention": "native X,Y -> Godot X,Z ground; native Z -> Godot Y height; 0.1 world units per native unit; row-major SCO rotation acts on scaled native local column vectors; terrain cell step 3.0 native units from origin"
+    }
+  },
+  "godot_version": "4.5.1-stable (official)",
+  "engine": "Godot headless SceneTree, Node3D global transforms through coordinate_mapping.gd",
+  "tolerance": 0.0001,
+  "checked_object_samples": 4,
+  "checked_terrain_samples": 4,
+  "objects": [
+    {
+      "basis": [
+        [
+          -0.137376770377159,
+          0.0,
+          -0.990519165992737
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.990519165992737,
+          0.0,
+          -0.137376770377159
+        ]
+      ],
+      "label": "rotated_prop",
+      "object_id": "081656d6-b7ab-44da-a926-dcc1073921a5",
+      "position": [
+        2.06897211074829,
+        1.56667339801788,
+        13.330846786499
+      ]
+    },
+    {
+      "basis": [
+        [
+          0.212619990110397,
+          0.0,
+          -1.32976341247559
+        ],
+        [
+          0.0,
+          1.34665441513062,
+          0.0
+        ],
+        [
+          1.32976341247559,
+          0.0,
+          0.212619990110397
+        ]
+      ],
+      "label": "rotated_scaled_prop",
+      "object_id": "af762f68-5667-45bc-a151-07744f087d05",
+      "position": [
+        12.577488899231,
+        1.81198117843451e-06,
+        12.3374996185303
+      ]
+    },
+    {
+      "basis": [
+        [
+          0.759521663188934,
+          0.0,
+          -0.979540526866913
+        ],
+        [
+          0.0,
+          1.23950505256653,
+          0.0
+        ],
+        [
+          0.979540526866913,
+          0.0,
+          0.759521663188934
+        ]
+      ],
+      "label": "rotated_scaled_prop_2",
+      "object_id": "0facb6da-e9a7-4f32-a446-a11d1f86b5d9",
+      "position": [
+        11.6870698928833,
+        0.00248649995774031,
+        10.5180416107178
+      ]
+    },
+    {
+      "basis": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "label": "identity_axis_unit_scale",
+      "object_id": "synthetic-identity",
+      "position": [
+        1.25,
+        0.725000023841858,
+        -3.40000009536743
+      ]
+    }
+  ],
+  "terrain": [
+    {
+      "cell_index": 0,
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "cell_index": 755,
+      "position": [
+        14.3999996185303,
+        1.89220654964447,
+        2.09999990463257
+      ]
+    },
+    {
+      "cell_index": 5914,
+      "position": [
+        16.7999992370605,
+        -0.103693269193172,
+        17.3999996185303
+      ]
+    },
+    {
+      "cell_index": 767,
+      "position": [
+        18.0,
+        0.854800701141357,
+        2.09999990463257
+      ]
+    }
+  ],
+  "status": "PASS",
+  "boundary": "Verifies the documented native-to-Godot mapping arithmetic in the Godot runtime against a recorded Native golden sample; it does not by itself claim in-game Warband axis/height semantics."
+}

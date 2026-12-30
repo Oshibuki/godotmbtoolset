@@ -135,6 +135,10 @@ if [[ $mode == native ]]; then
   exit 0
 fi
 
+step "Coordinate mapping golden verification"
+python3 -B tools/godot-map/coordinate_golden_verify.py --no-write
+python3 -B tools/godot-map/coordinate_golden_verify.py --replay docs/evidence/m1-coordinate-mapping.json
+
 step "Godot GUI acceptance"
 bash tools/godot-map/run.sh --accept
 echo "CHECK PASS (godot)"
