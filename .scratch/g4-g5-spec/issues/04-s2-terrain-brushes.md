@@ -1,8 +1,8 @@
-# 04: S2 terrain and material brushes with grid compatibility guard
+# 04 (GitHub #72): S2 terrain and material brushes with grid compatibility guard
 
 **What to build:** Terrain elevation and material brushes write only where the SCO grid is compatible with the terrain-code sample count. Incompatible grids produce an explicit error and block the write. Brush operations use preview, validation, and rollback through MapCore transactions.
 
-**Blocked by:** 03 (S2 placement resolver — Edit request operations)
+**Blocked by:** #71 (S2 placement resolver — Edit request operations)
 
 **Status:** ready-for-agent
 

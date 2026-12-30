@@ -1,8 +1,8 @@
-# 13: P2 terrain brush workflow with preview, validation, and rollback
+# 13 (GitHub #81): P2 terrain brush workflow with preview, validation, and rollback
 
 **What to build:** The Godot editor exposes terrain elevation and material brush workflows with preview, validation, and rollback. Brushes write only where the SCO grid is compatible (ticket 04). The workflow is integrated into the production editor plugin (ticket 12).
 
-**Blocked by:** 04 (S2 terrain and material brushes), 12 (P2 production Godot Editor plugin)
+**Blocked by:** #72 (S2 terrain brushes), #80 (P2 production plugin)
 
 **Status:** ready-for-agent
 

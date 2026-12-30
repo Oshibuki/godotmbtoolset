@@ -1,4 +1,4 @@
-# 02: Object inspector expansion with bounded revision-aware reads
+# 02 (GitHub #70): Object inspector expansion with bounded revision-aware reads
 
 **What to build:** The Godot map editor's object inspector shows name, kind, stable ID, rotation (3x3 matrix), scale, native position, and Entry/Passage numbering for the selected object — all through bounded revision-aware MCP reads, not a full-scene dump. This completes the last remaining P1 feature.
 

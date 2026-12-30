@@ -1,4 +1,4 @@
-# 03: S2 placement resolver — Edit request operations in MapCore transactions
+# 03 (GitHub #71): S2 placement resolver — Edit request operations in MapCore transactions
 
 **What to build:** MapCore supports bounded Edit request operations (place, line, move, orient, duplicate, remove, entry, passage, reindex) inside one transaction with expected revision, savepoints, and LIFO undo. Unedited round trip stays byte-identical. Risky unknown-byte edits block export. This is the S2 capability track core.
 

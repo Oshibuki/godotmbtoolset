@@ -1,8 +1,8 @@
-# 09: G5 Native release acceptance with original Steam DLLs
+# 09 (GitHub #77): G5 Native release acceptance with original Steam DLLs
 
 **What to build:** The Native build completes a Battle under isolated Wine with the original Steam DLLs (not the no-steam replacements). This is the G5 release gate for the Native build — HITL, requires a human playtester.
 
-**Blocked by:** 05 (G4 human playtesting)
+**Blocked by:** #73 (G4 human playtesting)
 
 **Status:** ready-for-human
 

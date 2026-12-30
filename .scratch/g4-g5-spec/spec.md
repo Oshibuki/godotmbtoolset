@@ -3,7 +3,7 @@
 - Status: ready-for-agent
 - Date: 2026-12-30
 - Depends on: D1-D5 decision points (complete)
-- Tracker: GitHub Issues (pending gh auth; local copy in .scratch/g4-g5-spec/)
+- Tracker: GitHub Issues #68 (spec), #69-#82 (14 tickets)
 
 ## Problem Statement
 

@@ -1,8 +1,8 @@
-# 07: S3 navmesh editing inside MapCore transactions
+# 07 (GitHub #75): S3 navmesh editing inside MapCore transactions
 
 **What to build:** AI mesh (navmesh) editing is supported inside a MapCore transaction with expected revision, savepoints, and LIFO undo. Navmesh edits are canonical when committed. This enables AI mesh editing through the same safe edit path as other operations.
 
-**Blocked by:** 03 (S2 placement resolver — Edit request operations)
+**Blocked by:** #71 (S2 placement resolver — Edit request operations)
 
 **Status:** ready-for-agent
 

@@ -1,8 +1,8 @@
-# 14: P2 portable Windows packaging with runtime/cache handling
+# 14 (GitHub #82): P2 portable Windows packaging with runtime/cache handling
 
 **What to build:** A portable Windows packaged app with clear runtime/cache requirements and cross-platform path handling. The app bundles the Godot runtime, MapCore MCP server, and all dependencies. This ensures the editor behaves consistently across supported desktop platforms.
 
-**Blocked by:** 12 (P2 production Godot Editor plugin)
+**Blocked by:** #80 (P2 production plugin)
 
 **Status:** ready-for-agent
 

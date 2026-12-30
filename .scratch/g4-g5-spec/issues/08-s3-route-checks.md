@@ -1,8 +1,8 @@
-# 08: S3 offline route checks as advisory findings
+# 08 (GitHub #76): S3 offline route checks as advisory findings
 
 **What to build:** Offline route checks produce advisory connectivity findings keyed to scene revision and stable object IDs. Findings are advisory only — they do not claim canonical truth or gate acceptance. This enables connectivity problem visibility without confusing estimates with canonical objects.
 
-**Blocked by:** 03 (S2 placement resolver), 07 (S3 navmesh editing)
+**Blocked by:** #71 (S2 placement resolver), #75 (S3 navmesh editing)
 
 **Status:** ready-for-agent
 

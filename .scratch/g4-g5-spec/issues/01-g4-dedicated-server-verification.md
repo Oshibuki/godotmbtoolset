@@ -1,4 +1,4 @@
-# 01: G4 dedicated server environment verification (32-bit + x64)
+# 01 (GitHub #69): G4 dedicated server environment verification (32-bit + x64)
 
 **What to build:** The isolated 32-bit and x64 WSE2 dedicated servers start, bind UDP 7240 on loopback, load the intended Native map, and record a replayable manifest with executable hash, scene hash, config hashes, bind observation, and engine log. This is the technical prerequisite for G4 human playtesting.
 

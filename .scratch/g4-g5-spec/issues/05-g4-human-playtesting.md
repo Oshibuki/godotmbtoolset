@@ -1,8 +1,8 @@
-# 05: G4 human playtesting — staged export Battle with human checklist
+# 05 (GitHub #73): G4 human playtesting — staged export Battle with human checklist
 
 **What to build:** A human playtester launches a staged export in the isolated no-steam WSE2 client, reaches a Battle map load, and checks both team spawns, infantry and cavalry routes, terrain and collision, and bots filling slots. All observations are recorded in the human acceptance checklist per immutable run. This is the G4 first milestone gate — HITL, cannot be automated.
 
-**Blocked by:** 01 (G4 dedicated server environment verification)
+**Blocked by:** #69 (G4 dedicated server environment verification)
 
 **Status:** ready-for-human
 

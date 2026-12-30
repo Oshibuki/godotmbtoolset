@@ -1,8 +1,8 @@
-# 11: G5 human balance evaluation against temporary thresholds
+# 11 (GitHub #79): G5 human balance evaluation against temporary thresholds
 
 **What to build:** A human playtester completes a full Battle and evaluates balance against the temporary thresholds defined in the battle balance baseline (spawn center ratio 0.8-1.2, height variance <10, prop density ratio 0.3-3.0). Balance observations include duration, kills, spawn distance, routes, and cover. This locks the final balance thresholds for release.
 
-**Blocked by:** 09 (G5 Native release acceptance), 10 (G5 WSE2 release acceptance)
+**Blocked by:** #77 (G5 Native), #78 (G5 WSE2)
 
 **Status:** ready-for-human
 

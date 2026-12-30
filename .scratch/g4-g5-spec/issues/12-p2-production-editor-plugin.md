@@ -1,8 +1,8 @@
-# 12: P2 production Godot Editor plugin with docked projection
+# 12 (GitHub #80): P2 production Godot Editor plugin with docked projection
 
 **What to build:** A production Godot Editor plugin that docks the map projection, object inspector, and export panel inside the Godot editor. The plugin uses the IvanMurzak adapter (ADR 0004) as the editor bridge. This replaces the standalone prototype window with an editor-integrated workflow.
 
-**Blocked by:** 02 (Object inspector expansion)
+**Blocked by:** #70 (Object inspector expansion)
 
 **Status:** ready-for-agent
 
