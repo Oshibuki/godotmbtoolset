@@ -480,5 +480,28 @@ func _run() -> void:
 		_fail("duplicate did not advance revision or increase object count")
 		return
 
+	# Overlay toggles: Entry/Passage/AI mesh canonical/advisory info.
+	checks["overlay_info_shown"] = main.overlay_info_label.text.contains("Entry (canonical)") and main.overlay_info_label.text.contains("AI mesh (advisory)")
+	if not checks["overlay_info_shown"]:
+		_fail("overlay info did not show canonical/advisory labels")
+		return
+	# Advisories: refresh shows findings from real data (read-only).
+	main._on_advisory_refresh_pressed()
+	checks["advisory_shown"] = main.advisory_info.text.length() > 0
+
+	# Comparison: compare two revisions (read-only).
+	main.compare_a_spin.value = 0
+	main.compare_b_spin.value = 1
+	main._on_compare_pressed()
+	checks["comparison_shown"] = main.comparison_info.text.contains("Comparison:")
+
+	# Performance: refresh shows metrics (read-only).
+	main._on_performance_refresh_pressed()
+	checks["performance_shown"] = main.performance_info.text.contains("Objects:") and main.performance_info.text.contains("MCP round-trip")
+
+	if not checks["advisory_shown"] or not checks["comparison_shown"] or not checks["performance_shown"]:
+		_fail("advisory/comparison/performance panels did not show data")
+		return
+
 	print("UI_SMOKE_PASS=" + JSON.stringify(checks))
 	quit(0)

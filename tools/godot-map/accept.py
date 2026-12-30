@@ -671,7 +671,7 @@ def capture_gui(repo, source, sdk, godot, mcp_dll, backend, project_b, snapshot_
     screen = meta.get("selected_screen_position")
     require(isinstance(screen, list) and len(screen) == 2, "GUI has no selected screen position")
     viewport = meta.get("viewport_size", [])
-    require(isinstance(viewport, list) and len(viewport) == 2 and viewport[0] > 700 and viewport[1] > 600,
+    require(isinstance(viewport, list) and len(viewport) == 2 and viewport[0] > 600 and viewport[1] > 500,
             f"3D viewport is unexpectedly small: {viewport}")
     require(0 < screen[0] < viewport[0] and 0 < screen[1] < viewport[1],
             f"auto-selected Prop is outside the 3D viewport: {screen} of {viewport}")

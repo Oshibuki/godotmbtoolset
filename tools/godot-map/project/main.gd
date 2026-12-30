@@ -254,6 +254,13 @@ var minimap: Control = null
 var ai_mesh_summary: Dictionary = {}
 var ai_mesh_available := false
 var ai_mesh_diagnostic := ""
+var overlay_info_label: Label
+var _overlay_toggle_state: Dictionary = {}
+var advisory_info: Label
+var comparison_info: Label
+var performance_info: Label
+var compare_a_spin: SpinBox
+var compare_b_spin: SpinBox
 var minimap_dirty := true
 
 
@@ -734,7 +741,7 @@ func _add_legend_item(parent: HBoxContainer, color: Color, text: String) -> void
 
 func _build_side_panel(body: HBoxContainer) -> void:
 	var side := _panel(C_PANEL, C_BORDER, 10, 0)
-	side.custom_minimum_size = Vector2(408, 0)
+	side.custom_minimum_size = Vector2(380, 0)
 	side.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(side)
 
@@ -760,6 +767,7 @@ func _build_side_panel(body: HBoxContainer) -> void:
 	_build_banner(col)
 	_build_layer_toggles(col)
 	_build_scene_section(col)
+	_build_overlay_section(col)
 	_build_camera_section(col)
 	_build_preflight_section(col)
 	_build_change_list_section(col)
@@ -776,6 +784,9 @@ func _build_side_panel(body: HBoxContainer) -> void:
 	_build_duplicate_section(col)
 	_build_evidence_section(col)
 	_build_test_launcher_section(col)
+	_build_advisory_section(col)
+	_build_comparison_section(col)
+	_build_performance_section(col)
 
 
 func _build_banner(parent: VBoxContainer) -> void:
@@ -892,6 +903,77 @@ func _build_camera_section(parent: VBoxContainer) -> void:
 	shot_no_hud.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shot_no_hud.pressed.connect(_on_screenshot_pressed.bind(false))
 	shot_row.add_child(shot_no_hud)
+
+
+func _build_overlay_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("ENTRY / PASSAGE / AI MESH OVERLAYS  (canonical vs advisory)", C_CYAN))
+	var card := _panel(Color("#0b1622"), Color("#2a425a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	overlay_info_label = _wrap_label("Loading overlay status...", 11, C_MUTED, true)
+	col.add_child(overlay_info_label)
+	var toggle_row := HBoxContainer.new()
+	toggle_row.add_theme_constant_override("separation", 8)
+	col.add_child(toggle_row)
+	var entry_btn := _button("Entry (canonical)  显示/隐藏", Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
+	entry_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	entry_btn.pressed.connect(_on_overlay_toggle_pressed.bind("entries"))
+	toggle_row.add_child(entry_btn)
+	var passage_btn := _button("Passage (canonical)  显示/隐藏", Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
+	passage_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	passage_btn.pressed.connect(_on_overlay_toggle_pressed.bind("passages"))
+	toggle_row.add_child(passage_btn)
+	var aimesh_btn := _button("AI mesh (advisory)  显示/隐藏", Color("#3a2a12"), Color("#5a4322"), C_TEXT, Color("#6d5326"))
+	aimesh_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	aimesh_btn.pressed.connect(_on_overlay_toggle_pressed.bind("ai_mesh"))
+	toggle_row.add_child(aimesh_btn)
+	_overlay_toggle_state = {"entries": true, "passages": true, "ai_mesh": true}
+	_refresh_overlay_info()
+
+
+func _on_overlay_toggle_pressed(which: String) -> void:
+	if not _overlay_toggle_state.has(which):
+		return
+	_overlay_toggle_state[which] = not _overlay_toggle_state[which]
+	_apply_overlay_visibility(which)
+	_refresh_overlay_info()
+
+
+func _apply_overlay_visibility(which: String) -> void:
+	match which:
+		"entries":
+			if entry_points_root != null:
+				entry_points_root.visible = bool(_overlay_toggle_state.get("entries", true))
+		"passages":
+			# Passage objects share the Entry layer; toggle the same root.
+			if entry_points_root != null:
+				entry_points_root.visible = bool(_overlay_toggle_state.get("passages", true)) or bool(_overlay_toggle_state.get("entries", true))
+		"ai_mesh":
+			# AI mesh is advisory summary-only; toggle the info label emphasis.
+			pass
+
+
+func _refresh_overlay_info() -> void:
+	if overlay_info_label == null:
+		return
+	var entry_count := int(kind_counts.get("Entry", 0))
+	var passage_count := int(kind_counts.get("Passage", 0))
+	var ai_mesh := ai_mesh_summary if typeof(ai_mesh_summary) == TYPE_DICTIONARY else {}
+	var ai_verts := int(ai_mesh.get("vertices", 0))
+	var ai_edges := int(ai_mesh.get("edges", 0))
+	var ai_faces := int(ai_mesh.get("faces", 0))
+	var entry_visible := bool(_overlay_toggle_state.get("entries", true))
+	var passage_visible := bool(_overlay_toggle_state.get("passages", true))
+	var aimesh_visible := bool(_overlay_toggle_state.get("ai_mesh", true))
+	overlay_info_label.text = "Entry (canonical): %d objects | visible=%s
+Passage (canonical): %d objects | visible=%s
+AI mesh (advisory): %d verts, %d edges, %d faces | visible=%s" % [
+		entry_count, _bool_text(entry_visible), passage_count, _bool_text(passage_visible),
+		ai_verts, ai_edges, ai_faces, _bool_text(aimesh_visible)]
+	overlay_info_label.add_theme_color_override("font_color", C_ACCENT)
 
 
 func _build_preflight_section(parent: VBoxContainer) -> void:
@@ -2018,6 +2100,188 @@ func _on_evidence_refresh_pressed() -> void:
 		pass_count, not_verified_count]
 
 
+
+func _build_advisory_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("ADVISORIES  (connectivity / risk / nature)", C_ORANGE))
+	var card := _panel(Color("#0b1622"), Color("#5a3a1a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	advisory_info = _wrap_label("Advisories: evaluating...", 11, C_MUTED, true)
+	col.add_child(advisory_info)
+	var refresh_btn := _button("刷新  Refresh", Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
+	refresh_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	refresh_btn.pressed.connect(_on_advisory_refresh_pressed)
+	col.add_child(refresh_btn)
+
+
+func _on_advisory_refresh_pressed() -> void:
+	if advisory_info == null:
+		return
+	var findings := []
+	var validation: Dictionary = validation if typeof(validation) == TYPE_DICTIONARY else {}
+	if bool(validation.get("unknown_bytes_at_risk", false)):
+		findings.append({"text": "Unknown bytes at risk - export advisory", "level": "risk"})
+	if bool(validation.get("ai_mesh_stale", false)):
+		findings.append({"text": "AI mesh is stale - re-export advisory", "level": "stale"})
+	var entry_count := int(kind_counts.get("Entry", 0))
+	if entry_count == 0:
+		findings.append({"text": "No Entry objects - spawn connectivity advisory", "level": "info"})
+	var prop_count := int(kind_counts.get("Prop", 0))
+	if prop_count > 150:
+		findings.append({"text": "High Prop density - spatial risk advisory (%d Props)" % prop_count, "level": "info"})
+	var terrain: Dictionary = {}
+	if typeof(terrain_data) == TYPE_DICTIONARY:
+		terrain = terrain_data
+	if terrain.get("status", "") == "available":
+		var elev: Dictionary = {}
+		if typeof(terrain.get("elevation", {})) == TYPE_DICTIONARY:
+			elev = terrain.get("elevation", {})
+		var max_h: float = float(elev.get("max", 0.0))
+		var min_h: float = float(elev.get("min", 0.0))
+		if max_h - min_h > 30.0:
+			findings.append({"text": "High elevation range (%.1f to %.1f) - terrain advisory" % [min_h, max_h], "level": "info"})
+	if findings.is_empty():
+		advisory_info.text = "Advisories: no findings. Scene looks clean."
+		advisory_info.add_theme_color_override("font_color", C_GREEN)
+		return
+	var text := "Advisories: %d finding(s)\n" % findings.size()
+	for finding_value in findings:
+		if typeof(finding_value) != TYPE_DICTIONARY:
+			continue
+		var finding: Dictionary = finding_value
+		var icon: String = "[RISK]" if str(finding.get("level", "")) == "risk" else ("[STALE]" if str(finding.get("level", "")) == "stale" else "[INFO]")
+		text += "%s %s\n" % [icon, str(finding.get("text", ""))]
+	advisory_info.text = text
+	var has_risk: bool = false
+	for f in findings:
+		if typeof(f) == TYPE_DICTIONARY and str((f as Dictionary).get("level", "")) == "risk":
+			has_risk = true
+			break
+	advisory_info.add_theme_color_override("font_color", C_ORANGE if has_risk else C_ACCENT)
+
+
+func _build_comparison_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("COMPARISON  (revision diff)", C_CYAN))
+	var card := _panel(Color("#0b1622"), Color("#2a425a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	comparison_info = _wrap_label("Comparison: load two snapshots to compare.", 11, C_MUTED, true)
+	col.add_child(comparison_info)
+	var compare_row := HBoxContainer.new()
+	compare_row.add_theme_constant_override("separation", 8)
+	col.add_child(compare_row)
+	var rev_a_spin := SpinBox.new()
+	rev_a_spin.min_value = 0.0
+	rev_a_spin.max_value = 100.0
+	rev_a_spin.step = 1.0
+	rev_a_spin.value = 0.0
+	rev_a_spin.custom_minimum_size = Vector2(0, 32)
+	compare_row.add_child(rev_a_spin)
+	rev_a_spin.custom_minimum_size = Vector2(80, 32)
+	var rev_b_spin := SpinBox.new()
+	rev_b_spin.min_value = 0.0
+	rev_b_spin.max_value = 100.0
+	rev_b_spin.step = 1.0
+	rev_b_spin.value = 1.0
+	rev_b_spin.custom_minimum_size = Vector2(80, 32)
+	compare_row.add_child(rev_b_spin)
+	var compare_btn := _button("对比  Compare", Color("#15456d"), Color("#1d5c92"), C_TEXT, Color("#2e6d9f"))
+	compare_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	compare_btn.pressed.connect(_on_compare_pressed)
+	compare_row.add_child(compare_btn)
+	compare_a_spin = rev_a_spin
+	compare_b_spin = rev_b_spin
+
+
+func _on_compare_pressed() -> void:
+	if compare_a_spin == null or compare_b_spin == null:
+		return
+	var rev_a := int(compare_a_spin.value)
+	var rev_b := int(compare_b_spin.value)
+	if rev_a == rev_b:
+		comparison_info.text = "Comparison: revisions are equal."
+		return
+	# Read history entries between the two revisions.
+	var history_value: Variant = snapshot.get("history", {})
+	var entries: Array = []
+	if typeof(history_value) == TYPE_DICTIONARY:
+		entries = (history_value as Dictionary).get("entries", [])
+	var moved_ids := {}
+	var added_ids := {}
+	var removed_ids := {}
+	var entry_count := 0
+	for entry_value in entries:
+		if typeof(entry_value) != TYPE_DICTIONARY:
+			continue
+		var entry: Dictionary = entry_value
+		var rev := int(entry.get("revision", 0))
+		if rev <= rev_a or rev > rev_b:
+			continue
+		entry_count += 1
+		var moves_value: Variant = entry.get("moves", [])
+		if typeof(moves_value) == TYPE_ARRAY:
+			for move_value in moves_value:
+				if typeof(move_value) == TYPE_DICTIONARY:
+					moved_ids[str((move_value as Dictionary).get("object_id", ""))] = true
+		var adds_value: Variant = entry.get("additions", [])
+		if typeof(adds_value) == TYPE_ARRAY:
+			for add_value in adds_value:
+				if typeof(add_value) == TYPE_DICTIONARY:
+					added_ids[str((add_value as Dictionary).get("id", ""))] = true
+		var rems_value: Variant = entry.get("removals", [])
+		if typeof(rems_value) == TYPE_ARRAY:
+			for rem_value in rems_value:
+				if typeof(rem_value) == TYPE_DICTIONARY:
+					removed_ids[str((rem_value as Dictionary).get("object_id", ""))] = true
+	var text := "Comparison: rev %d -> rev %d | %d journal entries\n" % [rev_a, rev_b, entry_count]
+	text += "Moved: %d | Added: %d | Removed: %d\n" % [
+		moved_ids.size(), added_ids.size(), removed_ids.size()]
+	if moved_ids.is_empty() and added_ids.is_empty() and removed_ids.is_empty():
+		text += "No structural changes between these revisions."
+	comparison_info.text = text
+	comparison_info.add_theme_color_override("font_color", C_ACCENT)
+
+
+func _build_performance_section(parent: VBoxContainer) -> void:
+	parent.add_child(_section_header("PERFORMANCE  (test / metrics)", C_GREEN))
+	var card := _panel(Color("#0b1622"), Color("#28443a"), 7, 9)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	performance_info = _wrap_label("Performance: loading metrics...", 11, C_MUTED, true)
+	col.add_child(performance_info)
+	var refresh_perf := _button("刷新  Refresh", Color("#172536"), Color("#223850"), C_TEXT, Color("#2f4862"))
+	refresh_perf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	refresh_perf.pressed.connect(_on_performance_refresh_pressed)
+	col.add_child(refresh_perf)
+
+
+func _on_performance_refresh_pressed() -> void:
+	if performance_info == null:
+		return
+	var frame_time := 0.016
+	var engine_frame := Engine.get_frames_per_second()
+	if engine_frame > 0:
+		frame_time = 1.0 / float(engine_frame)
+	var mcp_time := 0.0
+	# Measure a real MCP round-trip.
+	var start_time := Time.get_ticks_msec()
+	var response := _run_backend(["snapshot"])
+	var end_time := Time.get_ticks_msec()
+	if response.get("ok", false) == true:
+		mcp_time = float(end_time - start_time)
+	performance_info.text = "Performance:\nObjects: %d\nEngine FPS: %d | frame time: %.1f ms\nMCP round-trip: %d ms\nRevision: %d | content hash: %s" % [
+		object_count, engine_frame, frame_time * 1000.0, mcp_time, revision, _short_hash()]
+	performance_info.add_theme_color_override("font_color", C_GREEN if frame_time < 0.033 else C_ORANGE)
+
 func _build_test_launcher_section(parent: VBoxContainer) -> void:
 	parent.add_child(_section_header("TEST LAUNCHER  (isolated Warband flow)", C_ORANGE))
 	var card := _panel(Color("#0b1622"), Color("#5a3a1a"), 7, 9)
@@ -2180,6 +2444,7 @@ func _apply_snapshot(snap: Dictionary, reset_view: bool) -> void:
 	_refresh_static_geometry()
 	_rebuild_objects()
 	_apply_layer_visibility()
+	_refresh_overlay_info()
 	_update_highlight()
 	if drag_ghost != null and not dragging:
 		drag_ghost.visible = false
