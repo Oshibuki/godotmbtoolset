@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "gate": "G5",
+  "description": "G5 release capture: original Steam DLLs, native + wse2 client profiles via standard Wine",
+  "dll_swap": {
+    "backup_dir": "~/.cache/godotmbtoolset/g5-dll-backup",
+    "steam_api.dll_original_sha256": "025a1fd2b3e81a1a3d474b1707e3696cbc1a0ff2dee65c4f74b186e688f01ec9",
+    "steam_api64.dll_original_sha256": "a44e5537939ae4eebc69000589aa9b2437a667813a1657cc779198bae9b815a9",
+    "steam_api_wse2.dll_original_sha256": "df431862608823f54df423428296273e1ca65c9928fa93633b882fe1c3d7d153",
+    "restored_to_no_steam": true
+  },
+  "captures": [
+    {
+      "profile": "native",
+      "run_dir": "wine-native.PjvILlOS",
+      "executable": "mb_warband.exe",
+      "process_observed": true,
+      "window": false,
+      "engine_lines": 0,
+      "launcher_exit": 0,
+      "gates": {
+        "G1_reparse_exported_files": "NOT VERIFIED",
+        "G2_warband_map_load": "NOT VERIFIED",
+        "G3_battle_and_both_teams": "NOT VERIFIED",
+        "G4_dedicated_server": "NOT VERIFIED",
+        "G5_native_or_wse2_battle": "NOT VERIFIED"
+      }
+    },
+    {
+      "profile": "wse2",
+      "run_dir": "wine-wse2.vbPoFqK4",
+      "executable": "mb_warband_wse2.exe",
+      "process_observed": true,
+      "window": true,
+      "window_titles": [
+        "0x600003 Mount&Blade Warband WSE2 1024x746",
+        "0x600005 (has no name) 1x1",
+        "0x600004 Default IME 1x1"
+      ],
+      "engine_lines": 398,
+      "gates": {
+        "G1_reparse_exported_files": "NOT VERIFIED",
+        "G2_warband_map_load": "NOT VERIFIED",
+        "G3_battle_and_both_teams": "NOT VERIFIED",
+        "G4_dedicated_server": "NOT VERIFIED",
+        "G5_native_or_wse2_battle": "NOT VERIFIED"
+      }
+    }
+  ],
+  "human_battle": "PENDING",
+  "verdict": "CAPTURES PASS; human Battle pending"
+}

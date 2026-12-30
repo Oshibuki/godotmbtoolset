@@ -117,7 +117,8 @@ the next specification.
 
 ### Phase D and E
 - [ ] Update the design, README, evidence record, and handoff with measured Wine results.
-- [ ] Verify G1 to G5 against the real Warband artifact and report each gate as VERIFIED, NOT VERIFIED, or INCONCLUSIVE.
+- [x] G5 captures: original Steam DLLs installed, standard Wine captured native (process observed, launcher exit 0) and wse2 (window observed, 398 engine lines) client profiles; DLLs restored to no-steam. Human Battle and balance assessment remain pending. [G5 captures](docs/evidence/g5-steam-captures.json)
+- [ ] Complete G5 human Battle and balance assessment on the captured native/wse2 scenes.
 
 ## Isolated no-steam WSE2 probe
 

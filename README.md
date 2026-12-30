@@ -13,7 +13,8 @@ client for [G2](docs/design/staged-battle-load.md#live-g2-result).
 G3 is verified for one staged no-steam WSE2 Battle export by separate human observer review
 ([G3 evidence](docs/evidence/g3-battle-and-both-teams.json)); G4 human playtesting
 passed on staged export run `f0bc6094` ([G4 evidence](docs/evidence/g4-human-playtesting.json));
-G5 release checks remain open. See the [roadmap](docs/roadmap.md) for the work
+G5 release captures passed with original Steam DLLs (native and wse2 client
+profiles captured); human Battle remains pending. See the [roadmap](docs/roadmap.md) for the work
 needed to reach the release milestone at G5.
 A [Godot map GUI prototype](docs/design/godot-map-gui.md) now projects the
 actual Native scene objects, SCO terrain heightfield and resolved real BRF
