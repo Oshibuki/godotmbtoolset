@@ -82,8 +82,8 @@ The Godot editor track can proceed independently. The
 selects objects and moves a prop through MapCore over MCP. The prioritized
 usability feature pool is specified in the
 [Godot editor usability backlog](specs/godot-gui-usability-backlog.md) and
-mirrored in the project checklist. P0 (9/9), P1 (15/16) and P2 (6/9) slices are
-implemented: Chinese UI with language toggle (#52), AI sidebar with edit plan,
+mirrored in the project checklist. Story counts are P0 22/22, P1 16/16 and P2 8/9
+(wayfinder #90 reconciliation); implemented slices include Chinese UI with language toggle (#52), AI sidebar with edit plan,
 full-axis diff ghosts, stale revision guard and history trace (#53), camera
 presets/bookmarks/screenshot export (#43), multi-select/batch transform (#44),
 duplicate/delete/array placement (#45), savepoint browser (#46), command
@@ -91,8 +91,9 @@ palette/shortcuts (#47), export-entry test launcher (#49), evidence dashboard
 (#50), error translation/onboarding (#51), Entry/Passage/AI mesh overlays
 (#58), connectivity/route/advisory findings (#55), layout plan generator (#56),
 comparison views (#57), test/performance panel (#59), local HTTP adapter
-(#60), and object inspector expansion (#70). Remaining: production Godot Editor
-plugin, and Windows packaging (P2). Terrain brush GUI workflow is implemented (#72 surface). Still verify
+(#60), object inspector expansion (#70), terrain brush workflow (#72) and the
+production Godot Editor plugin (#97; M1 human checklist sign-off pending).
+Remaining: portable Windows packaging (P2) and M1 human sign-off. Still verify
 coordinate and rotation mapping against the production adapter and discover
 module and BRF resources; the prototype now projects the SCO terrain
 heightfield, real object markers and resolved real BRF meshes with DDS diffuse

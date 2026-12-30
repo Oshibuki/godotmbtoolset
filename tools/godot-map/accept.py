@@ -97,12 +97,75 @@ def redact_repo_prefix(value, repo):
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Standalone acceptance for the Godot map prototype.")
-    parser.add_argument("--repo", required=True)
-    parser.add_argument("--source", required=True)
-    parser.add_argument("--sdk", required=True)
-    parser.add_argument("--godot", required=True)
-    parser.add_argument("--mcp-dll", required=True)
-    return parser.parse_args()
+    parser.add_argument("--repo")
+    parser.add_argument("--source")
+    parser.add_argument("--sdk")
+    parser.add_argument("--godot")
+    parser.add_argument("--mcp-dll")
+    parser.add_argument("--no-write", action="store_true",
+                        help="Run the full acceptance but keep captures under .temp/ and leave docs/evidence untouched")
+    parser.add_argument("--replay", metavar="EVIDENCE",
+                        help="Validate an existing evidence file and its captures without launching Godot")
+    args = parser.parse_args()
+    if not args.replay:
+        missing = [name for name in ("repo", "source", "sdk", "godot", "mcp_dll")
+                   if not getattr(args, name)]
+        if missing:
+            parser.error("missing required arguments: " + ", ".join("--" + name.replace("_", "-") for name in missing))
+    return args
+
+
+def validate_evidence(evidence, repo):
+    """Validate a recorded GUI evidence file and the captures it references on disk."""
+    require(isinstance(evidence, dict), "evidence is not an object")
+    require(evidence.get("schema_version") == 1, f"evidence schema_version mismatch: {evidence.get('schema_version')}")
+    require(evidence.get("task") == "T4-GODOT-GUI", "evidence task is not T4-GODOT-GUI")
+    require(evidence.get("status") == "PASS", "evidence status is not PASS")
+    source = evidence.get("source", {})
+    require(source.get("sha256_before") == NATIVE_SOURCE_SHA and source.get("sha256_after") == NATIVE_SOURCE_SHA
+            and source.get("unchanged") is True, "evidence source is not the unchanged fixed Native SCO")
+    snapshot = evidence.get("initial_snapshot", {})
+    require(snapshot.get("revision") == 0 and snapshot.get("object_count") == EXPECTED_OBJECTS
+            and snapshot.get("kind_counts") == EXPECTED_KIND_COUNTS
+            and isinstance(snapshot.get("content_hash"), str) and len(snapshot["content_hash"]) == 64,
+            "evidence initial snapshot shape mismatch")
+    export = evidence.get("flow", {}).get("export", {})
+    require(export.get("validated") is True and export.get("gates") == EXPECTED_GATES,
+            "evidence export gates mismatch")
+    require(evidence.get("boundaries", {}).get("gates", {}).get("gui_is_gate_evidence") is False,
+            "evidence claims GUI gate credit")
+    gui = evidence.get("gui", {})
+    resolution = gui.get("resolution", {})
+    require([resolution.get("width"), resolution.get("height")] == [1360, 840],
+            "evidence GUI resolution mismatch")
+    gui_png = repo / str(gui.get("capture_path", ""))
+    require(gui.get("capture_path") and gui_png.is_file(), f"evidence GUI capture missing: {gui.get('capture_path')}")
+    require(sha256_file(gui_png) == gui.get("sha256"), "evidence GUI capture sha256 mismatch")
+    missing = evidence.get("missing_terrain_fixture", {})
+    missing_gui = missing.get("gui", {})
+    missing_png = repo / str(missing_gui.get("capture_path", ""))
+    require(missing_gui.get("terrain_status") == "missing" and missing_gui.get("terrain_mesh_present") is False,
+            "evidence missing-terrain fixture is not an explicit missing diagnostic")
+    require(missing_gui.get("capture_path") and missing_png.is_file()
+            and sha256_file(missing_png) == missing_gui.get("sha256"),
+            "evidence missing-terrain capture missing or tampered")
+    missing_resource = evidence.get("missing_resource_fixture", {})
+    resource_png = repo / str(missing_resource.get("capture_path", ""))
+    require(missing_resource.get("capture_path") and resource_png.is_file()
+            and sha256_file(resource_png) == missing_resource.get("sha256"),
+            "evidence missing-resource capture missing or tampered")
+    require(missing_resource.get("selected_resource", {}).get("diagnostic_code") == "mesh_not_found",
+            "evidence missing-resource fixture mismatch")
+    verified = evidence.get("verified")
+    require(isinstance(verified, list) and len(verified) >= 10, "evidence verified list is incomplete")
+
+
+def replay(evidence_path, repo):
+    evidence_path = Path(evidence_path)
+    require(evidence_path.is_file(), f"evidence missing: {evidence_path}")
+    evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+    validate_evidence(evidence, repo)
+    return evidence
 
 
 def new_project(projects_dir, label):
@@ -796,6 +859,11 @@ def smoke_gui(repo, source, sdk, godot, mcp_dll, backend, project_c, snapshot_c,
         "search_pagination_label", "search_pagination_prev", "search_status_entry_filter",
         "search_select_first", "search_select_list_row", "search_select_focus",
         "search_3d_selection_sync", "search_state_unchanged",
+        "questions_visible", "question_answer_persisted", "questions_no_scene_mutation",
+        "ai_missing_offsets_blocked", "ai_ambiguous_target_blocked",
+        "ai_edit_regenerates_target", "ai_rejected_plan_blocked",
+        "prototype_fork_preserves_map", "prototype_new_brief_visible", "prototype_clears_old_context",
+        "prototype_questions_isolated", "prototype_continue_preserves_parent",
     ):
         require(checks.get(key) is True, f"GUI interaction smoke check failed: {key}={checks.get(key)!r}")
     require(not checks.get("undo_stale", True), "GUI undo did not clear ai_mesh_stale")
@@ -960,21 +1028,31 @@ def capture_missing_resource_gui(repo, source, sdk, godot, mcp_dll, backend, pro
 
 def main():
     args = parse_args()
+    if args.replay:
+        repo = Path(args.repo).resolve() if args.repo else Path(__file__).resolve().parents[2]
+        replay(args.replay, repo)
+        print(f"GUI ACCEPT REPLAY PASS: {args.replay}")
+        return
     repo = Path(args.repo).resolve()
     source = Path(args.source).resolve()
     sdk = Path(args.sdk).resolve()
     godot = Path(args.godot).resolve()
     mcp_dll = Path(args.mcp_dll).resolve()
     backend = repo / "tools/godot-map/backend.py"
-    evidence_png = repo / "docs/evidence/godot-map-gui.png"
-    evidence_json = repo / "docs/evidence/godot-map-gui.json"
-    missing_evidence_png = repo / "docs/evidence/godot-map-gui-missing-terrain.png"
-    missing_resource_png = repo / "docs/evidence/godot-map-gui-missing-resource.png"
+    write_evidence = not args.no_write
+    evidence_dir = (repo / "docs/evidence" if write_evidence
+                    else repo / ".temp/godot-map/accept-evidence")
+    evidence_png = evidence_dir / "godot-map-gui.png"
+    evidence_json = evidence_dir / "godot-map-gui.json"
+    missing_evidence_png = evidence_dir / "godot-map-gui-missing-terrain.png"
+    missing_resource_png = evidence_dir / "godot-map-gui-missing-resource.png"
     work_dir = repo / ".temp/godot-map"
 
-    for path in (evidence_png, evidence_json, missing_evidence_png, missing_resource_png):
-        if path.exists():
-            path.unlink()
+    evidence_dir.mkdir(parents=True, exist_ok=True)
+    if write_evidence:
+        for path in (evidence_png, evidence_json, missing_evidence_png, missing_resource_png):
+            if path.exists():
+                path.unlink()
 
     require(source.is_file(), f"fixed Native SCO not found: {source}")
     source_before = sha256_file(source)
@@ -1545,7 +1623,28 @@ def main():
             "Missing-asset capture focused the unresolved small_rock Plant and rendered a distinguishable magenta placeholder with mesh_not_found diagnostics; read-only module resource tree digests and source hashes stayed unchanged.",
         ],
     }
-    write_json(evidence_json, evidence)
+    validate_evidence(evidence, repo)
+    if write_evidence:
+        write_json(evidence_json, evidence)
+        replay(evidence_json, repo)
+        tampered = json.loads(evidence_json.read_text(encoding="utf-8"))
+        tampered["status"] = "FAIL"
+        try:
+            validate_evidence(tampered, repo)
+            raise AcceptanceError("tampered evidence status was accepted")
+        except AcceptanceError as error:
+            if str(error) == "tampered evidence status was accepted":
+                raise
+        tampered_count = json.loads(evidence_json.read_text(encoding="utf-8"))
+        tampered_count["initial_snapshot"]["object_count"] = 0
+        try:
+            validate_evidence(tampered_count, repo)
+            raise AcceptanceError("tampered evidence object count was accepted")
+        except AcceptanceError as error:
+            if str(error) == "tampered evidence object count was accepted":
+                raise
+    else:
+        print(f"GUI ACCEPT PASS (--no-write; tracked docs/evidence untouched; captures under {evidence_dir.relative_to(repo)})")
 
     summary = {
         "status": "PASS",

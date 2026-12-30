@@ -2,7 +2,7 @@
 
 - Status: proposed feature specification for agent implementation
 - Priority bands: P0, P1, P2
-- Implementation status: P0 9/9, P1 15/16 (object inspector pending), P2 6/9 implemented (terrain brush deferred; production plugin and Windows packaging pending). See per-story [DONE #XX] markers.
+- Implementation status (story counts, per the numbered list below): P0 22/22, P1 16/16, P2 8/9 (portable Windows packaging pending; M1 human checklist sign-off for the production plugin pending). See per-story [DONE #XX] markers. Reconciled by wayfinder #90.
 - Tracker issue: [#29](https://github.com/Oshibuki/godotmbtoolset/issues/29) (`ready-for-agent`)
 - Related design: [Godot map GUI prototype](../design/godot-map-gui.md)
 
@@ -121,7 +121,7 @@ before implementation.
 
 ### P1: advanced authoring, AI assistance and evidence access
 
-23. As a map author, I want a complete object inspector showing name, kind,
+23. [DONE #70] As a map author, I want a complete object inspector showing name, kind,
     stable ID, rotation, scale, native position and Entry/Passage numbering,
     so that I can understand and edit all fields exposed by the domain core.
 24. [DONE #43] As a map author, I want camera presets for overview, top-down, Team A,
@@ -167,10 +167,10 @@ before implementation.
 
 ### P2: platform, deeper scene capabilities and ecosystem
 
-39. As a map author, I want a production Godot Editor plugin with a docked map
+39. [DONE #97] As a map author, I want a production Godot Editor plugin with a docked map
     projection, inspector and export panel, so that the workflow lives inside
     the editor I already use rather than a separate prototype window.
-40. As a map author, I want terrain elevation and material brush workflows with
+40. [DONE #72] As a map author, I want terrain elevation and material brush workflows with
     preview, validation and rollback, so that terrain changes are possible only
     where the SCO grid is compatible.
 41. [DONE #58] As a map author, I want Entry, Passage and AI mesh editing overlays with

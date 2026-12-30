@@ -140,7 +140,8 @@ python3 -B tools/godot-map/coordinate_golden_verify.py --no-write
 python3 -B tools/godot-map/coordinate_golden_verify.py --replay docs/evidence/m1-coordinate-mapping.json
 
 step "Godot GUI acceptance"
-bash tools/godot-map/run.sh --accept
+bash tools/godot-map/run.sh --accept --no-write
+python3 -B tools/godot-map/accept.py --replay docs/evidence/godot-map-gui.json
 
 step "Production EditorPlugin acceptance"
 python3 -B tools/godot-map/plugin_accept.py --mcp-dll .temp/godot-map/mcp/Mcp.dll --no-write

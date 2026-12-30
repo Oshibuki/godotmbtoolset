@@ -191,8 +191,12 @@ Defaults use the cached fixed .NET SDK 8.0.428, Godot 4.5.1 Mono and the local
 Native `scn_multi_scene_1.sco`; `--sdk` and `--godot` override local tool
 locations. Missing dependencies or display exit with status 2. Normal launch
 opens a visible Godot window; `--accept` uses Xvfb with software OpenGL to
-render and inspect real frames, then writes the evidence images and JSON. The
-missing-terrain fixture defaults to the sibling Native interior
+render and inspect real frames, then writes the evidence images and JSON. Add
+`--no-write` (as `tools/check.sh --godot` does) to run the same checks while
+keeping captures under `.temp/godot-map/accept-evidence` and leaving tracked
+`docs/evidence` untouched; `accept.py --replay docs/evidence/godot-map-gui.json`
+then validates the recorded evidence and its capture hashes without launching
+Godot. The missing-terrain fixture defaults to the sibling Native interior
 `scn_castle_10_prison.sco`; set `GMBT_MISSING_SCENE` to override it.
 
 ## Verified scope

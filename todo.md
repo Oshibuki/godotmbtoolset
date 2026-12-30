@@ -250,6 +250,20 @@ No item grants G3–G5 credit.
 - [x] Add a G1–G5 evidence dashboard with status, evidence links, unresolved reasons and human checklist items. (#50)
 - [x] Translate domain errors into actionable guidance and provide built-in onboarding/help. (#51)
 
+Wayfinder #90 reconciliation (2026-12-30): story 23 is done (#70, inspector shows
+name/kind/stable ID, native position, rotation, scale, EntryNo and MenuEntryNo),
+so P1 is 16/16 and P2 is 8/9 (only portable Windows packaging open). MapCore
+structural add/remove is implemented at state/journal level
+(`MapProject.AddObject/AddObjects/RemoveObject/DuplicateObject/DeleteObject`,
+`SceneModel.ApplyObjects`, `SerializeObjects`) — no ScoFormat extension is
+missing. Known gaps recorded in `AGENTS.md`: `DeleteObject` double-locks
+`.writer` (Prop delete throws `IOException`), and staging export is slot-indexed
+so add throws `ArgumentOutOfRangeException` in `Serialize` while remove fails
+`InvalidDataException("Staged structure does not match the scene")`. Follow-up
+tickets needed before claiming structural export or MCP `delete` support.
+`check.sh --godot` now runs GUI acceptance with `--no-write` and replays
+`docs/evidence/godot-map-gui.json`, leaving the worktree clean.
+
 ### P2: production editor, domain depth and platform
 
 - [x] Build the production Godot Editor plugin with docked projection, inspector and export panel (#97; M1 automated evidence recorded in [m1-plugin-acceptance.json](docs/evidence/m1-plugin-acceptance.json), human checklist pending).

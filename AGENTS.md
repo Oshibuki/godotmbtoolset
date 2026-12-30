@@ -85,10 +85,25 @@ layouts. Every new editable section must be carried in both `JournalEntry` and
 existing edit types; do not leave a public transaction preview operation that
 is missing from journal/checkpoint tracking (that was a real wave-1 bug).
 
-MapCore's `SceneModel.Apply` only supports **Prop position moves** for
-object add/remove (duplicate/delete) requires extending `ScoFormat` with object
-insertion/removal, which is a deeper format change. See `todo.md` for the
-blocked item.
+MapCore's `SceneModel.Apply` only handles **Prop position moves**; that is the
+preview/commit transaction path. Structural add/remove is a separate path:
+`MapProject` exposes `AddObject`/`AddObjects`/`RemoveObject`/`DuplicateObject`/
+`DeleteObject`, backed by `SceneModel.ApplyObjects`, recorded as
+`Additions`/`Removals` in `JournalEntry` and replayed by `Load`/`Restore`/`Redo`.
+`ScoFormat` already serializes an arbitrary object list
+(`SceneModel.SerializeObjects`), so no format extension is outstanding. Boundary
+verified in wayfinder #90: `DeleteObject` only allows Prop deletion (Entry/Plant
+rejection is tested); the MCP `duplicate`/`delete` tools wrap these calls.
+Known defects in that path: `DeleteObject` takes `LockWriter` and then calls
+`RemoveObject`, which takes it again, so a Prop delete throws a lock-contention
+`IOException`; and staging export is not structural — `StagingExporter` /
+`MapProject.Serialize` index state objects onto the original parsed source
+slots, so export after `AddObject` throws `ArgumentOutOfRangeException` and
+export after `RemoveObject` fails with
+`InvalidDataException("Staged structure does not match the scene")`.
+`SerializeObjects` is not wired to the exporter and skips the fixed-content
+guard. Do not claim export/replay support for added or removed objects until
+those paths are implemented and covered by evidence; see `todo.md`.
 
 **Content hash is frozen**: `HashFixedContent` and `Hash` are frozen — new edit
 operations (orient, entry, passage, reindex, place, line) must NOT alter the
