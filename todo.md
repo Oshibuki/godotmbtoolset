@@ -238,7 +238,7 @@ No item grants G3–G5 credit.
 ### P2: production editor, domain depth and platform
 
 - [ ] Build the production Godot Editor plugin with docked projection, inspector and export panel.
-- [ ] Add compatible-grid terrain elevation/material brush workflows with preview, validation and rollback.
+- [x] Add compatible-grid terrain elevation/material brush workflows with preview, validation and rollback (#72).
 - [x] Add Entry/Passage and AI mesh editing overlays with canonical/advisory distinctions (#58).
 - [x] Add connectivity/route findings, spatial risk findings and estimated nature layer advisories (#55).
 - [x] Add deterministic layout-plan generation for spawns, routes and cover with preview and reviewed batch application (#56).

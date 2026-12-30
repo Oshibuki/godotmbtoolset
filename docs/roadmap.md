@@ -52,7 +52,7 @@ palette/shortcuts (#47), export-entry test launcher (#49), evidence dashboard
 (#58), connectivity/route/advisory findings (#55), layout plan generator (#56),
 comparison views (#57), test/performance panel (#59), local HTTP adapter
 (#60), and object inspector expansion (#70). Remaining: production Godot Editor
-plugin, terrain brush GUI workflow, and Windows packaging (P2). Still verify
+plugin, and Windows packaging (P2). Terrain brush GUI workflow is implemented (#72 surface). Still verify
 coordinate and rotation mapping against the production adapter and discover
 module and BRF resources; the prototype now projects the SCO terrain
 heightfield, real object markers and resolved real BRF meshes with DDS diffuse
