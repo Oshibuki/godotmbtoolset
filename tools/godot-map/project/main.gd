@@ -2765,7 +2765,9 @@ func _search_item_matches(item: Dictionary) -> bool:
 		if not (object_name.contains(query) or object_id.contains(query) or kind_text.contains(query)):
 			return false
 	var selected_kind := kind_filter.get_item_text(kind_filter.selected)
-	if selected_kind != "All kinds" and str(item.get("kind", "")) != selected_kind:
+	# "All kinds" is bilingual; treat any "all" variant as no kind filter.
+	var is_all := selected_kind == _t("全部类型", "All kinds")
+	if not is_all and str(item.get("kind", "")) != selected_kind:
 		return false
 	var status_index := status_filter.selected
 	if status_index == 1 and str(item.get("kind", "")) != "Entry":
@@ -4972,8 +4974,7 @@ func _after_backend_response(response: Dictionary, action: String) -> void:
 		spin_y.value = 0.0
 		spin_z.value = 0.0
 		var stale_now := bool(validation.get("ai_mesh_stale", false))
-		_set_status(_t("
-			已提交移动,版本 %d。\nai_mesh_stale=%s | can_export=%s | 流程: 预览 -> 在一个 MCP 会话中提交", "Committed move at revision %d.\nai_mesh_stale=%s | can_export=%s | flow: preview -> commit in one MCP session") % [
+		_set_status(_t("已提交移动 revision %d。\nai_mesh_stale=%s | can_export=%s | 流程: 预览 -> 在一个 MCP 会话中提交", "Committed move at revision %d.\nai_mesh_stale=%s | can_export=%s | flow: preview -> commit in one MCP session") % [
 				revision, _bool_text(stale_now), _bool_text(validation.get("can_export", false))],
 			C_GREEN)
 	elif action == "undo" or action == "redo":
