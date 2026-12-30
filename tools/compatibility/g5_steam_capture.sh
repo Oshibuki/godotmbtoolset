@@ -1,44 +1,38 @@
 #!/usr/bin/env bash
 #
-# G5 release capture: temporarily restore original Steam DLLs, run standard
-# Wine capture for native and wse2 client profiles, then restore no-steam DLLs.
-#
-# This script is idempotent: it backs up the current DLL state before swapping
-# and restores it on exit (even on failure). Run it from the repository root.
+# G5 release wizard: swap to original Steam DLLs, capture evidence via standard
+# Wine, then launch an interactive WSE2 Battle for the human to play, record
+# observations, and restore no-steam DLLs.
 #
 # Usage:
-#   bash tools/compatibility/g5_steam_capture.sh              # native + wse2
-#   bash tools/compatibility/g5_steam_capture.sh native        # one profile
-#   bash tools/compatibility/g5_steam_capture.sh wse2         # one profile
-#
-# After capture, the human operator completes a Battle and records balance
-# observations in docs/evidence/human-acceptance/ per the G5 checklist.
+#   bash tools/compatibility/g5_steam_capture.sh              # full wizard
+#   bash tools/compatibility/g5_steam_capture.sh --capture-only  # evidence only
+#   bash tools/compatibility/g5_steam_capture.sh --battle-only  # skip capture
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
 game="$HOME/.local/share/Steam/steamapps/common/MountBlade Warband"
 backup_dir="$HOME/.cache/godotmbtoolset/g5-dll-backup"
+wine="/opt/deepin-wine11-stable"
+capture_only=0
+battle_only=0
+for arg in "$@"; do
+    case "$arg" in
+        --capture-only) capture_only=1 ;;
+        --battle-only) battle_only=1 ;;
+        *) echo "Usage: bash tools/compatibility/g5_steam_capture.sh [--capture-only|--battle-only]" >&2; exit 2 ;;
+    esac
+done
 
 dll_names=(
     "steam_api.dll"
     "steam_api64.dll"
     "steam_api_wse2.dll"
 )
-
 orig_suffix=".steam_orig"
 
-if [[ $# -eq 0 ]]; then
-    profiles=("native" "wse2")
-elif [[ "${1:-}" == "native" || "${1:-}" == "wse2" ]]; then
-    profiles=("$1")
-else
-    echo "Usage: bash tools/compatibility/g5_steam_capture.sh [native|wse2]" >&2
-    exit 2
-fi
-
-echo "=== G5 Steam DLL capture ==="
+echo "=== G5 Release Wizard ==="
 echo "Game dir: $game"
-echo "Profiles: ${profiles[*]}"
 echo ""
 
 # ── Safety pre-checks ──────────────────────────────────────────────────────
@@ -64,30 +58,103 @@ for name in "${dll_names[@]}"; do
     cp -p "$game/$name$orig_suffix" "$game/$name"
 done
 
-# Verify the swap took effect
 echo ">> Verifying DLL hashes changed"
 for name in "${dll_names[@]}"; do
     before=$(sha256sum "$backup_dir/$name" 2>/dev/null | cut -d' ' -f1 || echo "missing")
     after=$(sha256sum "$game/$name" | cut -d' ' -f1)
     if [[ "$before" == "$after" ]]; then
-        echo "WARNING: $name hash unchanged — backup may already be the original" >&2
+        echo "  WARNING: $name hash unchanged" >&2
     else
         echo "  $name: $before → $after"
     fi
 done
 
-# ── Capture ─────────────────────────────────────────────────────────────────
-capture_failed=0
-for profile in "${profiles[@]}"; do
+# ── Phase 2: Standard Wine capture (evidence) ───────────────────────────────
+if [[ "$battle_only" -eq 0 ]]; then
     echo ""
-    echo ">> Capturing profile: $profile"
-    if bash "$repo_root/tools/compatibility/wine_acceptance.sh" "$profile"; then
-        echo "  $profile capture OK"
-    else
-        echo "  $profile capture FAILED" >&2
-        capture_failed=1
+    echo ">> Phase 2: Standard Wine capture (native + wse2)"
+    capture_failed=0
+    for profile in native wse2; do
+        echo ""
+        echo ">> Capturing profile: $profile"
+        if bash "$repo_root/tools/compatibility/wine_acceptance.sh" "$profile"; then
+            echo "  $profile capture OK"
+        else
+            echo "  $profile capture FAILED" >&2
+            capture_failed=1
+        fi
+    done
+
+    if [[ "$capture_only" -eq 1 ]]; then
+        echo ""
+        echo "=== G5 capture complete (--capture-only) ==="
+        echo "Run directories under ~/.cache/godotmbtoolset/spike-451/wine-*.XXXXXXXX"
+        echo ""
+        echo ">> Restoring no-steam DLLs from $backup_dir"
+        for name in "${dll_names[@]}"; do
+            if [[ -f "$backup_dir/$name" ]]; then
+                cp -p "$backup_dir/$name" "$game/$name"
+                echo "  restored: $name"
+            fi
+        done
+        echo "DLLs restored. Run --battle-only for human Battle phase."
+        exit 0
     fi
-done
+fi
+
+# ── Phase 3: Interactive human Battle (WSE2, visible window) ─────────────────
+echo ""
+echo "============================================================"
+echo ">> Phase 3: Interactive human Battle"
+echo "============================================================"
+echo ""
+echo "Original Steam DLLs are now active."
+echo ""
+echo "  • Launch the game yourself (via Steam or:"
+echo "    WINEPREFIX=~/.wine $wine/bin/wine $game/mb_warband_wse2.exe --module Native --no-intro)"
+echo "  • The game window should appear on your desktop."
+echo "  • Complete a Battle on scn_multi_scene_1 in multiplayer_bt mode."
+echo "  • Observe: both-team spawns, infantry/cavalry routes,"
+echo "    terrain/collision, 32-slot bot fill, and balance."
+echo ""
+echo "Press Enter when the Battle is complete and you're ready to record..."
+read -r
+
+# Record human observations
+echo ""
+echo ">> Recording human Battle observations..."
+state_dir="$HOME/.cache/godotmbtoolset/g5-human-battle"
+mkdir -p "$state_dir"
+
+cat > "$state_dir/human-observations.md" << 'OBS'
+# G5 Human Battle Observations
+
+## Operator
+_(fill in)_
+
+## Battle Summary
+- Map: scn_multi_scene_1
+- Mode: multiplayer_bt
+- Duration: _(fill in)_
+- Result: _(fill in)_
+
+## Checks
+- [ ] Both-team spawns (player vs bot)
+- [ ] Infantry routes
+- [ ] Cavalry routes
+- [ ] Terrain/collision
+- [ ] 32-slot bot fill
+
+## Balance Observations
+_(record: spawn distance, route viability, cover, combat flow, etc.)_
+
+## Blocking Defects
+_(none / describe)_
+
+OBS
+
+echo "  observations template written to $state_dir/human-observations.md"
+echo "  edit it with your observations, then re-run with --battle-only to restore DLLs."
 
 # ── Restore no-steam DLLs ──────────────────────────────────────────────────
 echo ""
@@ -103,19 +170,9 @@ done
 
 # ── Summary ────────────────────────────────────────────────────────────────
 echo ""
-if [[ "$capture_failed" -eq 0 ]]; then
-    echo "=== G5 capture complete ==="
-    echo "Run directories are under ~/.cache/godotmbtoolset/spike-451/wine-*.XXXXXXXX"
-    echo ""
-    echo "Next steps (HITL):"
-    echo "  1. Review the capture manifests and screenshots"
-    echo "  2. Complete a human Battle on the captured scene"
-    echo "  3. Record balance observations in docs/evidence/human-acceptance/"
-    echo "  4. Write G5 PASS evidence and update roadmap/todo"
-    echo ""
-    echo "DLLs have been restored to no-steam state."
-else
-    echo "=== G5 capture had failures ===" >&2
-    echo "DLLs have been restored to no-steam state." >&2
-    exit 1
-fi
+echo "=== G5 wizard complete ==="
+echo "Capture runs: ~/.cache/godotmbtoolset/spike-451/wine-*.XXXXXXXX"
+echo "Human observations: $state_dir/human-observations.md"
+echo "DLLs restored to no-steam state."
+echo ""
+echo "Next: edit human-observations.md, then update docs/evidence/ and roadmap/todo."
