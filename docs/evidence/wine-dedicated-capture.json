@@ -24,7 +24,26 @@
   ],
   "profiles": {
     "dedicated": {
-      "run_id": "wine-dedicated.Q52NLwyu",
+      "run_id": "wine-dedicated.XW8ky0EO",
+      "command": [
+        "mb_warband_wse2_dedicated.exe",
+        "--config-path",
+        "server.ini",
+        "-r",
+        "Native.txt",
+        "--module",
+        "Native"
+      ],
+      "argv": [
+        "/opt/deepin-wine11-stable/bin/wine",
+        "/game/mb_warband_wse2_dedicated.exe",
+        "--config-path",
+        "Z:\\work\\server.ini",
+        "-r",
+        "Z:\\work\\Native.txt",
+        "--module",
+        "Native"
+      ],
       "executable": "mb_warband_wse2_dedicated.exe",
       "executable_sha256": "922c55e3d5e4fdd15facbdc32227d392da29b02f7bc6bc7bf4593ed5d0cb65dc",
       "scene": "Modules/Native/SceneObj/scn_multi_scene_1.sco",
@@ -41,7 +60,7 @@
       },
       "processes": [
         {
-          "pid": 134,
+          "pid": 133,
           "image": "mb_warband_wse2_dedicated.exe"
         }
       ],
@@ -50,7 +69,7 @@
         "0100007F:1C48"
       ],
       "map_messages": [
-        "03:39:42 - Starting map multi_scene_1 in mode multiplayer_bt"
+        "03:47:09 - Starting map multi_scene_1 in mode multiplayer_bt"
       ],
       "server_bind_observed": true,
       "engine_lines": 310,
@@ -70,7 +89,26 @@
       }
     },
     "dedicated_x64": {
-      "run_id": "wine-dedicated_x64.uQTyLJSt",
+      "run_id": "wine-dedicated_x64.KqwXbwOJ",
+      "command": [
+        "mb_warband_wse2_dedicated_x64.exe",
+        "--config-path",
+        "server.ini",
+        "-r",
+        "Native.txt",
+        "--module",
+        "Native"
+      ],
+      "argv": [
+        "/opt/deepin-wine11-stable/bin/wine",
+        "/game/mb_warband_wse2_dedicated_x64.exe",
+        "--config-path",
+        "Z:\\work\\server.ini",
+        "-r",
+        "Z:\\work\\Native.txt",
+        "--module",
+        "Native"
+      ],
       "executable": "mb_warband_wse2_dedicated_x64.exe",
       "executable_sha256": "da7df590a44c6baedddefbf08dfbb5e338675180a67873a665308bac164faffd",
       "scene": "Modules/Native/SceneObj/scn_multi_scene_1.sco",
@@ -96,7 +134,7 @@
         "0100007F:1C48"
       ],
       "map_messages": [
-        "03:39:56 - Starting map multi_scene_1 in mode multiplayer_bt"
+        "03:47:24 - Starting map multi_scene_1 in mode multiplayer_bt"
       ],
       "server_bind_observed": true,
       "engine_lines": 310,
@@ -127,5 +165,6 @@
     "G4_dedicated_server": "NOT VERIFIED",
     "G5_native_or_wse2_battle": "NOT VERIFIED"
   },
-  "boundary": "Technical prerequisite evidence for G4 dedicated server environment only. All G1-G5 gates stay NOT VERIFIED; G4 human playtesting (#73) remains separate. Evidence directories stay in the private cache; manifests are replayable from the host."
+  "boundary": "Technical prerequisite evidence for G4 dedicated server environment only. All G1-G5 gates stay NOT VERIFIED; G4 human playtesting (#73) remains separate. Evidence directories stay in the private cache; manifests are replayable from the host.",
+  "path_contract": "Profile.command keeps portable relative config names; the Wine runtime adapter resolves them to Z:\\work absolute guest paths in manifest.argv only."
 }

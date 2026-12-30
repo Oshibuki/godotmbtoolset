@@ -46,6 +46,11 @@ start
 """
 
 
+def wine_guest_path(path):
+    """Translate a sandbox path to the Wine guest path (fresh prefix Z: -> /)."""
+    return "Z:" + str(path).replace("/", "\\")
+
+
 @dataclass(frozen=True)
 class Profile:
     executable: str
@@ -54,24 +59,30 @@ class Profile:
 
     @property
     def command(self):
+        # Portable contract: config names are relative to the profile directory.
         return [self.executable, *self.args]
+
+    @property
+    def launch_args(self):
+        # Relative config names are resolved against the executable directory by
+        # the dedicated server, which is read-only (/game), so the Wine runtime
+        # adapter passes absolute guest paths to the generated files in /work.
+        names = {name for name, _ in self.configs}
+        return [
+            wine_guest_path(self.cwd / arg) if arg in names else arg
+            for arg in self.args
+        ]
 
     @property
     def cwd(self):
         return WORK if self.configs else GAME_ROOT
 
 
-# The dedicated server resolves relative config paths against the executable
-# directory (/game is read-only), so pass Windows-absolute paths under Z:.
 def dedicated(executable):
     ini, script = "server.ini", "Native.txt"
-    config = (
-        "--config-path", "Z:" + str(WORK / ini).replace("/", "\\"),
-        "-r", "Z:" + str(WORK / script).replace("/", "\\"),
-    )
     return Profile(
         executable,
-        (*config, "--module", "Native"),
+        ("--config-path", ini, "-r", script, "--module", "Native"),
         ((ini, SERVER), (script, BATTLE)),
     )
 
@@ -236,7 +247,7 @@ def capture(profile):
     interfaces = check_isolation()
     wine = Path(os.environ["WINE"])
     executable = GAME_ROOT / spec.executable
-    argv = [str(wine), str(executable), *spec.args]
+    argv = [str(wine), str(executable), *spec.launch_args]
     boot = [str(wine), "wineboot", "-i"]
     prefix = PROBE_HOME / "prefix"
     config = {}
@@ -357,7 +368,7 @@ def check_manifest(run, profile, spec):
         "schema_version": 1,
         "profile": profile,
         "command": spec.command,
-        "argv": [argv[0], str(GAME_ROOT / spec.executable), *spec.args],
+        "argv": [argv[0], str(GAME_ROOT / spec.executable), *spec.launch_args],
         "cwd": str(spec.cwd),
         "executable": spec.executable,
         "scene": str(SCENE),
