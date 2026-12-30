@@ -82,6 +82,24 @@ GUI smoke tests (`ui_smoke.gd`) must use **small batches** (1-3 objects).
 Serial commit of 200+ objects exceeds the 150s xvfb acceptance timeout. Use
 a single named object for AI/batch smoke assertions.
 
+### Bilingual UI localization (#52)
+
+The GUI uses a `_t(zh, en)` helper for bilingual text. When adding or
+changing UI strings, always wrap them in `_t()`. Key consequences:
+
+- **Filter comparisons**: `kind_filter.get_item_text()` returns the bilingual
+  label (e.g. "全部类型" or "All kinds"). Code that compares against a
+  hardcoded English string like `"All kinds"` must also check the Chinese
+  variant, or use `_t("全部类型", "All kinds")` for the comparison.
+- **accept.py string checks**: `accept.py` asserts on English substrings in
+  status text (e.g. `"revision 1"`, `"G1 PASS"`). Bilingual `_t()` strings
+  must keep these English phrases in the English variant so accept.py
+  passes. The Chinese variant can differ freely.
+- **Smoke test data drift**: `ui_smoke.gd` must not hardcode exact object
+  counts (e.g. `== 7`, `== 103`). The fixture data drifts between runs.
+  Use `> 0` or `contains()` checks that verify the mechanism works without
+  pinning exact counts.
+
 ## Project direction
 
 Read `docs/product-scope.md` before making product or architecture decisions.
