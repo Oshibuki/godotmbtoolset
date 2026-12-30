@@ -30,7 +30,7 @@ MCP_TOOLS = sorted([
     "height_baseline", "history", "inspect", "line", "lookup_terrain_code", "mesh", "orient",
     "passage", "place", "preview", "probe", "read", "read_delta", "read_objects", "redo",
     "reindex", "resources", "resume", "risk_report", "route_check", "savepoint", "savepoints",
-    "terrain", "undo", "validate",
+    "terrain", "terrain_brush", "undo", "validate",
 ])
 NATIVE_SOURCE_SHA = "75c0e449a7efe0341aea90bb22391a4e4869c70adcda58eff8f68b1fa5801d3f"
 PAGE_LIMIT = 200

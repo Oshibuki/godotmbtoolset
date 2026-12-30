@@ -94,7 +94,7 @@ class Client:
             "height_baseline", "history", "inspect", "line", "lookup_terrain_code", "mesh",
             "orient", "passage", "place", "preview", "probe", "read", "read_delta",
             "read_objects", "redo", "reindex", "resources", "resume", "risk_report",
-            "route_check", "savepoint", "savepoints", "terrain", "undo", "validate",
+            "route_check", "savepoint", "savepoints", "terrain", "terrain_brush", "undo", "validate",
         ]
         for tool in tools:
             schema = tool["inputSchema"]

@@ -23,6 +23,8 @@ internal static class Tools
             [], ["expected_revision"]),
         new("terrain", "Read a bounded, revision-keyed page of SCO terrain elevation and surface layers.",
             [], ["expected_revision", "limit", "offset"]),
+        new("terrain_brush", "Preview a terrain elevation or material brush edit. Replaces this session's previous preview. Requires the terrain code from scenes.txt.",
+            ["session_id", "expected_revision", "code", "layer_index", "cells"], []),
         new("resources", "Resolve bounded object IDs to read-only module BRF meshes and diagnostics.",
             ["object_ids"], ["expected_revision"]),
         new("mesh", "Read one resolved BRF mesh group with bounded geometry and texture metadata.",
@@ -278,6 +280,31 @@ internal static class Tools
             !group.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '.' or '-'))
             throw RpcError.InvalidParams();
         return group;
+    }
+
+    public static TerrainBrushRequest TerrainBrushRequest(this JsonElement args)
+    {
+        var code = args.TerrainCode();
+        var layerField = args.GetProperty("layer_index");
+        if (layerField.ValueKind != JsonValueKind.Number || !layerField.TryGetInt32(out var layerIndex))
+            throw RpcError.InvalidParams();
+        var cellsField = args.GetProperty("cells");
+        if (cellsField.ValueKind != JsonValueKind.Array || cellsField.GetArrayLength() == 0)
+            throw RpcError.InvalidParams();
+        var cells = new List<TerrainCellEdit>();
+        foreach (var cell in cellsField.EnumerateArray())
+        {
+            if (cell.ValueKind != JsonValueKind.Object) throw RpcError.InvalidParams();
+            var xField = cell.GetProperty("x");
+            var yField = cell.GetProperty("y");
+            var vField = cell.GetProperty("value");
+            if (xField.ValueKind != JsonValueKind.Number || !xField.TryGetInt32(out var x) || x < 0 ||
+                yField.ValueKind != JsonValueKind.Number || !yField.TryGetInt32(out var y) || y < 0 ||
+                vField.ValueKind != JsonValueKind.Number || !vField.TryGetDouble(out var value) || !double.IsFinite(value))
+                throw RpcError.InvalidParams();
+            cells.Add(new(x, y, value));
+        }
+        return new(code, layerIndex, cells.ToImmutableArray());
     }
 
     public static string? NameQuery(this JsonElement args)

@@ -1349,6 +1349,63 @@ def check_wave2_advisory_tools(server):
     assert server.call("read") == scene
 
 
+def check_terrain_brush(server, scene, before, project_dir=None):
+    """Terrain brush preview/commit/undo through the real MCP seam."""
+    revision = scene["revision"]
+    content_hash = scene["content_hash"]
+    proj = Path(project_dir) if project_dir else PROJECT
+    # COMPATIBLE_CODE has grids_agree=True, so the terrain code guard passes.
+    code = COMPATIBLE_CODE
+    # ground_elevation layer index is -7793 (from TERRAIN_LAYERS).
+    layer_index = -7793
+    cells = [{"x": 10, "y": 20, "value": 5.0}, {"x": 11, "y": 20, "value": 5.0}]
+
+    preview = server.write("terrain_brush", revision, code=code, layer_index=layer_index, cells=cells)
+    assert preview["preview_id"] and preview["revision"] == revision
+    assert preview["content_hash"] != content_hash
+    assert preview["layer_index"] == layer_index
+    assert preview["cell_count"] == 2
+    assert preview["validation"]["can_export"] is True
+
+    committed = server.write("commit", revision, preview_id=preview["preview_id"])
+    assert committed["revision"] == revision + 1
+    assert committed["content_hash"] == preview["content_hash"]
+    assert committed["validation"]["can_export"] is True
+
+    # Terrain read reflects the committed edit.
+    terrain = server.call("terrain", expected_revision=revision + 1, limit=1, offset=10 * 101 + 20)
+    assert terrain["revision"] == revision + 1
+    assert terrain["available"] is True
+
+    undone = server.write("undo", revision + 1)
+    assert undone["revision"] == revision + 2
+    assert undone["content_hash"] == content_hash
+
+    # Snapshot after undo: error cases must not change anything further.
+    journal_path = proj / "journal.json"
+    snap_after = {p.name: (p.stat().st_mtime_ns, digest(p.read_bytes())) for p in proj.iterdir() if p.is_file()}
+    journal_after = journal_path.read_bytes()
+
+    # Error cases: stale revision, invalid params, grid-incompatible code.
+    server.call("terrain_brush", session_id=server.owner, expected_revision=revision,
+                code=code, layer_index=layer_index, cells=cells, error="stale_revision")
+    server.call("terrain_brush", session_id=server.owner, expected_revision=revision + 2,
+                code=code, layer_index=layer_index, cells=[], error=-32602)
+    server.call("terrain_brush", session_id=server.owner, expected_revision=revision + 2,
+                code=code, layer_index=layer_index, cells=[{"x": -1, "y": 0, "value": 1.0}], error=-32602)
+    server.call("terrain_brush", session_id=server.owner, expected_revision=revision + 2,
+                code=code, layer_index=-1, cells=[{"x": 0, "y": 0, "value": 1.0}], error="layer_not_found")
+    # NATIVE_CODE has grids_agree=False, so the grid guard rejects it.
+    server.call("terrain_brush", session_id=server.owner, expected_revision=revision + 2,
+                code=NATIVE_CODE, layer_index=layer_index,
+                cells=[{"x": 0, "y": 0, "value": 1.0}], error="grid_incompatible")
+    assert {p.name: (p.stat().st_mtime_ns, digest(p.read_bytes())) for p in proj.iterdir() if p.is_file()} == snap_after
+    assert journal_path.read_bytes() == journal_after
+    current = server.call("read")
+    assert current["content_hash"] == scene["content_hash"]
+    assert current["object_count"] == scene["object_count"]
+
+
 def main():
     source = Path(SOURCE).read_bytes()
     assert digest(source) == SOURCE_HASH
@@ -1508,6 +1565,11 @@ def main():
     with Client(PROJECT) as server:
         server.initialize()
         check_wave2_advisory_tools(server)
+    # Terrain brush uses a fresh project to avoid savepoint residue from prior tests.
+    brush_project = Path("terrain-brush-" + uuid.uuid4().hex[:8])
+    with Client(brush_project, SOURCE) as server:
+        scene = server.initialize()
+        check_terrain_brush(server, scene, snapshot(), project_dir=brush_project)
     print(json.dumps({
         "schemaVersion": 1,
         "issue": 12,

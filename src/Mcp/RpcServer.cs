@@ -99,7 +99,10 @@ internal sealed class RpcServer(SceneSession session)
         catch (TerrainBrushException ex) { return Failure(ex.Code); }
         catch (NavMeshException ex) { return Failure(ex.Code); }
         catch (ArgumentOutOfRangeException) when (tool == "preview") { return Failure("invalid_position"); }
-        catch (InvalidOperationException) { return Failure("invalid_operation"); }
+        catch (InvalidOperationException)
+        {
+            return Failure("invalid_operation");
+        }
         catch (Exception ex) when (ex is InvalidDataException or JsonException or OverflowException)
         {
             return Failure("invalid_data");

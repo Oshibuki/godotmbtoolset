@@ -28,7 +28,7 @@ internal sealed class SceneSession(MapProject project, string directory, FileStr
 
     public object Call(string name, JsonElement args)
     {
-if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project, moduleRootPath);
+        if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project, moduleRootPath);
         switch (name)
         {
             case "read":
@@ -70,6 +70,8 @@ if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project, modu
         {
             case "preview":
                 return PreviewMove(revision, args.Identifier("object_id"), args.Position());
+            case "terrain_brush":
+                return PreviewTerrain(revision, args.TerrainBrushRequest());
             case "commit":
                 var id = args.Identifier("preview_id");
                 if (pending is null || pending.Id != id) throw new ToolFailure("unknown_preview");
@@ -385,6 +387,28 @@ if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project, modu
             {
                 preview_id = pending.Id, candidate.Revision, candidate.ContentHash,
                 candidate.Validation, object_id = objectId, position
+            };
+        }
+        catch
+        {
+            transaction.Dispose();
+            throw;
+        }
+    }
+
+    private object PreviewTerrain(long revision, TerrainBrushRequest request)
+    {
+        var transaction = project.Begin(revision);
+        try
+        {
+            var candidate = transaction.PreviewTerrain(request);
+            pending?.Transaction.Dispose();
+            pending = new(Guid.NewGuid(), transaction);
+            return new
+            {
+                preview_id = pending.Id, candidate.Revision, candidate.ContentHash,
+                candidate.Validation, layer_index = request.LayerIndex,
+                cell_count = request.Cells.Length
             };
         }
         catch
