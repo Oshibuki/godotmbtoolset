@@ -23,6 +23,13 @@ feeds canonical state and staged exports.
 | S3 capability | Done at the offline advisory layer. Deterministic terrain-code height baseline with explicit confirmation (#74), transactional AI mesh vertex/edge/face editing with stale marking and unknown-byte export block (#75), and offline advisory route findings keyed to revision and stable object IDs (#76). Advisory results never enter canonical SCO state or claim G2-G5 credit. |
 | Production milestones | Defined in [Production milestones](#production-milestones): M1 Linux production editor loop and M2 Windows portable release. M1 automated evidence is recorded; the M1 human checklist and M2 remain **pending**; G1–G5 stay closed and are not reopened. |
 
+Agent clarification now uses a [persistent question inbox](design/agent-clarification.md).
+An agent can ask, yield, and read an answer while retaining its scene connection;
+the editor answers through a separate question-only connection. Answers do not
+approve edits. The agent host schedules resumption. Automated MCP concurrency,
+GUI response, and unchanged scene revision/hash checks pass; this adds no G-gate
+or M1 human acceptance credit.
+
 ## Production milestones
 
 Decision recorded on ticket [#88](https://github.com/Oshibuki/godotmbtoolset/issues/88)

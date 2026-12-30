@@ -25,7 +25,9 @@ SOURCE = os.path.expanduser(
     "~/.steam/steam/steamapps/common/MountBlade Warband/Modules/Native/SceneObj/scn_multi_scene_1.sco")
 
 # Bounded tool allowlist — only safe read + single-object write tools.
+QUESTION_TOOLS = {"ask_question", "read_questions", "answer_question", "cancel_question"}
 ALLOWED_TOOLS = {
+    "ask_question", "read_questions", "answer_question", "cancel_question",
     "read", "read_objects", "read_delta", "history", "savepoints",
     "terrain", "resources", "mesh", "inspect", "catalog",
     "preview", "commit", "undo", "redo", "savepoint", "resume",
@@ -36,7 +38,7 @@ ALLOWED_TOOLS = {
 class McpBridge:
     """One MCP stdio bridge per request; closes when the request ends."""
 
-    def __init__(self, project_dir: str, source_path: str):
+    def __init__(self, project_dir: str, source_path: str, questions_only=False):
         self.project = str(Path(project_dir).resolve())
         self.source = source_path
         env = dict(os.environ)
@@ -44,8 +46,10 @@ class McpBridge:
         env["DOTNET_NOLOGO"] = "1"
         env["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1"
         command = [str(Path(SDK) / "dotnet"), str(Path(MCP_DLL).resolve()), "--headless", self.project]
+        if questions_only:
+            command += ["--questions-only"]
         # Only pass --import if the project doesn't already have a project.json.
-        if self.source and Path(self.source).is_file() and not Path(self.project, "project.json").exists():
+        if not questions_only and self.source and Path(self.source).is_file() and not Path(self.project, "project.json").exists():
             command += ["--import", str(Path(self.source).resolve())]
         self.proc = subprocess.Popen(
             command,
@@ -158,7 +162,7 @@ class AdapterHandler(BaseHTTPRequestHandler):
             return
         lock = _get_lock(project)
         with lock:
-            bridge = McpBridge(project, source)
+            bridge = McpBridge(project, source, questions_only=tool in QUESTION_TOOLS)
             try:
                 result = bridge.call(tool, args)
             except Exception as exc:

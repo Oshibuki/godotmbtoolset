@@ -265,3 +265,31 @@ No item grants G3–G5 credit.
 > AI生成
 
 > AI生成
+
+## Agent clarification workflow (current session)
+
+- [x] Trace the affected subsystem.
+- [x] Architect the shape.
+- [x] Blocking first steps. Gates run before fan-out.
+- [x] Independent workstreams. n/a: one coupled MCP/backend/GUI workflow has one implementation owner.
+- [x] Shared mutable state. Project lease owns a separate durable clarification inbox; scene state stays in MapCore.
+- [x] Smallest safe decomposition. One worker owns the coupled change; parent reviews and runs acceptance.
+- [x] Delegate code-writing to a subagent with a named data shape and success criteria.
+- [x] Verify on the matching surface. `tools/check.sh --godot` passed, including native/MCP, coordinate, real GUI and EditorPlugin acceptance. Real HTTP POST, concurrent agent answer, inbox capacity/paging and scene hash invariance passed.
+- [x] Rebase into small, ordered commits. n/a: deliver reviewable working-tree changes without changing existing branch history.
+- [x] If the design is contested, interrogate before shipping. n/a: no contested design.
+- [x] Run Opening a PR. n/a: local implementation requested.
+
+> AI生成
+
+## Rapid prototype workflow (current session)
+
+- [x] Trace the affected subsystem. Startup always created a random project; direction changes had no separate brief or lineage.
+- [x] Architect the shape. Continue, fork committed state with a new brief, or start fresh from source; never reset the parent in place.
+- [x] Blocking first steps. Identify canonical project files and source/module resolution.
+- [x] Independent workstreams. Backend/launcher/docs owner and GUI/smoke owner edit disjoint files.
+- [x] Shared mutable state. Each prototype owns its canonical state, brief, questions and exports.
+- [x] Smallest safe decomposition. Two owners coordinate the prepare command and snapshot prototype metadata.
+- [x] Delegate code-writing with named launch metadata shape and behavioral acceptance.
+- [ ] Verify on the matching surface. Real create/edit/fork/reopen and Godot callbacks; source/parent bytes unchanged.
+- [ ] Review and report the supported Warband scope and agent host responsibilities.

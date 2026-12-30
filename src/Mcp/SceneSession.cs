@@ -8,15 +8,16 @@ namespace GodotMBToolset.Mcp;
 
 internal sealed class ToolFailure(string code) : Exception(code);
 
-internal sealed class SceneSession(MapProject project, string directory, FileStream lease, string? moduleRoot = null) : IDisposable
+internal sealed class SceneSession(MapProject project, string directory, FileStream? lease, string? moduleRoot = null) : IDisposable
 {
     private sealed record Preview(Guid Id, SceneTransaction Transaction);
     private readonly Guid owner = Guid.NewGuid();
-    private readonly string? lockedPath = LeaseTarget(lease);
+    private readonly string? lockedPath = lease is null ? null : LeaseTarget(lease);
     private readonly string? moduleRootPath = moduleRoot;
     private readonly StagingExporter exporter = new(directory);
     private readonly ResourceCatalog resources = new(moduleRoot);
     private Preview? pending;
+    private readonly QuestionInbox questions = new(directory);
 
     // Linux keeps the lock on a displaced inode. A new file at the old name can have a different owner.
     private static string? LeaseTarget(FileStream lease)
@@ -28,6 +29,11 @@ internal sealed class SceneSession(MapProject project, string directory, FileStr
 
     public object Call(string name, JsonElement args)
     {
+        if (name is "ask_question" or "read_questions" or "answer_question" or "cancel_question")
+        {
+            return questions.Call(name, args, project.Read().Revision);
+        }
+        if (lease is null) throw new ToolFailure("questions_only");
         if (ReadTools.Handles(name)) return ReadTools.Dispatch(name, args, project, moduleRootPath);
         switch (name)
         {
@@ -62,9 +68,7 @@ internal sealed class SceneSession(MapProject project, string directory, FileStr
             return new { revision, scene.ContentHash, validation };
         }
 
-        if (args.Identifier("session_id") != owner || lease.SafeFileHandle.IsClosed ||
-            !File.Exists(lease.Name) || LeaseTarget(lease) != lockedPath)
-            throw new ToolFailure("not_owner");
+        CheckOwner(args);
 
         switch (name)
         {
@@ -109,6 +113,13 @@ internal sealed class SceneSession(MapProject project, string directory, FileStr
             default:
                 throw RpcError.InvalidParams();
         }
+    }
+
+    private void CheckOwner(JsonElement args)
+    {
+        if (lease is null || args.Identifier("session_id") != owner || lease.SafeFileHandle.IsClosed ||
+            !File.Exists(lease.Name) || LeaseTarget(lease) != lockedPath)
+            throw new ToolFailure("not_owner");
     }
 
     private object ReadSummary()

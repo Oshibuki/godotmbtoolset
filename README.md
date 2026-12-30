@@ -141,6 +141,11 @@ placeholders instead of fabricated model geometry. See the
 [GUI design record](docs/design/godot-map-gui.md) and
 [JSON evidence](docs/evidence/godot-map-gui.json) (including the
 [missing-resource placeholder capture](docs/evidence/godot-map-gui-missing-resource.png)).
+Agents can ask persistent clarification questions and read the operator's answers.
+The editor provides a manual-refresh inbox alongside the rule-based plan helper.
+See the [clarification workflow](docs/design/agent-clarification.md). Answers do
+not approve or execute edits.
+
 The terrain cell mapping and BRF rotation convention are documented prototype
 derivations, normal maps/shader effects/animation are not yet projected, and
 the GUI grants no G3-G5 credit.

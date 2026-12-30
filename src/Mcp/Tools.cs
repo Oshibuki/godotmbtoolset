@@ -11,6 +11,14 @@ internal static class Tools
 
     private static readonly Tool[] Catalog =
     [
+        new("ask_question", "Ask the operator a clarification question and return immediately. Wait for an answer via read_questions before dependent edits. Answers do not approve edits. Reuse question_id for safe retries.",
+            ["expected_revision", "question"], ["question_id", "context", "options"]),
+        new("read_questions", "Read bounded project clarification questions, including answers and revision staleness. Does not wait or modify the scene.",
+            [], ["question_id", "status", "limit", "offset"]),
+        new("answer_question", "Answer a pending clarification question. Free text is accepted even when options are provided. Does not approve or run edits.",
+            ["question_id", "answer"], []),
+        new("cancel_question", "Cancel a pending clarification question without changing the scene.",
+            ["question_id"], []),
         new("read", "Read a bounded scene summary with stable object and kind counts.", [], []),
         new("read_objects", "Read a bounded, filtered object page in stable source order.", [],
             ["limit", "offset", "expected_revision", "kind", "region", "object_ids",
@@ -87,6 +95,11 @@ internal static class Tools
     {
         "expected_revision" or "since_revision" => new { type = "integer", minimum = 0 },
         "revision" => new { type = "integer", minimum = 0 },
+        "question" => new { type = "string", minLength = 1, maxLength = 2000 },
+        "context" or "answer" => new { type = "string", minLength = 1, maxLength = 4000 },
+        "options" => new { type = "array", maxItems = 8, uniqueItems = true,
+            items = new { type = "string", minLength = 1, maxLength = 200 } },
+        "status" => new { type = "string", @enum = new[] { "pending", "answered", "cancelled" } },
         "code" or "confirmed_code" => new { type = "string" },
         "scene" => new
         {
