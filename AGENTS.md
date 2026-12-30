@@ -61,6 +61,21 @@ add/remove (duplicate/delete) requires extending `ScoFormat` with object
 insertion/removal, which is a deeper format change. See `todo.md` for the
 blocked item.
 
+### HTTP adapter MCP invocation
+
+`tools/godot-map/http_adapter.py` spawns one MCP stdio process per HTTP
+request. The command must be `dotnet Mcp.dll --headless <project>`
+(optionally `--import <source>` only when the project has no `project.json`),
+the initialize `protocolVersion` is `2025-06-18`, and write tools need the
+`session_id` from the initialize response injected into their arguments.
+
+### Auto-refresh pitfall
+
+GUI panels that call `_run_backend` must **not** auto-refresh on build —
+each call opens a fresh MCP session (~2s). Auto-calling advisory/performance
+panels in `_build_*_section` exceeds the 150s xvfb acceptance timeout. Make
+these panels manual-refresh only.
+
 ### Smoke test batch size
 
 GUI smoke tests (`ui_smoke.gd`) must use **small batches** (1-3 objects).

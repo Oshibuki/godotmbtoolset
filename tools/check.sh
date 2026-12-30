@@ -103,6 +103,13 @@ result = subprocess.run(
 if result.returncode != 0:
     print(result.stderr[-2000:] if result.stderr else result.stdout[-2000:])
     raise SystemExit(1)
+# Godot exits 0 even when a script has a parse error; scan stderr/stdout for the
+# parse-failure markers so a broken main.gd cannot silently pass this check.
+combined = (result.stderr or "") + (result.stdout or "")
+for marker in ("Parse Error", "Failed to load script", "SCRIPT ERROR"):
+    if marker in combined:
+        print(combined[-2000:])
+        raise SystemExit(1)
 print(f"GDScript parse OK ({len(gd_files)} files)")
 PY
 
